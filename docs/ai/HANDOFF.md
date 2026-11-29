@@ -14,7 +14,9 @@
 - **실기기 — 미실행(보호):** 147일차 인트로 동적 QA 전까지 설치·Run·Apply Changes·adb install·instrumentation·앱 실행 자동화 금지. 현재 `app/build/outputs/apk/debug/app-debug.apk`는 이 꾸미기 브랜치 빌드라 **설치 금지**. 폰의 인트로 최종 APK·방문 기록 그대로.
 - **데이터/보호:** 사용자 DB·엽서·사진 접근 없음. SAFE 38/38(`docs/ai/privacy-rewrite/protected-baseline.json`) 일치, 기존 미추적 48/48은 145일차 로컬 기준과 일치(그 이후 변화는 이 기준으로 알 수 없음).
 - **병합 시 주의:** PR #42 병합 후 최신 main을 이 브랜치에 반영하면 이 HANDOFF 맨 위(146일차 인트로 절과 이 절)가 같은 자리라 충돌이 예상돼. 해결은 두 절을 모두 남기는 것(이 절을 위로)이고, 실제 충돌이므로 반영 전에 사용자에게 보고 후 진행.
-- **재개 조건·다음:** ① 11/29 인트로 동적 QA → PR #42 병합 승인 → main 동기화 → 이 브랜치에 main 반영·회귀 검증. ② 사용자가 목업에서 항목별 안 선택 + 과거 엽서 변경 허용 여부 결정. ③ 승인된 디자인만 단위별 구현 → 실기기 QA(기본 스티커 저장 이미지·저장 실패 창 실제 바탕 포함) → HANDOFF·TEST-COVERAGE-MAP 마감 → 새 PR → 병합 승인 대기.
+- **147일차(2026-11-29) main 반영 — 완료:** PR #42가 사용자 승인으로 main에 Merge commit `6c93ec7`로 병합됐고(main CI `verified-merge` 성공, 인트로 브랜치 로컬·원격 삭제), 이 브랜치에 최신 main을 Merge commit `b4c22b7`로 반영했어(rebase·force push 없음). 충돌은 이 HANDOFF 맨 위 한 곳뿐이라 예고대로 두 절을 모두 남겼어(이 절 위, 146일차 인트로 절 아래). 반영 뒤 인트로 파일·TEST-COVERAGE-MAP은 main과 동일, 꾸미기 코드·테스트·목업 2개는 `8244f80`과 동일, `0f73a9a`·`8244f80` 둘 다 이력에 포함. Room schema 20 그대로.
+- **147일차 회귀 검증 — 실행/통과:** 통합 후 `testDebugUnitTest assembleDebug --no-daemon --max-workers=1`(Gradle 9.9.1/Zulu17) 성공. XML **1358/1358·150 suites·실패/오류/skip 0**(= main 1354 + 꾸미기 4, `@Test` 1358과 일치). `IntroFilmMaterialTest` 7·`PhotoStickerDefaultExportTest` 3·`SaveResultDialogColorStructureTest` 1·`SaveErrorDialogStructureTest` 9 모두 통과. Debug APK 성공. SAFE 38/38·기존 미추적 48/48 해시 일치, 새 미추적 0. 이 APK(인트로+꾸미기 통합 빌드)도 **설치는 별도 승인 전 보류**. 실기기·instrumentation 미실행. TEST-COVERAGE-MAP의 꾸미기 4건 반영은 위 계획대로 디자인 구현 마감 때.
+- **재개 조건·다음:** ① ~~11/29 인트로 동적 QA → PR #42 병합 승인 → main 동기화 → 이 브랜치에 main 반영·회귀 검증~~ 147일차 완료(인트로 동적 성능·접근성·저사양 기기는 미검증 유지). ② 사용자가 목업에서 항목별 안 선택 + 과거 엽서 변경 허용 여부 결정. ③ 승인된 디자인만 단위별 구현 → 실기기 QA(기본 스티커 저장 이미지·저장 실패 창 실제 바탕 포함) → HANDOFF·TEST-COVERAGE-MAP 마감 → 새 PR → 병합 승인 대기.
 
 ---
 
