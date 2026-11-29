@@ -41,6 +41,19 @@ object PostcardRenderSpec {
     /** 점선의 빈 구간을 획 굵기의 몇 배로 둘지. 점 지름보다 커야 점이 붙어 보이지 않는다. */
     private const val DOTTED_GAP_MULTIPLIER = 2.2f
 
+    /** 147일차 D-A안 글귀 패널: 반경 8 + 아주 옅은 접촉 그림자. */
+    internal const val MESSAGE_PANEL_RADIUS = 8f
+    internal const val MESSAGE_PANEL_SHADOW_DX = 4f
+    internal const val MESSAGE_PANEL_SHADOW_DY = 8f
+    internal const val MESSAGE_PANEL_SHADOW_ALPHA = 18
+
+    /** 147일차 D-B안 인쇄 날짜: 자간 약간(em). */
+    internal const val DATE_PRINT_LETTER_SPACING = 0.08f
+
+    /** 147일차 D-B안 형광펜: 비스듬한 사각 펜촉. 펜촉 길이 = 굵기, 두께 = 굵기 × 0.32, -30° 기울기. */
+    internal const val HIGHLIGHTER_NIB_THICKNESS_RATIO = 0.32f
+    internal const val HIGHLIGHTER_NIB_ANGLE_DEGREES = -30f
+
     private const val SPECKLE_PATTERN_SEED = 20240704L
     private const val SPECKLE_COUNT = 900
     private const val HEISEI_PATTERN_SEED = 19990615L
@@ -388,6 +401,7 @@ object PostcardRenderSpec {
             capturedAt = capturedAt,
             dateFormat = dateFormat,
             datePanel = layout.datePanel,
+            backgroundColorArgb = backgroundColorArgb,
             compact = layout.compactDate,
             textScale = dateTextScale
         )
@@ -453,6 +467,16 @@ object PostcardRenderSpec {
                     null
                 }
 
+            if (stroke.tool == DoodleTool.HIGHLIGHTER) {
+                // 147일차 D-B안: 비스듬한 사각 펜촉이 지나간 자리를 한 경로로 모아
+                // 한 번에 칠한다 — 한 획 안에서는 겹쳐도 진해지지 않고(기존과 같음),
+                // 다른 획과 겹치면 알파가 쌓여 진해진다.
+                paint.style = Paint.Style.FILL
+                canvas.drawPath(highlighterNibPath(stroke.points, strokeWidth), paint)
+                paint.style = Paint.Style.STROKE
+                continue
+            }
+
             if (stroke.points.size == 1) {
                 // 점 하나짜리 획(짧게 탭)은 점선이어도 점 하나로 찍는다 —
                 // PathEffect는 경로 길이를 나누는 방식이라 길이가 없으면 의미가 없다.
@@ -468,17 +492,109 @@ object PostcardRenderSpec {
                 continue
             }
 
-            val path = Path()
-            val first = stroke.points[0]
-            path.moveTo(first.x * LOGICAL_SIZE, first.y * LOGICAL_SIZE)
-            for (index in 1 until stroke.points.size) {
-                val point = stroke.points[index]
-                path.lineTo(point.x * LOGICAL_SIZE, point.y * LOGICAL_SIZE)
-            }
-            canvas.drawPath(path, paint)
+            canvas.drawPath(smoothDoodlePath(stroke.points), paint)
         }
 
         canvas.restore()
+    }
+
+    /**
+     * 147일차 D-A안 곡선 보간: 저장된 점을 그대로 두고, 이웃 점의 중점을 잇는
+     * 2차 곡선으로 지나간다. 새 점을 만들지 않으며 첫 점·끝 점은 정확히 지난다.
+     * 펜·점선이 쓰고, 화면과 저장이 이 함수 하나를 공유한다.
+     */
+    internal fun smoothDoodlePath(points: List<DoodlePoint>): Path {
+        val path = Path()
+        if (points.isEmpty()) return path
+        val first = points[0]
+        path.moveTo(first.x * LOGICAL_SIZE, first.y * LOGICAL_SIZE)
+        if (points.size == 1) return path
+        for (index in 1 until points.size - 1) {
+            val control = points[index]
+            val next = points[index + 1]
+            path.quadTo(
+                control.x * LOGICAL_SIZE,
+                control.y * LOGICAL_SIZE,
+                (control.x + next.x) / 2f * LOGICAL_SIZE,
+                (control.y + next.y) / 2f * LOGICAL_SIZE
+            )
+        }
+        val last = points[points.size - 1]
+        path.lineTo(last.x * LOGICAL_SIZE, last.y * LOGICAL_SIZE)
+        return path
+    }
+
+    /**
+     * 147일차 D-B안 형광펜 펜촉 자국. 펜촉은 길이 = 굵기, 두께 = 굵기 × 0.32인
+     * 사각형을 -30° 기울인 모양이고, 점과 점 사이마다 양 끝 펜촉 네 모서리의
+     * 볼록 껍질(같은 방향으로 감긴 다각형)을 더한다. 기본 감김 규칙이라 겹친
+     * 자리도 한 번만 칠해진다. 점 하나짜리 획은 펜촉 한 번 찍은 모양이다.
+     */
+    internal fun highlighterNibPath(points: List<DoodlePoint>, strokeWidth: Float): Path {
+        val path = Path()
+        if (points.isEmpty()) return path
+        val angle = Math.toRadians(HIGHLIGHTER_NIB_ANGLE_DEGREES.toDouble())
+        val halfLong = strokeWidth / 2f
+        val halfShort = strokeWidth * HIGHLIGHTER_NIB_THICKNESS_RATIO / 2f
+        // 긴 축 = (0,1)을 angle만큼 회전, 짧은 축 = (1,0)을 angle만큼 회전.
+        val longX = (-sin(angle)).toFloat() * halfLong
+        val longY = cos(angle).toFloat() * halfLong
+        val shortX = cos(angle).toFloat() * halfShort
+        val shortY = sin(angle).toFloat() * halfShort
+
+        fun corners(point: DoodlePoint): List<Pair<Float, Float>> {
+            val x = point.x * LOGICAL_SIZE
+            val y = point.y * LOGICAL_SIZE
+            return listOf(
+                (x + shortX + longX) to (y + shortY + longY),
+                (x + shortX - longX) to (y + shortY - longY),
+                (x - shortX - longX) to (y - shortY - longY),
+                (x - shortX + longX) to (y - shortY + longY)
+            )
+        }
+
+        fun addPolygon(polygon: List<Pair<Float, Float>>) {
+            if (polygon.size < 3) return
+            path.moveTo(polygon[0].first, polygon[0].second)
+            for (index in 1 until polygon.size) {
+                path.lineTo(polygon[index].first, polygon[index].second)
+            }
+            path.close()
+        }
+
+        if (points.size == 1) {
+            addPolygon(convexHull(corners(points[0])))
+            return path
+        }
+        for (index in 0 until points.size - 1) {
+            addPolygon(convexHull(corners(points[index]) + corners(points[index + 1])))
+        }
+        return path
+    }
+
+    /** 단조 사슬 볼록 껍질. 결과는 항상 같은 방향으로 감긴다(중복·일직선 점 제거). */
+    private fun convexHull(input: List<Pair<Float, Float>>): List<Pair<Float, Float>> {
+        val sorted = input.distinct().sortedWith(compareBy({ it.first }, { it.second }))
+        if (sorted.size < 3) return sorted
+        fun cross(o: Pair<Float, Float>, a: Pair<Float, Float>, b: Pair<Float, Float>): Float =
+            (a.first - o.first) * (b.second - o.second) - (a.second - o.second) * (b.first - o.first)
+        val lower = ArrayList<Pair<Float, Float>>()
+        for (point in sorted) {
+            while (lower.size >= 2 && cross(lower[lower.size - 2], lower[lower.size - 1], point) <= 0f) {
+                lower.removeAt(lower.size - 1)
+            }
+            lower.add(point)
+        }
+        val upper = ArrayList<Pair<Float, Float>>()
+        for (point in sorted.asReversed()) {
+            while (upper.size >= 2 && cross(upper[upper.size - 2], upper[upper.size - 1], point) <= 0f) {
+                upper.removeAt(upper.size - 1)
+            }
+            upper.add(point)
+        }
+        lower.removeAt(lower.size - 1)
+        upper.removeAt(upper.size - 1)
+        return lower + upper
     }
 
     fun decodeSourceBitmap(
@@ -1487,18 +1603,20 @@ object PostcardRenderSpec {
             return
         }
 
+        // 147일차 D-A안 "절제된 종이 패널": 반경 8, 사진과 같은 아주 옅은
+        // 접촉 그림자(+4,+8 · 알파 18). 판 위치·글자·▼는 그대로다.
         if (!darkOverlay) {
             canvas.drawRoundRect(
                 RectF(
-                    messagePanel.left + 12f,
-                    messagePanel.top + 14f,
-                    messagePanel.right + 12f,
-                    messagePanel.bottom + 14f
+                    messagePanel.left + MESSAGE_PANEL_SHADOW_DX,
+                    messagePanel.top + MESSAGE_PANEL_SHADOW_DY,
+                    messagePanel.right + MESSAGE_PANEL_SHADOW_DX,
+                    messagePanel.bottom + MESSAGE_PANEL_SHADOW_DY
                 ),
-                34f,
-                34f,
+                MESSAGE_PANEL_RADIUS,
+                MESSAGE_PANEL_RADIUS,
                 Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb(55, 20, 14, 26)
+                    color = Color.argb(MESSAGE_PANEL_SHADOW_ALPHA, 18, 12, 28)
                     style = Paint.Style.FILL
                 }
             )
@@ -1506,8 +1624,8 @@ object PostcardRenderSpec {
 
         canvas.drawRoundRect(
             messagePanel,
-            34f,
-            34f,
+            MESSAGE_PANEL_RADIUS,
+            MESSAGE_PANEL_RADIUS,
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color =
                     if (darkOverlay) {
@@ -1662,26 +1780,17 @@ object PostcardRenderSpec {
         capturedAt: Long,
         dateFormat: String,
         datePanel: RectF,
+        backgroundColorArgb: Long,
         compact: Boolean = false,
         textScale: Float = 1f
     ) {
+        // 147일차 D-B안 "인쇄 날짜형": 흰 판 없이 엽서에 바로 찍힌 날짜.
+        // 위치·글자 크기·형식은 그대로, 잉크는 배경 밝기로만 고른다.
         val dateText =
             formatDate(
                 capturedAt = capturedAt,
                 dateFormat = dateFormat
             )
-        val panelPaint =
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(205, 255, 252, 247)
-                style = Paint.Style.FILL
-            }
-
-        canvas.drawRoundRect(
-            datePanel,
-            if (compact) 22f else 28f,
-            if (compact) 22f else 28f,
-            panelPaint
-        )
 
         val baseDateTextSize =
             if (compact) 30f else 34f
@@ -1697,6 +1806,7 @@ object PostcardRenderSpec {
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 textSize = renderTextSize
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+                letterSpacing = DATE_PRINT_LETTER_SPACING
             }.measureText(dateText)
 
         if (measuredWidth > availableDateWidth) {
@@ -1705,10 +1815,11 @@ object PostcardRenderSpec {
 
         val datePaint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(70, 58, 68)
+                color = datePrintInk(backgroundColorArgb)
                 textSize = renderTextSize
                 textAlign = Paint.Align.CENTER
                 typeface = Typeface.create(Typeface.SERIF, Typeface.NORMAL)
+                letterSpacing = DATE_PRINT_LETTER_SPACING
             }
         val metrics =
             datePaint.fontMetrics
@@ -1725,6 +1836,18 @@ object PostcardRenderSpec {
             datePaint
         )
         canvas.restore()
+    }
+
+    /** 인쇄 날짜 잉크: 밝은 배경은 인트로 날짜와 같은 갈색 잉크, 어두운 배경은 밝은 종이색. */
+    internal fun datePrintInk(backgroundColorArgb: Long): Int {
+        val color = backgroundColorArgb.toInt()
+        val brightness =
+            (Color.red(color) * 0.299f + Color.green(color) * 0.587f + Color.blue(color) * 0.114f) / 255f
+        return if (brightness < 0.48f) {
+            Color.rgb(0xEF, 0xE4, 0xD2)
+        } else {
+            Color.rgb(0x46, 0x39, 0x2E)
+        }
     }
 
     private fun formatDate(

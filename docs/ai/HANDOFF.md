@@ -1,3 +1,41 @@
+# HANDOFF — 2026-11-29 147일차 추가 D: 승인된 꾸미기 디자인 구현 (실기기 QA 통과 · PR 대기)
+
+- **현재 승인(작업지시 D):** 테이프 칩 C(사각 체크 목록형)·테이프 개선 표기·저장 실패 창 종이색+4dp·글귀 A(절제된 종이 패널)·날짜 B(인쇄 날짜형)·낙서/점선 A(곡선 보간)·형광펜 B(비스듬한 사각 펜촉)를 구현했어. 마스킹테이프 재질·배경 안쪽 흰 테두리는 **기준 유지**라 손대지 않았어. 신규 디자인은 기존 엽서에도 적용(렌더러 공용), 저장된 JPG·원본 사진·입력 데이터·Room schema·저장 형식은 그대로. 대화창 C(하단 편집 작업대형)는 구현해서 실기기로 봤는데, 사용자가 "기존처럼 돌리는 게 좋겠어, 이상해"라고 해서 **되돌렸어**. 꾸미기 창 10곳은 기존 둥근 AlertDialog·상자형 입력칸 그대로이고 공용 부품 파일도 삭제했어. 다른 대화창 안은 사용자 결정 전까지 미착수. **main 병합은 별도 승인 전 보류.** commit·push는 이번 지시에 없어서 미실행.
+- **구현 — 완료(코드):**
+  - 엽서 렌더러(`PostcardRenderSpec`, 화면 미리보기·저장 exporter 공용): 글귀 판 반경 34→8, 그림자 (+12,+14)·알파55 → (+4,+8)·알파18, 글자·배치·▼ 그대로(어두운 오버레이 판도 반경 8). 날짜 흰 판 제거, 잉크는 배경 밝기 0.48 기준 `#46392E`/`#EFE4D2`, 자간 0.08em, 위치·크기·형식 그대로. 펜·점선은 저장된 점을 지나는 중점 2차 곡선(`smoothDoodlePath`, 새 점 없음, 첫·끝 점 정확). 형광펜은 길이=굵기·두께 0.32·-30° 사각 펜촉이 지난 자리를 한 번에 칠해(`highlighterNibPath`). 한 획 안 겹침은 한 번 칠한 농도 그대로이고 다른 획끼리는 알파가 쌓여 진해져. 목업 B의 multiply 합성은 **적용 안 함**(편집 화면 낙서 Canvas가 투명 레이어면 화면·저장 결과가 갈라질 위험이 있어서). 지우개 판정 그대로.
+  - 테이프 무늬·가장자리 선택: 상자 칩 → 레이아웃 선택과 같은 왼쪽 사각 체크 + 글자 2열(`MaskingTapeCheckGrid`). 표기 `무늬 없음/모서리 자름/한쪽 찢김/양쪽 찢김`(저장 enum 이름 그대로, 표기는 화면 전용).
+  - 저장 결과 창(`SaveResultAlertDialog`, 실패 3곳·완료 1곳 공용): 바탕 PaperSurface, 모서리 4dp, 본문 InkPrimary.
+- **자동 검증 — 실행/통과(되돌린 뒤 최종):** `testDebugUnitTest assembleDebug --no-daemon --max-workers=1`(Gradle 9.9.1/Zulu17) 성공. XML **1364/1364·152 suites·실패/오류/skip 0**(`@Test` 1364 일치). 신규 `DecorationRenderDay147Test` 4(실제 픽셀)·`DecorationControlsDay147StructureTest` 2(구조). `git diff --check` 통과. TEST-COVERAGE-MAP 147일차 절 갱신. instrumentation 21건 무변경·미실행, emulator 미사용.
+- **실기기 — 1차 설치·QA(작업대 포함 빌드, 18:36):** 사용자 승인 후 SM-S936N에 `adb install -r`(같은 package/서명, 제거 없음, firstInstallTime 10/05 유지). 설치 전 앱 데이터 167개 파일을 저장소 밖 홈 폴더 `postcard-device-backup-day147.*`에 tar로 복사하고 해시 일치를 확인했어(복원은 미검증). 설치 전후 167개 해시 변화 0, 설치 APK 해시 = 로컬 빌드. 사용자 QA: 테이프 사각 체크·표기 "괜찮아", 기존 엽서 글귀·날짜(무늬/어두운 배경 포함)·낙서·형광펜 "잘 읽히고 좋아", 저장 이미지 "화면과 같아", 작업대 창 "이상해 → 기존처럼"(→ 되돌림). 저장 실패 창 실제 바탕은 띄우지 못해 미확인.
+- **실기기 — 2차 설치·QA(되돌린 최종 빌드, 18:47):** 사용자가 앱을 닫은 뒤(첫 확인 때 실행 중이라 설치를 멈췄어) 새 백업 `postcard-device-backup-day147b.*`(167개 해시 일치)을 만들고 `adb install -r`로 설치했어. firstInstallTime 10/05 유지, 전후 167개 해시 변화 0, 설치 APK = 로컬 빌드. 사용자 확인: 꾸미기 창이 예전 둥근 창·상자형 입력칸으로 돌아왔고 테이프 사각 체크 목록은 유지돼. 저장 실패 창 실제 바탕은 여전히 미확인.
+- **재개 조건·다음:** 사용자 승인 범위로 commit·push·새 PR·필수 CI까지 진행해(이 절은 commit 전 작성). PR 번호·CI 결과는 대화 완료보고에서 확인해. main 병합은 별도 승인 대기. 테이프 위치·사진 스티커 모서리 불일치는 별도 작업(미착수).
+- **데이터/보호:** 앱 코드는 사용자 DB·엽서·사진에 접근하지 않음. Room schema 20·저장 형식 무변경. 새 미추적은 테스트 2개뿐이고 기존 미추적 자료는 건드리지 않았어.
+- **Git:** 브랜치 `feature/day146-decoration-refinement`, commit 전 HEAD `65ad2ad`(origin과 같음). 146일차 B(`0f73a9a`·`8244f80`)와 147일차 D 변경을 한 PR로 올려.
+
+---
+
+# HANDOFF — 2026-11-28 146일차 추가 B: 근본 꾸미기 기능 정비 (STOP 1 — 디자인 선택 대기)
+
+- **현재 승인:** 꾸미기 개선 작업 진행 승인. 이번 단계 승인 범위는 ① 기본 사진 스티커 저장 불일치 수정 ② 저장 실패 제목 색 정비 ③~⑨ 비교 목업까지. **신규 디자인 선택, 과거 엽서 외형 변경 허용, 저장 형식·Room 변경은 미승인.** 로컬 체크포인트 commit만 승인(push·PR 미승인).
+- **브랜치 분리:** `feature/day146-decoration-refinement`를 `origin/main` `68260cf`에서 생성(새 worktree 없음, upstream 추적 해제해 main 오push 방지). 인트로 PR #42(`feature/day146-intro-film-texture`, head `ee9530b`)는 그대로 두었고, 이 브랜치에는 PR #42 변경(인트로 재질·146일차 인트로 HANDOFF 절)이 **없음**. 로컬 체크포인트 commit `0f73a9a`(push 안 함).
+- **선행 조사(읽기 전용):** 꾸미기 탭 7개(사진·배경·글귀·스티커·테이프·도장·낙서). 사진 레이아웃·오림 4종·라벨 엠보싱·도장 잉크 닳음·하단 탭·종이 라벨 막대·`EditorSlider`·`EditorTextAction`은 유지 대상. 엽서는 완성 이미지가 아니라 저장값으로 열 때마다 다시 그려져서 **렌더러를 바꾸면 과거 엽서 모습도 바뀜**(이미 갤러리에 저장된 JPG는 별개).
+- **① 기본 사진 스티커 — 수정 완료:** 7/4 `7f7e647`이 화면의 검은 3dp 테두리만 지우고 저장(`PostcardImageExporter`)엔 남겨 화면과 저장 이미지가 달랐어. Robolectric native graphics로 재현(가장자리 픽셀 `#000000`) 후 저장 쪽 테두리와 `STICKER_BORDER_WIDTH_RATIO` 제거, 그리기를 `drawDefaultPhotoSticker`로 분리. 모서리 비율·크롭·회전·대칭, 다른 오림 4종·배경 제거 경로, 화면 쪽은 그대로. 저장된 스티커 데이터·JPG 변경 없음.
+- **① 관련 미수정 발견:** 기본 스티커 모서리가 화면은 고정 16dp, 저장은 크기 비례(16/120)라 스티커 크기를 바꾸면 둥글기가 조금 다름. 범위 밖이라 기록만.
+- **② 저장 실패 제목 — 수정 완료:** 편집 화면 저장 실패 창 3곳(갤러리 저장·배경·레이아웃) 제목 코랄 `#FF7F8E` → `GalleryDangerRed`(`#C0392B`). 문구·동작 그대로. 테마 `error`·카메라 화면 코랄 안내는 범위 밖이라 그대로. `SaveResultAlertDialog`는 바탕·모서리를 지정하지 않아 Material 기본값(바탕 `#ECE6F0` 추정, 28dp)일 가능성 — 코드 추정, 실기기 미확인, 대화창 결정과 함께 판단.
+- **③~⑨ 비교 목업(HTML 재현, 실제 캡처 아님, 가상 사진·글귀):**
+  - [decoration-controls-day146.html](mockups/decoration-controls-day146.html): 대화창 기준/A 4dp/B 종이 편집 도구/C 편집 작업대(키보드·큰 글자 전환), 테이프 칩 기준/A 종이 라벨/B 실제 견본/C 사각 체크 목록, 테이프 표기 비교(무늬 없음·모서리 자름·한쪽 찢김·양쪽 찢김 — 저장 enum 그대로), 저장 실패 창 전후.
+  - [decoration-materials-day146.html](mockups/decoration-materials-day146.html): 글귀 패널(기준: 반경 34·번짐 없는 (+12,+14) 그림자·▼) A/B/C, 날짜 패널(기준 잉크 `#463A44`) A/B/C, 한 엽서 조합, 마스킹테이프 A 화지/B 반투명 접착/C 손으로 찢은(가장자리 4종 확대), 낙서 A 곡선 보간/B 획 끝·사각 펜촉, 배경 안쪽 흰 테두리 현재/옅게/없음, 기존 엽서 영향표.
+- **과거 엽서 영향(결정 필요):** 글귀·날짜·안쪽 테두리·낙서·테이프는 렌더러만 바꾸면 과거 엽서도 바뀜. 새 엽서에만 적용하려면 글귀·날짜·테두리는 Room 컬럼(schema 21 + migration), 테이프·낙서는 꾸미기 줄 필드 추가(저장 형식 변경) — 모두 별도 승인. 대화창·칩·문구는 엽서 외형 영향 없음. 글귀 흰 판·그림자·▼와 안쪽 테두리는 7/3 `688dd5b`부터 있던 초창기 디자인(의도 기록 없음).
+- **로컬 자동검증 — 실행/통과:** `testDebugUnitTest assembleDebug --no-daemon --max-workers=1` 성공. XML **1351/1351·149 suites·실패/오류/skip 0**(main 1347 + 신규 4; PR #42의 1354와 다른 브랜치). 신규 `PhotoStickerDefaultExportTest` 3건(실제 픽셀)·`SaveResultDialogColorStructureTest` 1건. 기존 `SaveErrorDialogStructureTest`의 고정 기대색 3곳을 승인된 새 색으로 갱신(검사 방식 그대로). `git diff --check` 통과, Room schema 20 그대로. TEST-COVERAGE-MAP은 디자인 구현 마감 때 함께 갱신 예정(미갱신).
+- **실기기 — 미실행(보호):** 147일차 인트로 동적 QA 전까지 설치·Run·Apply Changes·adb install·instrumentation·앱 실행 자동화 금지. 현재 `app/build/outputs/apk/debug/app-debug.apk`는 이 꾸미기 브랜치 빌드라 **설치 금지**. 폰의 인트로 최종 APK·방문 기록 그대로.
+- **데이터/보호:** 사용자 DB·엽서·사진 접근 없음. SAFE 38/38(`docs/ai/privacy-rewrite/protected-baseline.json`) 일치, 기존 미추적 48/48은 145일차 로컬 기준과 일치(그 이후 변화는 이 기준으로 알 수 없음).
+- **병합 시 주의:** PR #42 병합 후 최신 main을 이 브랜치에 반영하면 이 HANDOFF 맨 위(146일차 인트로 절과 이 절)가 같은 자리라 충돌이 예상돼. 해결은 두 절을 모두 남기는 것(이 절을 위로)이고, 실제 충돌이므로 반영 전에 사용자에게 보고 후 진행.
+- **147일차(2026-11-29) main 반영 — 완료:** PR #42가 사용자 승인으로 main에 Merge commit `6c93ec7`로 병합됐고(main CI `verified-merge` 성공, 인트로 브랜치 로컬·원격 삭제), 이 브랜치에 최신 main을 Merge commit `b4c22b7`로 반영했어(rebase·force push 없음). 충돌은 이 HANDOFF 맨 위 한 곳뿐이라 예고대로 두 절을 모두 남겼어(이 절 위, 146일차 인트로 절 아래). 반영 뒤 인트로 파일·TEST-COVERAGE-MAP은 main과 동일, 꾸미기 코드·테스트·목업 2개는 `8244f80`과 동일, `0f73a9a`·`8244f80` 둘 다 이력에 포함. Room schema 20 그대로.
+- **147일차 회귀 검증 — 실행/통과:** 통합 후 `testDebugUnitTest assembleDebug --no-daemon --max-workers=1`(Gradle 9.9.1/Zulu17) 성공. XML **1358/1358·150 suites·실패/오류/skip 0**(= main 1354 + 꾸미기 4, `@Test` 1358과 일치). `IntroFilmMaterialTest` 7·`PhotoStickerDefaultExportTest` 3·`SaveResultDialogColorStructureTest` 1·`SaveErrorDialogStructureTest` 9 모두 통과. Debug APK 성공. SAFE 38/38·기존 미추적 48/48 해시 일치, 새 미추적 0. 이 APK(인트로+꾸미기 통합 빌드)도 **설치는 별도 승인 전 보류**. 실기기·instrumentation 미실행. TEST-COVERAGE-MAP의 꾸미기 4건 반영은 위 계획대로 디자인 구현 마감 때.
+- **재개 조건·다음:** ① ~~11/29 인트로 동적 QA → PR #42 병합 승인 → main 동기화 → 이 브랜치에 main 반영·회귀 검증~~ 147일차 완료(인트로 동적 성능·접근성·저사양 기기는 미검증 유지). ② 사용자가 목업에서 항목별 안 선택 + 과거 엽서 변경 허용 여부 결정. ③ 승인된 디자인만 단위별 구현 → 실기기 QA(기본 스티커 저장 이미지·저장 실패 창 실제 바탕 포함) → HANDOFF·TEST-COVERAGE-MAP 마감 → 새 PR → 병합 승인 대기.
+
+---
+
 # HANDOFF — 2026-11-28 146일차: 인트로 필름 B안(아날로그 사진 필름) 재질
 
 - **현재 승인:** 사용자가 [비교 목업](mockups/intro-film-texture-day146.html)에서 B안을 고르고, 실기기 정지 화면과 날짜 잉크 `#46392E`를 승인했어. 작업 브랜치 commit·push·PR·필수 CI까지 승인, **main 병합은 147일차 동적 모션 QA와 별도 병합 승인 전 금지**.
