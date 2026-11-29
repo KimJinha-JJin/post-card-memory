@@ -18,11 +18,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -56,7 +58,6 @@ import com.postcardmemory.ui.theme.GalleryDangerRed
 import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.PaperDivider
-import com.postcardmemory.ui.theme.PaperField
 import com.postcardmemory.ui.theme.PaperSurface
 import com.postcardmemory.ui.theme.SunsetGold
 import kotlin.math.roundToInt
@@ -541,35 +542,13 @@ private fun MaskingTapeCustomCreateDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MaskingTapePatternKind.entries.forEach { kind ->
-                        val isKindSelected = patternKind == kind
-                        val patternChipShape = RoundedCornerShape(8.dp)
-
-                        Box(
-                            modifier = Modifier
-                                .clip(patternChipShape)
-                                .background(
-                                    color = if (isKindSelected) SunsetGold.copy(alpha = 0.16f) else PaperField
-                                )
-                                .border(width = 1.dp, color = PaperDivider, shape = patternChipShape)
-                                .clickable(enabled = enabled) { patternKind = kind }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = maskingTapePatternKindLabel(kind),
-                                color = BrutalBlack,
-                                fontSize = 11.sp,
-                                fontWeight = if (isKindSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
+                MaskingTapeCheckGrid(
+                    options = MaskingTapePatternKind.entries,
+                    selected = patternKind,
+                    label = ::maskingTapePatternKindLabel,
+                    enabled = enabled,
+                    onSelect = { kind -> patternKind = kind }
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -715,37 +694,13 @@ private fun MaskingTapeEditDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    MaskingTapeEdgeStyle.entries.forEach { edgeStyle ->
-                        val isEdgeSelected = edgeStyleDraft == edgeStyle
-                        val edgeChipShape = RoundedCornerShape(10.dp)
-
-                        Box(
-                            modifier = Modifier
-                                .clip(edgeChipShape)
-                                .background(
-                                    color = if (isEdgeSelected) SunsetGold.copy(alpha = 0.16f) else PaperField
-                                )
-                                .border(width = 1.dp, color = PaperDivider, shape = edgeChipShape)
-                                .clickable(enabled = enabled) {
-                                    edgeStyleDraft = edgeStyle
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                        ) {
-                            Text(
-                                text = edgeStyle.label,
-                                color = BrutalBlack,
-                                fontSize = 12.sp,
-                                fontWeight = if (isEdgeSelected) FontWeight.Bold else FontWeight.Medium
-                            )
-                        }
-                    }
-                }
+                MaskingTapeCheckGrid(
+                    options = MaskingTapeEdgeStyle.entries,
+                    selected = edgeStyleDraft,
+                    label = { edgeStyle -> edgeStyle.label },
+                    enabled = enabled,
+                    onSelect = { edgeStyle -> edgeStyleDraft = edgeStyle }
+                )
 
                 Spacer(modifier = Modifier.height(16.dp))
 
@@ -861,6 +816,74 @@ private fun MaskingTapeAdjustSlider(
     }
 }
 
+/**
+ * 147일차 D-C안 "사각 체크 목록형": 테이프 무늬·가장자리 선택을 상자 칩 대신
+ * 레이아웃 선택(PostcardLayoutPicker)과 같은 왼쪽 사각 체크 + 글자 행으로 고른다.
+ * 세로 길이를 아끼려고 두 열로 나눈다. 저장되는 값(enum)은 그대로다.
+ */
+@Composable
+private fun <T> MaskingTapeCheckGrid(
+    options: List<T>,
+    selected: T,
+    label: (T) -> String,
+    enabled: Boolean,
+    onSelect: (T) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        options.chunked(MASKING_TAPE_CHECK_GRID_COLUMNS).forEach { rowOptions ->
+            Row(modifier = Modifier.fillMaxWidth()) {
+                rowOptions.forEach { option ->
+                    val isSelected = option == selected
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable(enabled = enabled) { onSelect(option) }
+                            .padding(vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val checkShape = RoundedCornerShape(4.dp)
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .background(
+                                    color = if (isSelected) SunsetGold else Color.Transparent,
+                                    shape = checkShape
+                                )
+                                .border(
+                                    width = 1.5.dp,
+                                    color = if (isSelected) SunsetGold else PaperDivider,
+                                    shape = checkShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isSelected) {
+                                Icon(
+                                    imageVector = Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = label(option),
+                            color = BrutalBlack,
+                            fontSize = 13.sp,
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        )
+                    }
+                }
+                repeat(MASKING_TAPE_CHECK_GRID_COLUMNS - rowOptions.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+private const val MASKING_TAPE_CHECK_GRID_COLUMNS = 2
+
 @Composable
 private fun MaskingTapeColorTargetToggle(
     label: String,
@@ -901,5 +924,5 @@ private fun maskingTapePatternKindLabel(kind: MaskingTapePatternKind): String =
         MaskingTapePatternKind.STAR -> "별"
         MaskingTapePatternKind.HEART -> "하트"
         MaskingTapePatternKind.STRIPE -> "사선"
-        MaskingTapePatternKind.PLAIN -> "무늬없음"
+        MaskingTapePatternKind.PLAIN -> "무늬 없음"
     }

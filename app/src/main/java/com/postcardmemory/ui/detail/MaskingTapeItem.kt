@@ -72,16 +72,16 @@ enum class MaskingTapePatternKind {
  */
 enum class MaskingTapeEdgeStyle(val label: String) {
     /** 기존 기본값: 양쪽 모서리를 살짝 잘라낸 형태. */
-    NOTCHED_BOTH("모서리컷"),
+    NOTCHED_BOTH("모서리 자름"),
 
     /** 재단기로 자른 것처럼 일자로 각진 사각형. */
     STRAIGHT("일자"),
 
     /** 한쪽 끝만 손으로 찢은 듯 삐뚤빼뚤하고 반대쪽은 일자. */
-    TORN_ONE_SIDE("한쪽찢김"),
+    TORN_ONE_SIDE("한쪽 찢김"),
 
     /** 양쪽 끝 모두 손끝으로 뜯어낸 듯 삐뚤빼뚤. */
-    JAGGED_BOTH("양쪽찢김")
+    JAGGED_BOTH("양쪽 찢김")
 }
 
 /**
