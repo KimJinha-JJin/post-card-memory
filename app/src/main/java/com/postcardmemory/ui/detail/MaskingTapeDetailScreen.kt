@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -379,7 +380,7 @@ private fun MaskingTapePresetCreateDialog(
         containerColor = PaperSurface,
         titleContentColor = InkPrimary,
         textContentColor = InkPrimary,
-        shape = RoundedCornerShape(20.dp),
+        shape = RectangleShape,
         title = {
             Text(
                 text = "기본 디자인으로 만들기",
@@ -506,7 +507,7 @@ private fun MaskingTapeCustomCreateDialog(
         containerColor = PaperSurface,
         titleContentColor = InkPrimary,
         textContentColor = InkPrimary,
-        shape = RoundedCornerShape(20.dp),
+        shape = RectangleShape,
         title = {
             Text(
                 text = "커스텀 마스킹테이프 만들기",
@@ -649,7 +650,7 @@ private fun MaskingTapeEditDialog(
         containerColor = PaperSurface,
         titleContentColor = InkPrimary,
         textContentColor = InkPrimary,
-        shape = RoundedCornerShape(20.dp),
+        shape = RectangleShape,
         title = {
             Text(
                 text = "마스킹테이프 편집",
@@ -895,7 +896,7 @@ private fun MaskingTapeColorTargetToggle(
 ) {
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RectangleShape)
             .background(color = if (selected) SunsetGold.copy(alpha = 0.18f) else Color.Transparent)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 6.dp),
@@ -905,7 +906,7 @@ private fun MaskingTapeColorTargetToggle(
         Box(
             modifier = Modifier
                 .size(16.dp)
-                .clip(RoundedCornerShape(4.dp))
+                .clip(RectangleShape)
                 .background(color = Color(swatchColorArgb))
         )
         Text(
