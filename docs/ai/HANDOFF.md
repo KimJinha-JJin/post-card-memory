@@ -1,3 +1,18 @@
+# HANDOFF — 2026-11-30 148일차: 편집·안내 대화창 직각 정비 (실기기 QA 통과 · PR 대기)
+
+- **현재 승인:** STOP 1 조사 30항목 중 사용자가 1~17번·20번을 승인했어. 꾸미기 대화창 10곳(글귀·배경 직접 고르기·텍스트 스티커 추가/편집·라벨 만들기/편집·테이프 기본/커스텀/편집·도장)과 입력칸 5개, 글귀 안내 띠, 테이프 색 대상 토글·색칩, 도장 미리보기 판, 스티커 통 빼기 확인창을 직각(`RectangleShape`)으로 바꿨어. 엽서 삭제·미래로 보내기 확인창은 Material 기본(28dp·기본 바탕)에서 직각 + `PaperSurface` 바탕 + `InkPrimary` 제목·본문(삭제 버튼 `GalleryDangerRed`, 보내기 버튼 `SunsetGold`, 취소 버튼 그대로). 저장 결과 창 4곳 공용 모서리 4 → 0dp(종이색·DangerRed 제목 그대로). 작업 브랜치 commit·push·PR·필수 CI까지 승인, **main 병합은 별도 승인 대기**.
+- **바꾸지 않음:** 18 미래 우편 날짜 선택창, 19 `DecorationPresetTile` 공용 부품, 21~26 의도 채택 요소(갤러리·책갈피 4dp 창, 테이프 사각 체크, 원형 스와치·슬라이더, 편집 화면 선택 테두리, Snackbar), 전역 테마 shape. 대화창 위치·크기·여백·입력·버튼·뒤로가기·바깥 터치·스크롤 그대로. 렌더러·exporter·데이터 코드 변경 없음.
+- **후속 후보(미착수, 기록만):** 27 "사진에서 색 가져오기" 버튼 12dp, 28 사진 가져오기 하단 시트(위 28dp·항목 14dp)·공유 미리보기 시트 16dp, 29 카메라 화면 버튼·안내(12~20dp)·갤러리 검색칸 14dp·미래 우체통 버튼, 30 대화창 확인·취소 버튼의 알약형 누름 효과(버튼 인터랙션 별도 검토 때).
+- **자동 검증 — 실행/통과:** `testDebugUnitTest assembleDebug assembleDebugAndroidTest --no-daemon --max-workers=1`(Gradle 9.9.1/Zulu17) 성공. XML **1366/1366·153 suites·실패/오류/skip 0**(147일차 1364 + 신규 `RectangularDialogDay148StructureTest` 2). `DecorationControlsDay147StructureTest` 저장 결과 창 기대 모서리 4 → 0(검사 강도 그대로). `git diff --check` 통과, Room schema 20 그대로. TEST-COVERAGE-MAP 148일차 절 갱신. instrumentation 21건은 컴파일만, 실행 안 함. emulator 미사용.
+- **실기기 — 실행(SM-S936N, 사용자 승인 `adb install -r`):** 설치 전 앱 미실행 확인, 앱 데이터 167개 파일을 저장소 밖 홈 폴더 `postcard-device-backup-day148.*`에 tar로 복사하고 해시 일치 확인(복원은 미검증). 설치 APK SHA-256 = 로컬 빌드(`a339cf6b…ff88b`), firstInstallTime 10/05 유지, 설치 전후 167개 해시 변화 0. 사용자 QA: "다 확인했어, 직각 괜찮고 문제 없어". QA 뒤 crash 버퍼에 앱 크래시 0. 작업자는 화면을 직접 조작·캡처하지 않았어.
+- **미검증:** 저장 결과·실패 창의 실제 직각 모습(고의 실패 유도 금지라 실패 창은 못 띄움), 큰 글자 환경, 백업 복원.
+- **데이터/보호:** 사용자 DB·엽서·사진 접근 없음, 실제 삭제·스티커 제거·미래 발송 실행 없음. SAFE 38/38(`docs/ai/privacy-rewrite/protected-baseline.json`) 일치. 기존 미추적 보호 자료 48개(미추적 47 + ignored `.claude/settings.local.json`) 48/48 해시 일치.
+- **보호 자료 기준 파일:** 기존 미추적 48개의 기준 해시는 145일차 원본을 그대로 복사한 `~/postcard-memory-local-protection/untracked-baseline-day145.json`(저장소 밖, Git 비추적)을 써. 다시 만들거나 덮어쓰지 마. SAFE 38개는 기존대로 `docs/ai/privacy-rewrite/protected-baseline.json`.
+- **Git:** 브랜치 `feature/day148-rectangular-ui-refinement`(`origin/main` `47ce43f`에서 생성). 이 절은 commit 전 작성이야. PR 번호·CI 결과는 대화 완료보고에서 확인해. main 병합은 사용자 명시 승인 대기.
+- **기록 정정:** 아래 147일차 D 절의 "PR 대기"는 작성 당시 상태야. 실제로는 PR #43이 사용자 승인으로 main에 Merge commit `47ce43f`로 병합됐고 브랜치도 정리됐어.
+
+---
+
 # HANDOFF — 2026-11-29 147일차 추가 D: 승인된 꾸미기 디자인 구현 (실기기 QA 통과 · PR 대기)
 
 - **현재 승인(작업지시 D):** 테이프 칩 C(사각 체크 목록형)·테이프 개선 표기·저장 실패 창 종이색+4dp·글귀 A(절제된 종이 패널)·날짜 B(인쇄 날짜형)·낙서/점선 A(곡선 보간)·형광펜 B(비스듬한 사각 펜촉)를 구현했어. 마스킹테이프 재질·배경 안쪽 흰 테두리는 **기준 유지**라 손대지 않았어. 신규 디자인은 기존 엽서에도 적용(렌더러 공용), 저장된 JPG·원본 사진·입력 데이터·Room schema·저장 형식은 그대로. 대화창 C(하단 편집 작업대형)는 구현해서 실기기로 봤는데, 사용자가 "기존처럼 돌리는 게 좋겠어, 이상해"라고 해서 **되돌렸어**. 꾸미기 창 10곳은 기존 둥근 AlertDialog·상자형 입력칸 그대로이고 공용 부품 파일도 삭제했어. 다른 대화창 안은 사용자 결정 전까지 미착수. **main 병합은 별도 승인 전 보류.** commit·push는 이번 지시에 없어서 미실행.

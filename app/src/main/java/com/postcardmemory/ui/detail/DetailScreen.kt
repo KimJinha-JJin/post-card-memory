@@ -6533,7 +6533,7 @@ fun DetailScreen(
             containerColor = PaperSurface,
             titleContentColor = InkPrimary,
             textContentColor = InkPrimary,
-            shape = RoundedCornerShape(20.dp),
+            shape = RectangleShape,
             title = {
                 Text(
                     text = "글귀 남기기",
@@ -6573,7 +6573,7 @@ fun DetailScreen(
                         },
                         minLines = 3,
                         maxLines = 5,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RectangleShape,
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedContainerColor = PaperField,
                             unfocusedContainerColor = PaperField,
@@ -6619,10 +6619,7 @@ fun DetailScreen(
                             .background(
                                 color =
                                     PaperTray.copy(alpha = 0.65f),
-                                shape =
-                                    RoundedCornerShape(
-                                        12.dp
-                                    )
+                                shape = RectangleShape
                             )
                             .padding(10.dp)
                     )
@@ -6671,7 +6668,7 @@ fun DetailScreen(
                 containerColor = PaperSurface,
                 titleContentColor = InkPrimary,
                 textContentColor = InkPrimary,
-                shape = RoundedCornerShape(20.dp),
+                shape = RectangleShape,
                 text = {
                     PostcardCustomColorPicker(
                         selectedColorArgb = pc.backgroundColorArgb,
@@ -6704,6 +6701,12 @@ fun DetailScreen(
             onDismissRequest = {
                 showDeleteDialog = false
             },
+            // 148일차: Material 기본(28dp·기본 바탕) 대신 다른 꾸미기 창과 같은 종이색·직각.
+            // 위험 강조는 아래 "삭제" 버튼의 GalleryDangerRed가 그대로 맡는다.
+            containerColor = PaperSurface,
+            titleContentColor = InkPrimary,
+            textContentColor = InkPrimary,
+            shape = RectangleShape,
             title = {
                 Text(
                     text = "이 엽서를 삭제할까?",
@@ -6837,6 +6840,11 @@ fun DetailScreen(
                 onDismissRequest = {
                     showFutureMailConfirmDialog = false
                 },
+                // 148일차: 종이색 바탕·잉크 글자·직각(Material 기본 28dp 대신).
+                containerColor = PaperSurface,
+                titleContentColor = InkPrimary,
+                textContentColor = InkPrimary,
+                shape = RectangleShape,
                 title = {
                     Text(
                         text = "정말 보낼까?",

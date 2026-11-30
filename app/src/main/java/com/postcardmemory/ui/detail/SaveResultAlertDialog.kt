@@ -24,6 +24,7 @@ import com.postcardmemory.ui.theme.PaperSurface
  *
  * 147일차 D: 바탕을 Material 기본값 대신 다른 꾸미기 창과 같은 종이색(PaperSurface)으로,
  * 모서리를 4dp로 지정했다. 본문 글자도 종이 위 기본 잉크(InkPrimary)로 맞췄다.
+ * 148일차: 꾸미기 대화창 직각 정비에 맞춰 모서리를 0dp(직각)로 바꿨다.
  */
 @Composable
 internal fun SaveResultAlertDialog(
@@ -61,5 +62,5 @@ internal fun SaveResultAlertDialog(
     )
 }
 
-/** 147일차 D: 저장 결과 창 모서리(dp). 갤러리·책갈피의 4dp 문법과 맞춘다. */
-internal const val SAVE_RESULT_DIALOG_CORNER_DP = 4
+/** 저장 결과 창 모서리(dp). 147일차 D 4dp → 148일차 꾸미기 대화창과 같은 직각(0). */
+internal const val SAVE_RESULT_DIALOG_CORNER_DP = 0

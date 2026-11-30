@@ -1,0 +1,93 @@
+package com.postcardmemory.ui.detail
+
+import java.io.File
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * 148일차: 초기 디자인의 둥근 대화창·입력칸을 직각(RectangleShape)으로 정비한 범위를 구조로 지킨다.
+ *
+ * - 꾸미기 대화창 10곳과 그 안의 입력칸 5개, 글귀 안내 띠, 테이프 색 대상 토글, 도장 미리보기 판
+ * - 스티커 통 빼기 확인창(Material 기본 28dp였음)
+ * - 엽서 삭제·미래로 보내기 확인창: 직각 + 종이색 바탕 + 잉크 글자, 삭제 버튼 위험색 유지
+ *
+ * 의도적으로 남긴 둥근 요소(테이프 사각 체크 4dp, 라벨 선택 밑줄 1dp, 원형 스와치,
+ * 미래 우편 날짜 선택창 등)는 이 테스트 범위가 아니다.
+ */
+class RectangularDialogDay148StructureTest {
+
+    private fun read(path: String): String =
+        File(listOf("src/main", "app/src/main").first { File(it).exists() }, "java/com/postcardmemory/$path").readText()
+
+    /** [start] 표식부터 다음 최상위 선언(또는 [end] 표식) 직전까지. */
+    private fun slice(text: String, start: String, end: String? = null): String {
+        val from = text.indexOf(start)
+        assertTrue("표식을 찾지 못함: $start", from >= 0)
+        val to = if (end != null) {
+            text.indexOf(end, from + start.length).also { assertTrue("끝 표식을 찾지 못함: $end", it > from) }
+        } else {
+            Regex("""\n(@Composable|private fun |internal fun |fun |private const |internal const )""")
+                .find(text, from + start.length)?.range?.first ?: text.length
+        }
+        return text.substring(from, to)
+    }
+
+    private fun assertSquare(label: String, body: String, expectedRectangles: Int) {
+        assertFalse("$label: 둥근 모서리가 남아 있으면 안 됨", body.contains("RoundedCornerShape"))
+        assertEquals("$label: RectangleShape 개수", expectedRectangles, Regex("RectangleShape").findAll(body).count())
+    }
+
+    @Test
+    fun decorationDialogs_andInputFields_areSquare() {
+        val text = read("ui/detail/TextStickerDetailScreen.kt")
+        assertSquare("텍스트 스티커 추가 창", slice(text, "private fun TextStickerAddDialog("), 2)
+        assertSquare("텍스트 스티커 편집 창", slice(text, "private fun TextStickerEditDialog("), 2)
+
+        val label = read("ui/detail/LabelStickerDetailScreen.kt")
+        assertSquare("라벨 만들기 창", slice(label, "private fun LabelStickerCreateDialog("), 2)
+        assertSquare("라벨 편집 창", slice(label, "private fun LabelStickerEditDialog("), 2)
+
+        val tape = read("ui/detail/MaskingTapeDetailScreen.kt")
+        assertSquare("테이프 기본 디자인 생성 창", slice(tape, "private fun MaskingTapePresetCreateDialog("), 1)
+        assertSquare("테이프 커스텀 생성 창", slice(tape, "private fun MaskingTapeCustomCreateDialog("), 1)
+        assertSquare("테이프 편집 창", slice(tape, "private fun MaskingTapeEditDialog("), 1)
+        assertSquare("테이프 색 대상 토글", slice(tape, "private fun MaskingTapeColorTargetToggle("), 2)
+
+        val seal = read("ui/detail/PostcardSealDetailScreen.kt")
+        assertSquare("도장 디자인 창·미리보기 판", slice(seal, "private fun SealDesignDialog("), 2)
+
+        val detail = read("ui/detail/DetailScreen.kt")
+        assertSquare(
+            "글귀 남기기 창·입력칸·안내 띠",
+            slice(detail, "if (showMessageDialog) {", "if (showCustomColorDialog) {"),
+            3
+        )
+        assertSquare(
+            "배경 직접 고르기 창",
+            slice(detail, "if (showCustomColorDialog) {", "if (showDeleteDialog) {"),
+            1
+        )
+    }
+
+    @Test
+    fun confirmDialogs_areSquarePaper_andDeleteKeepsDangerColor() {
+        val detail = read("ui/detail/DetailScreen.kt")
+
+        val delete = slice(detail, "if (showDeleteDialog) {", "if (showFutureMailDatePicker) {")
+        val future = slice(detail, "if (showFutureMailConfirmDialog) {", "if (exportState is ExportState.Success) {")
+        for ((label, body) in listOf("엽서 삭제 확인창" to delete, "미래로 보내기 확인창" to future)) {
+            assertSquare(label, body, 1)
+            assertTrue("$label: 종이색 바탕", body.contains("containerColor = PaperSurface"))
+            assertTrue("$label: 잉크 제목", body.contains("titleContentColor = InkPrimary"))
+            assertTrue("$label: 잉크 본문", body.contains("textContentColor = InkPrimary"))
+        }
+        assertTrue("삭제 버튼 위험색 유지", delete.contains("color = GalleryDangerRed"))
+        assertTrue("미래 보내기 버튼 강조색 유지", future.contains("color = SunsetGold"))
+
+        val stash = slice(read("ui/gallery/StickerStashPouch.kt"), "confirmRemove?.let { target ->")
+        assertTrue("스티커 통 빼기 확인창 직각", stash.contains("shape = RectangleShape"))
+        assertTrue("스티커 통 빼기 확인창 종이색 유지", stash.contains("containerColor = PaperSurface"))
+    }
+}

@@ -8,7 +8,7 @@ import org.junit.Test
 
 /**
  * 147일차 D: 승인된 꾸미기 도구 UI 선택(테이프 칩 C 사각 체크 목록형 · 테이프 개선 표기 ·
- * 저장 결과 창 종이색 + 4dp)이 실제 코드에 반영됐는지 구조로 확인한다. 저장되는 enum 이름은 그대로여야 한다.
+ * 저장 결과 창 종이색 + 모서리 — 148일차 승인으로 4dp → 0dp)이 실제 코드에 반영됐는지 구조로 확인한다. 저장되는 enum 이름은 그대로여야 한다.
  * (대화창 C 하단 편집 작업대형은 실기기 QA 뒤 사용자 결정으로 되돌려 기존 AlertDialog를 유지한다.)
  */
 class DecorationControlsDay147StructureTest {
@@ -35,10 +35,10 @@ class DecorationControlsDay147StructureTest {
     }
 
     @Test
-    fun saveResultDialog_usesPaperSurfaceAnd4dp() {
+    fun saveResultDialog_usesPaperSurfaceAndSquareCorner() {
         val text = read("ui/detail/SaveResultAlertDialog.kt")
         assertTrue(text.contains("containerColor = PaperSurface"))
         assertTrue(text.contains("shape = RoundedCornerShape(SAVE_RESULT_DIALOG_CORNER_DP.dp)"))
-        assertEquals(4, SAVE_RESULT_DIALOG_CORNER_DP)
+        assertEquals(0, SAVE_RESULT_DIALOG_CORNER_DP)
     }
 }

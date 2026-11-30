@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -392,6 +393,8 @@ internal fun StickerStashPage(
     confirmRemove?.let { target ->
         AlertDialog(
             onDismissRequest = { confirmRemove = null },
+            // 148일차: Material 기본 28dp 대신 직각.
+            shape = RectangleShape,
             containerColor = PaperSurface,
             titleContentColor = BrutalBlack,
             textContentColor = BrutalBlack,
