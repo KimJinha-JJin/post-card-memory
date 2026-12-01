@@ -1,0 +1,803 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>149일차 압착 라벨 재질 비교 — 기준안 · A · B · C</title>
+<style>
+  * { box-sizing: border-box; border-radius: 0 !important; }
+  :root {
+    --page: #EFE8DC;
+    --card: #FFFBF7;      /* Postcard.backgroundColorArgb 기본값 0xFFFFFBF7 */
+    --ink: #2B2825;
+    --muted: #6E665C;
+    --line: #CFC5B5;
+  }
+  html, body { margin: 0; background: var(--page); color: var(--ink);
+    font: 14px/1.55 system-ui, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 20px 64px; }
+  h1 { font-size: 21px; margin: 0 0 6px; }
+  h2 { font-size: 16px; margin: 36px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+  p, li { color: var(--ink); }
+  .muted { color: var(--muted); font-size: 13px; }
+  ul.notes { margin: 8px 0 0; padding-left: 18px; }
+  ul.notes li { margin: 2px 0; font-size: 13px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: center;
+    padding: 10px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin-bottom: 14px; }
+  .controls label, .controls span { font-size: 13px; }
+  .controls .group { display: flex; gap: 10px; align-items: center; }
+  .controls .group > b { font-weight: 600; margin-right: 2px; }
+  select, input[type=number] { font: inherit; font-size: 13px; padding: 3px 6px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink); }
+  input[type=number] { width: 76px; }
+  .zoom-row { margin: 0 0 18px; }
+  .zoom-head { display: flex; gap: 12px; align-items: baseline; margin-bottom: 6px; }
+  .zoom-head b { font-size: 14px; min-width: 150px; }
+  .zoom-head span { font-size: 12.5px; color: var(--muted); }
+  .stage { background: var(--card); border: 1px solid var(--line); padding: 26px 22px; overflow-x: auto; }
+  .stage canvas { display: block; }
+  .pixelated { image-rendering: pixelated; image-rendering: crisp-edges; }
+  table.grid { border-collapse: collapse; width: max-content; min-width: 100%; }
+  .grid-wrap { overflow-x: auto; border: 1px solid var(--line); }
+  table.grid th, table.grid td { border: 1px solid var(--line); vertical-align: top; }
+  table.grid thead th { background: #E6DED0; font-size: 13px; padding: 6px 10px; text-align: left; }
+  table.grid th.rowh { background: #E6DED0; font-size: 12.5px; padding: 8px 10px; text-align: left; width: 150px; font-weight: 600; }
+  table.grid th.rowh .sw { display: inline-block; width: 12px; height: 12px; vertical-align: -1px; margin-right: 6px; border: 1px solid rgba(0,0,0,.25); }
+  table.grid th.rowh small { display: block; font-weight: 400; color: var(--muted); margin-top: 2px; }
+  table.grid td { background: var(--card); padding: 16px 18px; }
+  .cell { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+  table.params { border-collapse: collapse; font-size: 12.5px; margin-top: 6px; }
+  table.params th, table.params td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; background: #FAF5EE; }
+  table.params th { background: #E6DED0; }
+  .status { font-size: 12px; color: var(--muted); min-height: 1.2em; }
+  h3.sub { font-size: 14px; margin: 18px 0 8px; }
+  h3.sub .muted { font-weight: 400; }
+  .cside { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .cside .col { border: 1px solid var(--line); background: var(--card); }
+  .cside .col > b { display: block; font-size: 13px; padding: 6px 10px; border-bottom: 1px solid var(--line); background: #E6DED0; }
+  .cside .col > div { padding: 22px 16px; overflow-x: auto; min-height: 90px; }
+  .swapwrap { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+  .cards { display: flex; gap: 10px; flex-wrap: wrap; }
+  .card { position: relative; background: var(--card); border: 1px solid #D9CFBF; box-shadow: 0 1px 0 rgba(0,0,0,.05); overflow: hidden; flex: 0 0 auto; }
+  .card .photo { position: absolute; background: linear-gradient(160deg, #C9C0B2, #B5AC9E); }
+  .card canvas { position: absolute; }
+  .cardcap { font-size: 12.5px; font-weight: 600; margin: 0 0 4px; }
+  .fig { display: block; max-width: 100%; }
+  .figscroll { overflow-x: auto; max-width: 100%; }
+  .figscroll canvas { display: block; }
+  .figcap { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.4; max-width: 100%; }
+  .modebanner { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 12px; margin: 4px 0 6px; border-left: 4px solid var(--ink); background: #F6F0E6; font-size: 13px; }
+  .modebanner span { color: var(--muted); font-size: 12.5px; }
+  .modebanner.is-real { border-left-color: #2C6B4E; }
+  .modebanner.is-zoom { border-left-color: #A8362B; }
+  /* 스마트폰 세로 화면 */
+  @media (max-width: 760px) {
+    main { padding: 14px 10px 48px; }
+    h1 { font-size: 18px; }
+    h2 { font-size: 15px; margin-top: 28px; }
+    .controls { gap: 8px 14px; }
+    .controls .group { flex-wrap: wrap; gap: 6px 10px; }
+    .controls label { padding: 4px 0; }
+    select { max-width: 100%; }
+    .cside { grid-template-columns: 1fr !important; }
+    .cside .col > div, .stage { padding: 14px 10px; }
+    .swapwrap { flex-direction: column; }
+    .swapwrap > .stage { width: 100%; }
+    .zoom-head { flex-direction: column; gap: 2px; }
+    .zoom-head b { min-width: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>압착식 플라스틱 라벨 — 재질 표현 비교 (149일차 연구 목업)</h1>
+  <p class="muted">디자인 검토 자료야. 앱 코드와는 별개고, 여기서 보이는 효과가 Android에서 똑같이 나온다는 보장은 없어. 사용자 사진·엽서 데이터는 쓰지 않았어.</p>
+  <ul class="notes">
+    <li><b>기준안</b>은 <code>LabelStickerRenderer.kt</code>의 비율값을 그대로 옮겼어(높이 1.85em · 좌우 여백 0.62em · 최소 폭 2.4em · 모서리 0.10em · 자간 0.14em · 밀어 찍기 0.036em · 단면 띠 0.10em · 반사선 20% 높이, 흰색 0x73 · 검정 0x59 · 반사 0x24).</li>
+    <li><b>외곽 모서리:</b> 기준안은 현행 앱 비교용이라 <b>현재 모서리 반경 0.10em이 그대로 남아 있어</b>(살짝 둥근 모서리). A·B·C안은 커터로 잘라낸 테이프 조각처럼 <b>반경 0, 네 모서리 90° 직각</b>이고 테이프 면과 내부 효과의 클리핑도 직사각형이야. 회전했을 때 생기는 안티앨리어싱 경계는 의도한 곡률이 아니야.</li>
+    <li><b>서체 차이:</b> Android는 시스템 MONOSPACE BOLD(보통 Droid Sans Mono 계열, 굵기는 합성일 수 있음)이고, 한글은 시스템 한글 서체(보통 Noto Sans CJK)로 자동 대체돼. 브라우저는 설치된 고정폭 서체(Windows면 Consolas·Courier New)와 맑은 고딕 등으로 대체해서 <b>글자 모양과 폭이 앱과 조금 달라</b>. 수치와 구조는 같아.</li>
+    <li><b>B·C안의 백화</b>(경사면이 더 하얗고 꼭대기는 덜 하얀 것)는 실측값이 아니라 <b>시각적 가설</b>이야. 응력 백화가 늘어난 플라스틱의 미세 공극이 빛을 흩어서 생긴다는 것까지만 자료로 확인했어.</li>
+    <li>빛은 왼쪽 위에서 오고, 현행과 같이 <b>라벨과 함께 회전</b>해. 회전은 모든 안에서 같은 방식(그린 뒤 이미지 회전)으로 처리했어.</li>
+    <li>밝은 테이프(옐로 · 화이트 · 밝은 기타색)는 현행 규칙대로 <b>어두운 글자</b>를 유지해.</li>
+  </ul>
+
+  <h2>1. 확대 비교</h2>
+  <div class="controls" id="zoomControls">
+    <div class="group"><b>테이프</b><select id="zColor"></select></div>
+    <div class="group"><b>문구</b><select id="zText"></select></div>
+    <div class="group"><b>확대</b>
+      <label><input type="radio" name="zMode" value="hi6" checked> 고해상도 6× (≈ JPG 저장 해상도)</label>
+      <label><input type="radio" name="zMode" value="hi12"> 고해상도 12×</label>
+      <label><input type="radio" name="zMode" value="px6"> 폰 화면 픽셀 그대로 6×</label>
+    </div>
+    <div class="group"><b>회전</b>
+      <label><input type="radio" name="zRot" value="0" checked> 0°</label>
+      <label><input type="radio" name="zRot" value="-8"> −8°</label>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:-6px">
+    · 고해상도 6×는 글자 크기가 90px쯤이야. JPG 저장 때 라벨 글자 크기(엽서 미리보기 폭 약 290~310dp → 2048px, 약 100px)와 거의 같아서 <b>저장 이미지에서 보일 모습에 가까워</b>.<br>
+    · "폰 화면 픽셀 그대로"는 아래 밀도 값으로 폰 화면 해상도에서 그린 다음, 픽셀을 뭉개지 않고 6배로 키운 거야. <b>실제 폰에서 효과가 몇 픽셀로 남는지</b> 볼 수 있어.
+  </p>
+  <div id="zoomOut"></div>
+  <div class="status" id="zoomStatus"></div>
+
+  <h2 id="c">1-2. C안 파생 비교 — C1 · C2 · C3 · C4</h2>
+  <p class="muted" style="margin-top:0">C1은 위 C안 그대로(비교 기준)야. C2는 테이프가 눌려 솟은 입체감을, C3는 플라스틱 표면 재질을 일부러 <b>눈에 띄게 세게</b> 올렸어. 과하면 다음 검토에서 줄이는 출발점이야. C4는 C2의 솟은 입체감과 C3의 표면감을 함께 진하게 올린 혼합형이야(글자 위 요철은 줄이고 백화 얼룩은 넓고 완만하게). 넷 다 모서리 반경 0(직각). 문구에서 <b>"글자 없음 · 테이프 면만"</b>을 고르면 표면 재질만 따로 볼 수 있어.</p>
+  <div class="controls" id="cControls">
+    <div class="group"><b>테이프</b><select id="cColor"></select></div>
+    <div class="group"><b>문구</b><select id="cText"></select></div>
+    <div class="group"><b>보기</b>
+      <label><input type="radio" name="cView" value="real" checked> 실제 크기(논리 15px)</label>
+      <label><input type="radio" name="cView" value="phone1"> 폰 픽셀 1:1</label>
+      <label><input type="radio" name="cView" value="px6"> 폰 픽셀 6×</label>
+      <label><input type="radio" name="cView" value="hi6"> 고해상도 6×</label>
+      <label><input type="radio" name="cView" value="hi12"> 고해상도 12×</label>
+    </div>
+    <div class="group"><b>회전</b>
+      <label><input type="radio" name="cRot" value="0" checked> 0°</label>
+      <label><input type="radio" name="cRot" value="-8"> −8°</label>
+    </div>
+  </div>
+
+  <div id="cModeBanner" class="modebanner"></div>
+  <h3 class="sub">나란히 보기</h3>
+  <div id="cSide" class="cside"></div>
+
+  <h3 class="sub">같은 자리에서 바꿔 보기 <span class="muted">(키보드 1 · 2 · 3 · 4로도 전환)</span></h3>
+  <div class="controls" style="border-top:0;padding-top:0">
+    <div class="group"><b>시안</b>
+      <label><input type="radio" name="cSwap" value="0" checked> C1</label>
+      <label><input type="radio" name="cSwap" value="1"> C2</label>
+      <label><input type="radio" name="cSwap" value="2"> C3</label>
+      <label><input type="radio" name="cSwap" value="3"> C4</label>
+    </div>
+    <span class="muted" id="cSwapName"></span>
+  </div>
+  <div class="swapwrap">
+    <div class="stage" id="cSwapStage" style="flex:1 1 auto"></div>
+    <div id="cSwapCard"></div>
+  </div>
+
+  <h3 class="sub">엽서 위 배치 예시 <span class="muted">(정사각 엽서 미리보기 약 300dp 기준, 사진 자리는 회색 면 — 실제 사진 아님)</span></h3>
+  <div id="cCards" class="cards"></div>
+  <table class="params" id="cParamTable"></table>
+  <div class="status" id="cStatus"></div>
+
+  <h2>2. 실제 표시 크기 비교 (15sp 라벨)</h2>
+  <div class="controls">
+    <div class="group"><b>표시</b>
+      <label><input type="radio" name="rMode" value="logical" checked> 논리 크기 (15px = 앱의 15sp)</label>
+      <label><input type="radio" name="rMode" value="phone"> 폰 화면 픽셀 1:1</label>
+    </div>
+    <div class="group"><b>폰 밀도</b><input type="number" id="density" value="2.8125" step="0.0625" min="1" max="4"><span class="muted">배 (갤럭시 FHD+ 기본 450dpi 가정, 기기마다 다름)</span></div>
+    <div class="group"><b>회전</b>
+      <label><input type="radio" name="rRot" value="0" checked> 0°</label>
+      <label><input type="radio" name="rRot" value="-8"> −8°</label>
+    </div>
+  </div>
+  <p class="muted" style="margin-top:-6px">
+    · 논리 크기는 PC 모니터에서 실제 폰보다 물리적으로 크게 보일 수 있어. 폰 브라우저로 열면 가장 비슷해.<br>
+    · "폰 화면 픽셀 1:1"은 라벨 한 픽셀을 모니터 한 픽셀로 보여 줘. 그래서 PC에서는 폰보다 크게 보이지만 <b>효과가 차지하는 픽셀 수는 폰과 같아</b>.
+  </p>
+  <div class="grid-wrap"><table class="grid" id="realGrid"></table></div>
+  <div class="status" id="realStatus"></div>
+
+  <h2>3. 각 안의 표현 방식과 수치</h2>
+  <table class="params" id="paramTable"></table>
+  <ul class="notes">
+    <li>A·B·C안은 글자 모양(마스크)을 흐려서 "높이 지도"를 만들고, 그 기울기와 왼쪽 위 빛의 관계로 경사면을 밝히거나 어둡게 해. 그래서 글자 안쪽과 바로 바깥 테이프 면이 같은 표면으로 이어져.</li>
+    <li>모든 길이는 글자 크기(em) 비율이야. 해상도가 바뀌어도 같은 모양이 나와. 단, 화면에서 1픽셀보다 가는 효과는 실제 폰에서는 흐려질 수 있어.</li>
+    <li>C안의 표면 요철은 고정 시드로 만든 결정적 노이즈야. 다시 그려도 무늬가 바뀌지 않아. Android 렌더러는 지금 라벨 id를 받지 않으니까 시드를 무엇으로 정할지는 STOP 3에서 결정할 사항이야.</li>
+    <li>이 목업은 픽셀 단위로 계산해. Android에서는 같은 결과를 더 가벼운 방식(글자 패스 · 레이어 합성 · 그라데이션)으로 근사해야 할 수 있어. 구현 가능성은 시안을 고른 뒤 따로 검토할게.</li>
+  </ul>
+</main>
+
+<script>
+"use strict";
+/* ───────── 현행 앱 수치 (LabelStickerItem.kt / LabelStickerRenderer.kt) ───────── */
+const R = {
+  HEIGHT: 1.85, SIDE: 0.62, MINW: 2.4, CORNER: 0.10, LS: 0.14,
+  EMB: 0.036, CUT: 0.10, SHEEN_Y: 0.2,
+  HI_A: 0x73 / 255, SH_A: 0x59 / 255, SHEEN_A: 0x24 / 255, CUT_A: 0x5C / 255
+};
+const LIGHT_TEXT = 0xF3F1EA, DARK_TEXT = 0x2B2825;
+const BASE_FONT_SP = 15;
+const FONT_STACK = '"Droid Sans Mono","DejaVu Sans Mono","Noto Sans Mono",Consolas,"Courier New",monospace';
+
+const PRESETS = {
+  BLACK:  { name: "블랙",   base: 0x262626, edge: 0x0D0D0D, text: 0xF4F2ED },
+  RED:    { name: "레드",   base: 0xA8362B, edge: 0x6C1E16, text: 0xF9EFEB },
+  BLUE:   { name: "블루",   base: 0x21507C, edge: 0x12304E, text: 0xEFF4F9 },
+  GREEN:  { name: "그린",   base: 0x2C6B4E, edge: 0x17442F, text: 0xEFF6F1 },
+  YELLOW: { name: "옐로",   base: 0xE3BE33, edge: 0x9A7A10, text: 0x33290B },
+  WHITE:  { name: "화이트", base: 0xF1EDE2, edge: 0xB9B2A0, text: 0x2B2825 }
+};
+function lum(rgb) { const r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255; }
+function scaleRgb(rgb, f) { // Kotlin scaleLabelTapeRgb: (c*f).toInt().coerceIn(0,255)
+  const c = (v) => Math.min(255, Math.max(0, Math.trunc(v * f)));
+  return (c((rgb >> 16) & 255) << 16) | (c((rgb >> 8) & 255) << 8) | c(rgb & 255); }
+function customPalette(base) { // labelTapePalette(CUSTOM)
+  return { base, edge: scaleRgb(base, 0.55), text: lum(base) > 0.6 ? DARK_TEXT : LIGHT_TEXT }; }
+
+const COLORS = [
+  { key: "BLACK",  kind: "어두운 테이프", pal: PRESETS.BLACK },
+  { key: "RED",    kind: "유채색",        pal: PRESETS.RED },
+  { key: "BLUE",   kind: "유채색",        pal: PRESETS.BLUE },
+  { key: "GREEN",  kind: "유채색",        pal: PRESETS.GREEN },
+  { key: "YELLOW", kind: "밝은 테이프",   pal: PRESETS.YELLOW },
+  { key: "WHITE",  kind: "밝은 테이프",   pal: PRESETS.WHITE },
+  { key: "C_SKY",  kind: "기타색(밝음) #8FB8D8", name: "기타 · 하늘", pal: customPalette(0x8FB8D8) },
+  { key: "C_PLUM", kind: "기타색(어두움) #6A3A5A", name: "기타 · 자두", pal: customPalette(0x6A3A5A) }
+];
+COLORS.forEach(c => { if (!c.name) c.name = c.pal.name; });
+
+const TEXTS = [
+  { t: "SUMMER 2026", note: "영문+숫자 11자" },
+  { t: "제주 바다 2026 여름!", note: "한글·숫자·기호 14자(최대)" },
+  { t: "2026.12.01 #14", note: "숫자·기호 14자(최대)" },
+  { t: "A", note: "1자(최소 폭)" }
+];
+
+/* ───────── 시안 정의 ───────── */
+const VARIANTS = [
+  { key: "base", name: "기준안 · 현재 앱",
+    desc: "현행 렌더러 그대로: 흰색을 ↖, 검정을 ↘로 0.036em 밀어 찍은 뒤 본 글자를 찍음" },
+  { key: "A", name: "A안 · 절제된 엠보싱",
+    desc: "밀어 찍기 대신 획 안쪽 경사면에만 빛·그늘. 바깥 접촉 음영은 약하게. 글자색·테이프는 기준안과 같음",
+    p: { sigma: 0.030, height: 0.060, lit: 0.55, dark: 0.50, outside: 0.40, mode: "ink", edge: 0 } },
+  { key: "B", name: "B안 · 압착 플라스틱",
+    desc: "글자 = 테이프가 하얗게 변한 부분(응력 백화 가설). 글자 안에서 경사면이 가장 하얗고 꼭대기는 바탕이 살짝 비침. 경사면 명암이 글자 바깥 테이프 면까지 이어짐",
+    p: { sigma: 0.034, height: 0.070, lit: 0.45, dark: 0.50, outside: 0.55, outsideLit: 0.15, mode: "whiten", edge: 0.008,
+         core: 0.84, edgeBoost: 0.16, haze: 0.14 } },
+  { key: "C", name: "C안 · 물성 강화",
+    desc: "B안 + 고정 미세 요철 + 넓은 유광 반사띠 + 획 위 작은 반짝임 + 잘린 끝 반사선 + 백화의 미세한 고르지 않음",
+    p: { sigma: 0.034, height: 0.070, lit: 0.45, dark: 0.50, outside: 0.55, outsideLit: 0.15, mode: "whiten", edge: 0.008,
+         core: 0.84, edgeBoost: 0.16, haze: 0.14,
+         spec: 0.20, shin: 28, grain: 0.028, whitenVar: 0.06, gloss: true } }
+];
+
+/* ───────── C안 파생: C1(=C안 그대로) · C2(압착 입체감) · C3(플라스틱 표면) ───────── */
+const C1 = Object.assign({}, VARIANTS[3], { key: "C", short: "C1", name: "C1 · 기존 물성 강화(C안 그대로)" });
+const C_FAMILY = [
+  C1,
+  { key: "C2", short: "C2", name: "C2 · 압착 입체감 강화",
+    desc: "돌출 높이·경사면 폭↑, 빛/그늘 대비↑, 글자 둘레의 짧은 접촉 음영↑, 백화 꼭대기·경사면 차이↑. 표면 재질은 C1과 같음",
+    p: Object.assign({}, VARIANTS[3].p, {
+      sigma: 0.050, height: 0.110, lit: 0.55, dark: 0.62, outside: 0.80, outsideLit: 0.18,
+      core: 0.74, edgeBoost: 0.26 }) },
+  { key: "C3", short: "C3", name: "C3 · 플라스틱 표면 강화",
+    desc: "입체감은 C1과 같고, 요철 크기·강도↑, 유광 반사띠↑, 획 위 반사광↑, 잘린 끝 반사선·두께감↑, 백화 고르지 않음↑",
+    p: Object.assign({}, VARIANTS[3].p, {
+      grain: 0.070, grainCells: [0.075, 0.035], whitenVar: 0.14, spec: 0.34, shin: 22,
+      gloss: { band: 0.19, cut: 0.22, cutW: 0.03, cutDark: 0.35, cutDarkW: 0.025 } }) },
+  { key: "C4", short: "C4", name: "C4 · 압착+표면 혼합(진하게)",
+    desc: "C2의 솟은 획·짧은 접촉 그늘 + C3의 표면 요철·유광띠·단면. 글자 위 요철은 줄이고 백화 얼룩은 넓고 완만하게(서리·모래 방지)",
+    p: Object.assign({}, VARIANTS[3].p, {
+      sigma: 0.045, height: 0.098, lit: 0.55, dark: 0.62, outside: 0.76, outsideLit: 0.17,
+      core: 0.79, edgeBoost: 0.24,
+      whitenVar: 0.12, whitenCoarse: true,
+      grain: 0.050, grainCells: [0.062, 0.026], grainFineW: 0.35, grainOnLetter: 0.4,
+      spec: 0.28, shin: 24,
+      gloss: { band: 0.17, cut: 0.20, cutW: 0.028, cutDark: 0.26, cutDarkW: 0.022 } }) }
+];
+/* C 비교 전용 문구: 기존 문구 + 글자 없는 테이프 면(공백 10칸 — 관찰용, 앱 입력 예시 아님) */
+const TEXTS_C = TEXTS.concat([{ t: "          ", note: "글자 없음 · 테이프 면만" }]);
+
+/* ───────── 유틸 ───────── */
+const rgbOf = (c) => [(c >> 16) & 255, (c >> 8) & 255, c & 255];
+const css = (c, a = 1) => { const [r, g, b] = rgbOf(c); return `rgba(${r},${g},${b},${a})`; };
+const clamp01 = (v) => v < 0 ? 0 : v > 1 ? 1 : v;
+
+function newCanvas(w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; }
+
+/* 라벨 배치: Android Paint(letterSpacing)처럼 글자마다 자간 절반을 앞뒤로 둔다 */
+function layout(text, px) {
+  const ctx = newCanvas(1, 1).getContext("2d");
+  ctx.font = `bold ${px}px ${FONT_STACK}`;
+  const chars = Array.from(text);
+  const sp = R.LS * px;
+  const adv = chars.map(ch => ctx.measureText(ch).width + sp);
+  const textW = adv.reduce((a, b) => a + b, 0);
+  const w = Math.max(textW + px * R.SIDE * 2, px * R.MINW, 1);
+  const h = Math.max(px * R.HEIGHT, 1);
+  const m = ctx.measureText("Hg가");
+  const asc = m.fontBoundingBoxAscent ?? px * 0.93, desc = m.fontBoundingBoxDescent ?? px * 0.24;
+  const baseline = h / 2 + (asc - desc) / 2;       // top + h/2 - (ascent+descent)/2 (Android ascent는 음수)
+  const originX = (w - textW) / 2;
+  return { chars, adv, textW, w, h, baseline, originX, sp, px };
+}
+function drawRun(ctx, L, dx, dy) {
+  ctx.font = `bold ${L.px}px ${FONT_STACK}`;
+  ctx.textBaseline = "alphabetic"; ctx.textAlign = "left";
+  let x = L.originX + L.sp / 2 + dx;
+  for (let i = 0; i < L.chars.length; i++) { ctx.fillText(L.chars[i], x, L.baseline + dy); x += L.adv[i]; }
+}
+function roundRectPath(ctx, x, y, w, h, r) {
+  r = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r);
+  ctx.lineTo(x + w, y + h - r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+  ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r);
+  ctx.lineTo(x, y + r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
+}
+
+/* 테이프 외곽 경로. 기준안만 현행 모서리 반경(CORNER 0.10em)을 유지하고,
+   A·B·C안은 커터로 자른 테이프 조각이라 반경 0의 직사각형(네 모서리 90°). */
+function tapePath(ctx, L, square) {
+  if (square) { ctx.beginPath(); ctx.rect(0, 0, L.w, L.h); return; }
+  roundRectPath(ctx, 0, 0, L.w, L.h, L.px * R.CORNER);
+}
+
+/* ───────── 테이프 면 (현행 drawTapeSurface 그대로, C안만 유광띠·단면 반사선 추가) ───────── */
+function drawTape(ctx, L, pal, gloss, square) {
+  const { w, h, px } = L, base = pal.base;
+  const g = ctx.createLinearGradient(0, 0, 0, h);
+  g.addColorStop(0, css(scaleRgb(base, 0.88)));
+  g.addColorStop(0.3, css(scaleRgb(base, 1.14)));
+  g.addColorStop(0.62, css(base));
+  g.addColorStop(1, css(scaleRgb(base, 0.82)));
+  tapePath(ctx, L, square);
+  ctx.fillStyle = g; ctx.fill();
+
+  ctx.save(); tapePath(ctx, L, square); ctx.clip();
+  const band = px * R.CUT;
+  const lg = ctx.createLinearGradient(0, 0, band, 0);
+  lg.addColorStop(0, css(pal.edge, R.CUT_A)); lg.addColorStop(1, css(pal.edge, 0));
+  ctx.fillStyle = lg; ctx.fillRect(0, 0, band, h);
+  const rg = ctx.createLinearGradient(w, 0, w - band, 0);
+  rg.addColorStop(0, css(pal.edge, R.CUT_A)); rg.addColorStop(1, css(pal.edge, 0));
+  ctx.fillStyle = rg; ctx.fillRect(w - band, 0, band, h);
+
+  ctx.fillStyle = `rgba(255,255,255,${R.SHEEN_A})`;
+  const sy = h * R.SHEEN_Y, inset = px * 0.35;
+  ctx.fillRect(inset, sy, w - inset * 2, px * 0.055);
+
+  if (gloss) {
+    // gloss === true 는 C안(C1) 원래 값 그대로. 객체면 C2·C3 실험값.
+    const G = gloss === true ? { band: 0.085, cut: 0.10, cutW: 0.02, cutDark: 0, cutDarkW: 0 } : gloss;
+    const gb = ctx.createLinearGradient(0, h * 0.06, 0, h * 0.52);
+    gb.addColorStop(0, "rgba(255,255,255,0)");
+    gb.addColorStop(0.38, `rgba(255,255,255,${G.band})`);
+    gb.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = gb; ctx.fillRect(0, h * 0.06, w, h * 0.46);
+    // 잘린 끝 단면이 빛을 받는 얇은 선
+    ctx.fillStyle = `rgba(255,255,255,${G.cut})`;
+    const lw = Math.max(px * G.cutW, 0.5);
+    ctx.fillRect(px * 0.012, 0, lw, h);
+    ctx.fillRect(w - px * 0.012 - lw, 0, lw, h);
+    // 단면 두께감: 반사선 바로 안쪽의 어두운 선(C3만)
+    if (G.cutDark > 0) {
+      const dw = Math.max(px * G.cutDarkW, 0.5);
+      ctx.fillStyle = css(pal.edge, G.cutDark);
+      ctx.fillRect(px * 0.012 + lw, 0, dw, h);
+      ctx.fillRect(w - px * 0.012 - lw - dw, 0, dw, h);
+    }
+  }
+  ctx.restore();
+}
+
+/* ───────── 기준안 글자 (drawEmbossedText 그대로) ───────── */
+function drawBaselineText(ctx, L, pal) {
+  const o = L.px * R.EMB;
+  ctx.fillStyle = `rgba(255,255,255,${R.HI_A})`; drawRun(ctx, L, -o, -o);
+  ctx.fillStyle = `rgba(0,0,0,${R.SH_A})`;       drawRun(ctx, L, o, o);
+  ctx.fillStyle = css(pal.text);                 drawRun(ctx, L, 0, 0);
+}
+
+/* ───────── 높이 지도 기반 (A·B·C) ───────── */
+function boxesForGauss(sigma, n) {
+  const wIdeal = Math.sqrt(12 * sigma * sigma / n + 1);
+  let wl = Math.floor(wIdeal); if (wl % 2 === 0) wl--;
+  const wu = wl + 2;
+  const m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+  const s = []; for (let i = 0; i < n; i++) s.push(i < m ? wl : wu); return s;
+}
+function boxH(s, d, w, h, r) {
+  const k = 1 / (2 * r + 1);
+  for (let y = 0; y < h; y++) {
+    const o = y * w; let acc = 0;
+    for (let x = 0; x <= r && x < w; x++) acc += s[o + x];
+    for (let x = 0; x < w; x++) {
+      d[o + x] = acc * k;
+      const xa = x + r + 1, xr = x - r;
+      if (xa < w) acc += s[o + xa];
+      if (xr >= 0) acc -= s[o + xr];
+    }
+  }
+}
+function boxV(s, d, w, h, r) {
+  const k = 1 / (2 * r + 1);
+  for (let x = 0; x < w; x++) {
+    let acc = 0;
+    for (let y = 0; y <= r && y < h; y++) acc += s[y * w + x];
+    for (let y = 0; y < h; y++) {
+      d[y * w + x] = acc * k;
+      const ya = y + r + 1, yr = y - r;
+      if (ya < h) acc += s[ya * w + x];
+      if (yr >= 0) acc -= s[yr * w + x];
+    }
+  }
+}
+function blur(src, w, h, sigma) {
+  if (sigma < 0.35) return src.slice();
+  const a = src.slice(), b = new Float32Array(a.length);
+  for (const size of boxesForGauss(sigma, 3)) {
+    const r = (size - 1) / 2; if (r <= 0) continue;
+    boxH(a, b, w, h, r); boxV(b, a, w, h, r);
+  }
+  return a;
+}
+/* 결정적 값 노이즈(고정 시드) — em 좌표라 해상도가 바뀌어도 같은 무늬 */
+function hash2(x, y, s) {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 982451653);
+  h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967295;
+}
+function vnoise(u, v, s) {
+  const x0 = Math.floor(u), y0 = Math.floor(v), fx = u - x0, fy = v - y0;
+  const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+  const a = hash2(x0, y0, s), b = hash2(x0 + 1, y0, s), c = hash2(x0, y0 + 1, s), d = hash2(x0 + 1, y0 + 1, s);
+  return (a + (b - a) * sx) + ((c + (d - c) * sx) - (a + (b - a) * sx)) * sy;
+}
+const GRAIN_SEED = 149;
+function grain(xEm, yEm, c1 = 0.045, c2 = 0.017, fineW = 0.7) {
+  return (vnoise(xEm / c1, yEm / c1, GRAIN_SEED) - 0.5) * 1.3 +
+         (vnoise(xEm / c2, yEm / c2, GRAIN_SEED + 7) - 0.5) * fineW;
+}
+
+let LX = -0.55, LY = -0.55, LZ = 0.63;
+{ const n = Math.hypot(LX, LY, LZ); LX /= n; LY /= n; LZ /= n; }
+let HX = LX, HY = LY, HZ = LZ + 1;
+{ const n = Math.hypot(HX, HY, HZ); HX /= n; HY /= n; HZ /= n; }
+
+function drawPhysicalText(ctx, L, pal, p) {
+  const W = ctx.canvas.width, H = ctx.canvas.height, N = W * H, px = L.px;
+  const mctx = newCanvas(W, H).getContext("2d", { willReadFrequently: true });
+  mctx.fillStyle = "#fff"; drawRun(mctx, L, 0, 0);
+  const md = mctx.getImageData(0, 0, W, H).data;
+  const M = new Float32Array(N); for (let i = 0; i < N; i++) M[i] = md[i * 4 + 3] / 255;
+  const Hs = blur(M, W, H, p.sigma * px);
+  const Mb = p.edge > 0 ? blur(M, W, H, p.edge * px) : M;
+
+  const img = ctx.getImageData(0, 0, W, H), d = img.data;
+  const [tr, tg, tb] = rgbOf(pal.text);
+  const lightText = lum(pal.text) > 0.5;
+  const k = p.height * px * 0.5;                  // 중앙차분/2 × 높이(em)×px
+  const slopeRef = p.height / (2.5 * p.sigma);
+  const specFlat = p.spec ? Math.pow(HZ, p.shin) : 0;
+
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x, o = i * 4;
+      if (d[o + 3] === 0) continue;
+      const hl = x > 0 ? Hs[i - 1] : 0, hr = x < W - 1 ? Hs[i + 1] : 0;
+      const hu = y > 0 ? Hs[i - W] : 0, hd = y < H - 1 ? Hs[i + W] : 0;
+      const gx = (hr - hl) * k, gy = (hd - hu) * k;
+      const inv = 1 / Math.sqrt(1 + gx * gx + gy * gy);
+      const nx = -gx * inv, ny = -gy * inv, nz = inv;
+      const m = Mb[i];
+      const sm = Math.min(1, Math.hypot(gx, gy) / slopeRef);
+      const gn = p.grain ? grain(x / px, y / px, p.grainCells ? p.grainCells[0] : 0.045, p.grainCells ? p.grainCells[1] : 0.017, p.grainFineW ?? 0.7) : 0;
+
+      let r = d[o], g = d[o + 1], b = d[o + 2];
+      if (p.mode === "ink" || !lightText) {
+        // 글자색 = 현행 문자색 (밝은 테이프의 어두운 글자 규칙 유지)
+        r += (tr - r) * m; g += (tg - g) * m; b += (tb - b) * m;
+        if (p.mode === "whiten") { // 밝은 테이프: 경사면에만 옅은 백화 기운
+          const hz = sm * p.haze * (0.3 + 0.7 * m); r += (255 - r) * hz; g += (255 - g) * hz; b += (255 - b) * hz;
+        }
+      } else {
+        // 어두운·유채 테이프: 테이프 자체가 하얗게 변함. 꼭대기 core, 경사면은 더 하얗게
+        // 백화는 글자(번짐 포함) 안에서만 — 글자 밖으로 흰 기운이 퍼지면 초점이 나간 것처럼 보임
+        // whitenCoarse: 백화 얼룩을 굵은 격자 하나로만 — 잔 얼룩이 서리·모래처럼 보이는 것 방지(C4)
+        const wv = !p.whitenVar ? 0 : p.whitenCoarse
+          ? (vnoise(x / px / p.grainCells[0], y / px / p.grainCells[0], GRAIN_SEED + 21) - 0.5) * 2 * p.whitenVar
+          : gn * p.whitenVar;
+        const w = clamp01(m * (p.core + sm * p.edgeBoost + wv));
+        r += (tr - r) * w; g += (tg - g) * w; b += (tb - b) * w;
+      }
+      // 경사면 명암 — 글자 안과 바로 바깥 테이프 면이 같은 표면으로 이어짐
+      const dd = (nx * LX + ny * LY + nz * LZ) - LZ;
+      const wgt = m + (1 - m) * p.outside;
+      const wgtLit = m + (1 - m) * (p.outsideLit ?? p.outside);
+      if (dd > 0) { const t = clamp01(dd * p.lit * wgtLit); r += (255 - r) * t; g += (255 - g) * t; b += (255 - b) * t; }
+      else { const t = clamp01(-dd * p.dark * wgt); r -= r * t; g -= g * t; b -= b * t; }
+      if (p.spec) {
+        const nh = Math.max(0, nx * HX + ny * HY + nz * HZ);
+        const s = Math.max(0, Math.pow(nh, p.shin) - specFlat) * p.spec * (0.4 + 0.6 * m);
+        r += (255 - r) * s; g += (255 - g) * s; b += (255 - b) * s;
+      }
+      if (p.grain) {
+        const gk = p.grainOnLetter == null ? 1 : 1 - m * (1 - p.grainOnLetter);   // 솟은 글자 위 요철 감쇠(C4)
+        const f = 1 + gn * p.grain * gk; r *= f; g *= f; b *= f;
+      }
+      d[o] = r; d[o + 1] = g; d[o + 2] = b;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
+/* ───────── 라벨 하나 그리기 ───────── */
+const cache = new Map();
+function renderLabel(text, pal, fontPx, variant) {
+  const key = [text, pal.base, pal.text, fontPx.toFixed(3), variant.key].join("|");
+  if (cache.has(key)) return cache.get(key);
+  const L = layout(text, fontPx);
+  const c = newCanvas(Math.ceil(L.w), Math.ceil(L.h));
+  const ctx = c.getContext("2d", { willReadFrequently: true });
+  drawTape(ctx, L, pal, (variant.p && variant.p.gloss) || false, variant.key !== "base");
+  if (variant.key === "base") drawBaselineText(ctx, L, pal);
+  else drawPhysicalText(ctx, L, pal, variant.p);
+  const out = { canvas: c, w: L.w, h: L.h };
+  cache.set(key, out);
+  return out;
+}
+/* 회전 표시용 캔버스. cssPerPx = 라벨 1px이 차지할 CSS px */
+function displayCanvas(lab, rotDeg, cssPerPx, pixelated) {
+  const rad = rotDeg * Math.PI / 180, cs = Math.abs(Math.cos(rad)), sn = Math.abs(Math.sin(rad));
+  const bw = Math.ceil(lab.w * cs + lab.h * sn) + 2, bh = Math.ceil(lab.w * sn + lab.h * cs) + 2;
+  const c = newCanvas(bw, bh), ctx = c.getContext("2d");
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+  if (rotDeg === 0) {
+    ctx.drawImage(lab.canvas, 1, 1);              // 회전 없으면 정수 위치 — 다시 샘플링해 흐려지지 않게
+  } else {
+    ctx.translate(bw / 2, bh / 2); ctx.rotate(rad);
+    ctx.drawImage(lab.canvas, -lab.canvas.width / 2, -lab.canvas.height / 2);
+  }
+  c.style.width = (bw * cssPerPx) + "px"; c.style.height = (bh * cssPerPx) + "px";
+  if (pixelated) c.classList.add("pixelated");
+  return c;
+}
+
+/* 고해상도 확대: 기기 DPR 그대로 그려서 화면에 1:1로 놓는다(리샘플링 없음).
+   캔버스가 너무 커지면(약 800만 px 초과) 그때만 배율을 낮추고 "DPR 제한"으로 표시한다. */
+const MAX_CANVAS_PX = 8e6;
+function hiScale(text, z) {
+  const dpr = DPR();
+  const L = layout(text, BASE_FONT_SP * z * dpr);
+  const area = Math.ceil(L.w) * Math.ceil(L.h) * 1.3;          // 회전 여유 포함 대략값
+  if (area <= MAX_CANVAS_PX) return { s: dpr, capped: false };
+  return { s: dpr * Math.sqrt(MAX_CANVAS_PX / area), capped: true };
+}
+/* 캔버스 아래에 내부 해상도·CSS 크기·DPR·리샘플링 여부를 적는다 */
+function figure(c, rotDeg, note) {
+  const wrap = document.createElement("div"); wrap.className = "fig";
+  const sc = document.createElement("div"); sc.className = "figscroll"; sc.appendChild(c);
+  wrap.appendChild(sc);
+  const cssW = parseFloat(c.style.width), cssH = parseFloat(c.style.height), dpr = DPR();
+  const k = c.width ? (cssW * dpr) / c.width : 1;               // 캔버스 1px이 차지하는 기기 px
+  const near = (a, b) => Math.abs(a - b) < 0.02;
+  let q;
+  if (near(k, 1)) q = "1:1 — 리샘플링 없음";
+  else if (c.classList.contains("pixelated") && near(k, Math.round(k))) q = `정수 ${Math.round(k)}배 — 픽셀 그대로 확대`;
+  else q = `${k.toFixed(2)}배 — <b>리샘플링 있음</b>`;
+  const cap = document.createElement("div"); cap.className = "figcap";
+  cap.innerHTML = `캔버스 ${c.width}×${c.height}px → CSS ${cssW.toFixed(1)}×${cssH.toFixed(1)}px · DPR ${dpr} · 캔버스 1px = 기기 ${k.toFixed(2)}px (${q})` +
+    (rotDeg ? " · 회전 보간 있음" : "") + (note ? ` · ${note}` : "");
+  wrap.appendChild(cap);
+  return wrap;
+}
+
+/* ───────── 1. 확대 비교 ───────── */
+const $ = (id) => document.getElementById(id);
+const radio = (name) => document.querySelector(`input[name=${name}]:checked`).value;
+const DPR = () => window.devicePixelRatio || 1;
+const density = () => { const v = parseFloat($("density").value); return isFinite(v) && v >= 1 ? v : 2.8125; };
+
+function buildSelectors() {
+  for (const id of ["zColor", "cColor"]) COLORS.forEach((c, i) => { const o = document.createElement("option"); o.value = i;
+    o.textContent = `${c.name} — ${c.kind}`; $(id).appendChild(o); });
+  for (const [id, list] of [["zText", TEXTS], ["cText", TEXTS_C]]) list.forEach((t, i) => { const o = document.createElement("option"); o.value = i;
+    o.textContent = `${t.t}  (${t.note})`; $(id).appendChild(o); });
+}
+function renderZoom() {
+  const t0 = performance.now();
+  const col = COLORS[+$("zColor").value], txt = TEXTS[+$("zText").value].t;
+  const mode = radio("zMode"), rot = +radio("zRot");
+  const out = $("zoomOut"); out.innerHTML = "";
+  for (const v of VARIANTS) {
+    let lab, cssPer, pix = false, note = "";
+    if (mode === "px6") {
+      const dens = density();
+      lab = renderLabel(txt, col.pal, BASE_FONT_SP * dens, v);
+      cssPer = 6 / dens; pix = true;
+    } else {
+      const z = mode === "hi12" ? 12 : 6;
+      const hs = hiScale(txt, z);
+      lab = renderLabel(txt, col.pal, BASE_FONT_SP * z * hs.s, v);
+      cssPer = 1 / hs.s; note = hs.capped ? "DPR 제한 적용(캔버스 크기 한도)" : "";
+    }
+    const row = document.createElement("div"); row.className = "zoom-row";
+    row.innerHTML = `<div class="zoom-head"><b>${v.name}</b><span>${v.desc}</span></div>`;
+    const st = document.createElement("div"); st.className = "stage";
+    st.appendChild(figure(displayCanvas(lab, rot, cssPer, pix), rot, note));
+    row.appendChild(st); out.appendChild(row);
+  }
+  $("zoomStatus").textContent = `렌더 ${Math.round(performance.now() - t0)}ms · 화면 배율 ${DPR()}`;
+}
+
+/* ───────── 2. 실제 크기 비교 ───────── */
+function renderReal() {
+  const t0 = performance.now();
+  const mode = radio("rMode"), rot = +radio("rRot");
+  const fontPx = mode === "phone" ? BASE_FONT_SP * density() : BASE_FONT_SP * DPR();
+  const cssPer = 1 / DPR();
+  const tbl = $("realGrid"); tbl.innerHTML = "";
+  const thead = document.createElement("thead"), hr = document.createElement("tr");
+  hr.innerHTML = `<th>테이프</th>` + VARIANTS.map(v => `<th>${v.name}</th>`).join("");
+  thead.appendChild(hr); tbl.appendChild(thead);
+  const tb = document.createElement("tbody");
+  for (const col of COLORS) {
+    const tr = document.createElement("tr");
+    const th = document.createElement("th"); th.className = "rowh";
+    const tcName = col.pal.text === DARK_TEXT || lum(col.pal.text) < 0.5 ? "어두운 글자" : "밝은 글자";
+    th.innerHTML = `<span class="sw" style="background:${css(col.pal.base)}"></span>${col.name}<small>${col.kind} · ${tcName}</small>`;
+    tr.appendChild(th);
+    for (const v of VARIANTS) {
+      const td = document.createElement("td"), cell = document.createElement("div"); cell.className = "cell";
+      for (const t of TEXTS) cell.appendChild(displayCanvas(renderLabel(t.t, col.pal, fontPx, v), rot, cssPer, false));
+      td.appendChild(cell); tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+  tbl.appendChild(tb);
+  $("realStatus").textContent = `렌더 ${Math.round(performance.now() - t0)}ms · 글자 ${fontPx.toFixed(1)}px(기기 픽셀) · 화면 배율 ${DPR()}`;
+}
+
+/* ───────── 1-2. C안 파생 비교 ───────── */
+function viewSpec(mode, text = "SUMMER 2026") {
+  const dpr = DPR(), dens = density();
+  switch (mode) {
+    case "phone1": return { fontPx: BASE_FONT_SP * dens, cssPer: 1 / dpr, pix: false, cardScale: dens / dpr };
+    case "px6":    return { fontPx: BASE_FONT_SP * dens, cssPer: 6 / dens, pix: true, cardScale: 1 };
+    case "hi6":  { const h = hiScale(text, 6);  return { fontPx: BASE_FONT_SP * 6 * h.s,  cssPer: 1 / h.s, pix: false, cardScale: 1, note: h.capped ? "DPR 제한 적용(캔버스 크기 한도)" : "" }; }
+    case "hi12": { const h = hiScale(text, 12); return { fontPx: BASE_FONT_SP * 12 * h.s, cssPer: 1 / h.s, pix: false, cardScale: 1, note: h.capped ? "DPR 제한 적용(캔버스 크기 한도)" : "" }; }
+    default:       return { fontPx: BASE_FONT_SP * dpr, cssPer: 1 / dpr, pix: false, cardScale: 1 };
+  }
+}
+const MODE_TEXT = {
+  real:   ["실제 크기", "앱 편집 화면과 같은 크기(15sp). 이 기기 화면 그대로야."],
+  phone1: ["실제 크기 · 폰 픽셀 1:1", "'폰 밀도' 값으로 그린 픽셀을 이 화면 픽셀에 1:1로 놓음. 폰에서는 밀도 = 이 기기 DPR이라 '실제 크기'와 같아."],
+  px6:    ["확대 · 폰 픽셀 6×", "폰 화면이 실제로 그리는 픽셀을 뭉개지 않고 6배로 키움 — 효과가 몇 픽셀로 남는지 보는 용도. 재질 자체의 모습이 아님."],
+  hi6:    ["확대 · 고해상도 6×", "6배 크기로 처음부터 다시 그림(≈ JPG 저장 해상도). 실제 화면이 아니라 재질 자체의 모습."],
+  hi12:   ["확대 · 고해상도 12×", "12배 크기로 처음부터 다시 그림. 경사면·백화·요철 관찰용."]
+};
+function renderCModeBanner(mode) {
+  const [t, d] = MODE_TEXT[mode];
+  const b = $("cModeBanner");
+  b.className = "modebanner " + (mode === "real" || mode === "phone1" ? "is-real" : "is-zoom");
+  b.innerHTML = `<b>지금 보기: ${t}</b><span>${d}</span>`;
+}
+function cState() {
+  return { col: COLORS[+$("cColor").value], txt: TEXTS_C[+$("cText").value].t,
+           mode: radio("cView"), rot: +radio("cRot"), swap: +radio("cSwap") };
+}
+function renderCSide() {
+  const S = cState(), V = viewSpec(S.mode, S.txt), out = $("cSide"); out.innerHTML = "";
+  renderCModeBanner(S.mode);
+  // 확대 보기는 라벨이 넓어서 세 칸이 잘리므로 위아래로 쌓고, 실제 크기는 가로 세 칸
+  out.style.gridTemplateColumns = (S.mode === "real" || S.mode === "phone1") ? "" : "1fr";
+  for (const v of C_FAMILY) {
+    const col = document.createElement("div"); col.className = "col";
+    col.innerHTML = `<b>${v.name}</b>`;
+    const inner = document.createElement("div");
+    inner.appendChild(figure(displayCanvas(renderLabel(S.txt, S.col.pal, V.fontPx, v), S.rot, V.cssPer, V.pix), S.rot, V.note));
+    col.appendChild(inner); out.appendChild(col);
+  }
+}
+/* 엽서 카드: 논리 300px 정사각. 라벨 위치는 카드 비율(0~1)로 정함 */
+function buildCard(v, S, cardScale) {
+  const size = 300 * cardScale;
+  const card = document.createElement("div"); card.className = "card";
+  card.style.width = size + "px"; card.style.height = size + "px";
+  const ph = document.createElement("div"); ph.className = "photo";
+  Object.assign(ph.style, { left: size * 0.08 + "px", top: size * 0.08 + "px", width: size * 0.84 + "px", height: size * 0.56 + "px" });
+  card.appendChild(ph);
+  const fontPx = BASE_FONT_SP * (cardScale === 1 ? DPR() : density()), cssPer = 1 / DPR();
+  const items = [
+    { pal: S.col.pal, text: S.txt, rot: S.rot, cx: 0.50, cy: 0.56 },
+    { pal: PRESETS.BLACK, text: "2026.12.01 #14", rot: 4, cx: 0.40, cy: 0.80 },
+    { pal: PRESETS.YELLOW, text: "우리의 첫 여행", rot: -3, cx: 0.62, cy: 0.20 },
+    { pal: COLORS[7].pal, text: "A", rot: 0, cx: 0.86, cy: 0.90 }
+  ];
+  for (const it of items) {
+    const c = displayCanvas(renderLabel(it.text, it.pal, fontPx, v), it.rot, cssPer, false);
+    const w = parseFloat(c.style.width), h = parseFloat(c.style.height);
+    c.style.left = (size * it.cx - w / 2) + "px"; c.style.top = (size * it.cy - h / 2) + "px";
+    card.appendChild(c);
+  }
+  return card;
+}
+function renderCSwap() {
+  const S = cState(), V = viewSpec(S.mode, S.txt), v = C_FAMILY[S.swap];
+  $("cSwapName").textContent = `${v.name} — ${v.desc || "위 C안과 같은 수치"}`;
+  const st = $("cSwapStage"); st.innerHTML = "";
+  st.appendChild(figure(displayCanvas(renderLabel(S.txt, S.col.pal, V.fontPx, v), S.rot, V.cssPer, V.pix), S.rot, V.note));
+  const cw = $("cSwapCard"); cw.innerHTML = "";
+  cw.appendChild(buildCard(v, S, S.mode === "phone1" ? density() / DPR() : 1));
+}
+function renderCCards() {
+  const S = cState(), out = $("cCards"); out.innerHTML = "";
+  const scale = S.mode === "phone1" ? density() / DPR() : 1;
+  for (const v of C_FAMILY) {
+    const wrap = document.createElement("div");
+    wrap.innerHTML = `<p class="cardcap">${v.name}</p>`;
+    wrap.appendChild(buildCard(v, S, scale)); out.appendChild(wrap);
+  }
+}
+function renderCParams() {
+  const rows = [
+    ["항목", "C1(C안 그대로)", "C2 · 압착 입체감", "C3 · 플라스틱 표면", "C4 · 혼합(진하게)"],
+    ["돌출 높이", "0.070em", "<b>0.110em</b>", "0.070em", "<b>0.098em</b>"],
+    ["경사면 폭(σ)", "0.034em", "<b>0.050em</b>", "0.034em", "<b>0.045em</b>"],
+    ["경사면 빛 / 그늘", "0.45 / 0.50", "<b>0.55 / 0.62</b>", "0.45 / 0.50", "<b>0.55 / 0.62</b>"],
+    ["글자 바깥 접촉 음영 / 바깥 빛", "55% / 15%", "<b>80% / 18%</b>", "55% / 15%", "<b>76% / 17%</b>"],
+    ["백화 꼭대기 / 경사면 가산", "84% / +16%", "<b>74% / +26%</b>", "84% / +16%", "<b>79% / +24%</b>"],
+    ["백화 고르지 않음", "±6% (잔 얼룩)", "±6% (잔 얼룩)", "<b>±14% (잔 얼룩)</b>", "<b>±12% (굵은 얼룩 0.062em 격자만)</b>"],
+    ["표면 요철 강도 / 격자", "0.028 / 0.045·0.017em", "0.028 / 0.045·0.017em", "<b>0.070 / 0.075·0.035em</b>", "<b>0.050 / 0.062·0.026em (잔 격자 비중 절반), 글자 위 40%로 감쇠</b>"],
+    ["유광 반사띠 최대", "8.5%", "8.5%", "<b>19%</b>", "<b>17%</b>"],
+    ["획 위 반사광", "20% (광택 지수 28)", "20% (28)", "<b>34% (22, 더 넓게)</b>", "<b>28% (24)</b>"],
+    ["잘린 끝 반사선 / 안쪽 어두운 선", "10%, 0.02em / 없음", "10%, 0.02em / 없음", "<b>22%, 0.03em / 35%, 0.025em</b>", "<b>20%, 0.028em / 26%, 0.022em</b>"]
+  ];
+  $("cParamTable").innerHTML = rows.map((r, i) =>
+    "<tr>" + r.map(c => i === 0 ? `<th>${c}</th>` : `<td>${c}</td>`).join("") + "</tr>").join("");
+}
+function renderC() {
+  const t0 = performance.now();
+  renderCSide(); renderCSwap(); renderCCards();
+  $("cStatus").textContent = `렌더 ${Math.round(performance.now() - t0)}ms`;
+}
+
+/* ───────── 3. 수치 표 ───────── */
+function renderParams() {
+  const rows = [
+    ["항목", "기준안", "A안", "B안", "C안"],
+    ["외곽 모서리", "현행 반경 0.10em 유지(비교용)", "직각(반경 0)", "직각(반경 0)", "직각(반경 0)"],
+    ["테이프 면(그라데이션·단면 띠·반사선)", "현행", "현행과 같음", "현행과 같음", "현행 + 유광 반사띠(최대 8.5%) + 끝 반사선 10%"],
+    ["글자색", "현행 문자색", "현행 문자색", "어두운·유채: 테이프→문자색 84%(꼭대기) ~ 100%(경사면) / 밝은: 현행 문자색", "B안 + 백화량 ±6% 고르지 않음"],
+    ["볼록 표현", "↖흰 45% · ↘검 35%, 0.036em 밀어 찍기", "높이 지도 σ 0.030em · 높이 0.060em, 안쪽 위주(바깥 40%)", "σ 0.034em · 높이 0.070em, 안팎 연속(바깥 그늘 55% · 바깥 빛 15%)", "B안 + 경사면 반짝임 20%"],
+    ["경계", "선명(안티앨리어싱만)", "선명", "0.008em 번짐", "0.008em 번짐"],
+    ["밝은 테이프 백화 기운", "—", "—", "경사면 최대 14%", "경사면 최대 14%"],
+    ["표면 요철", "없음", "없음", "없음", "결정적 노이즈 ±2.8% (격자 0.045em + 0.017em)"]
+  ];
+  $("paramTable").innerHTML = rows.map((r, i) =>
+    "<tr>" + r.map(c => i === 0 ? `<th>${c}</th>` : `<td>${c}</td>`).join("") + "</tr>").join("");
+}
+
+function init() {
+  buildSelectors(); renderParams();
+  // DPR이 높은 화면(폰)에서는 '폰 밀도'를 이 기기 실제 DPR로 맞춘다 — 폰 픽셀 모드가 이 기기 그대로가 되게
+  if (DPR() >= 1.5) { $("density").value = String(DPR()); }
+  // 주소 뒤 ?color=4&text=1&zoom=px6&rot=-8 처럼 시작 상태를 정할 수 있음(검토용)
+  const q = new URLSearchParams(location.search);
+  if (q.has("color")) $("zColor").value = q.get("color");
+  if (q.has("text")) $("zText").value = q.get("text");
+  if (q.has("zoom")) { const el = document.querySelector(`input[name=zMode][value="${q.get("zoom")}"]`); if (el) el.checked = true; }
+  if (q.has("rot")) { const v = q.get("rot");
+    for (const n of ["zRot", "rRot"]) { const el = document.querySelector(`input[name=${n}][value="${v}"]`); if (el) el.checked = true; } }
+  document.querySelectorAll("#zoomControls select, #zoomControls input").forEach(el => el.addEventListener("change", renderZoom));
+  document.querySelectorAll("input[name=rMode], input[name=rRot]").forEach(el => el.addEventListener("change", renderReal));
+  $("density").addEventListener("change", () => { renderReal(); renderC(); if (radio("zMode") === "px6") renderZoom(); });
+  document.querySelectorAll("#cControls select, #cControls input").forEach(el => el.addEventListener("change", renderC));
+  document.querySelectorAll("input[name=cSwap]").forEach(el => el.addEventListener("change", renderCSwap));
+  document.addEventListener("keydown", (e) => {
+    if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== "radio") return;
+    const i = ["1", "2", "3", "4"].indexOf(e.key); if (i < 0) return;
+    document.querySelector(`input[name=cSwap][value="${i}"]`).checked = true; renderCSwap();
+  });
+  // C 영역 시작 상태: ?ccolor=0&ctext=0&cview=px6&swap=1
+  if (q.has("ccolor")) $("cColor").value = q.get("ccolor");
+  if (q.has("ctext")) $("cText").value = q.get("ctext");
+  if (q.has("cview")) { const el = document.querySelector(`input[name=cView][value="${q.get("cview")}"]`); if (el) el.checked = true; }
+  if (q.has("swap")) { const el = document.querySelector(`input[name=cSwap][value="${q.get("swap")}"]`); if (el) el.checked = true; }
+  if (q.has("rot")) { const el = document.querySelector(`input[name=cRot][value="${q.get("rot")}"]`); if (el) el.checked = true; }
+  renderCParams();
+  renderZoom(); renderReal(); renderC();
+  // 주소 끝 #c 로 C 비교 영역 바로 열기(그림을 다 그린 뒤 이동)
+  if (location.hash) { const el = document.getElementById(location.hash.slice(1)); if (el) el.scrollIntoView(); }
+}
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(init);
+</script>
+</body>
+</html>

@@ -32,14 +32,13 @@ const val LABEL_STICKER_SIDE_PADDING_RATIO = 0.62f
 /** "A" 한 글자짜리 라벨도 정사각형 칩이 아니라 짧은 테이프 조각으로 보이게 하는 최소 폭. */
 const val LABEL_STICKER_MIN_WIDTH_RATIO = 2.4f
 
-/** 거의 각진 끝. pill/chip처럼 보이지 않을 만큼만 둥글린다. */
-const val LABEL_STICKER_CORNER_RADIUS_RATIO = 0.10f
+/*
+ * 외곽 모서리: 149일차 C4부터 커터로 자른 테이프처럼 네 모서리 모두 반경 0의
+ * 직각이다(LabelStickerRenderer가 직사각형으로 그린다). 둥근 모서리 상수는 없다.
+ */
 
 /** 기계식 라벨 특유의 벌어진 자간(em 단위). */
 const val LABEL_STICKER_LETTER_SPACING_EM = 0.14f
-
-/** 눌려 올라온 문자 표현에 쓰는 위/아래 렌더 offset. */
-const val LABEL_STICKER_EMBOSS_OFFSET_RATIO = 0.036f
 
 /** 잘라낸 테이프 단면처럼 보이게 하는 양 끝 음영대의 폭. */
 const val LABEL_STICKER_CUT_BAND_RATIO = 0.10f
@@ -47,9 +46,11 @@ const val LABEL_STICKER_CUT_BAND_RATIO = 0.10f
 /** 표면 하이라이트 선이 놓이는 세로 위치(테이프 높이 대비). */
 const val LABEL_STICKER_SHEEN_Y_RATIO = 0.2f
 
-/** 눌린 문자의 밝은 면·반대쪽 음영. 테이프 색과 무관한 고정값이라 모든 테이프가 같은 물성으로 보인다. */
-const val LABEL_STICKER_EMBOSS_HIGHLIGHT_ARGB = 0x73FFFFFFL
-const val LABEL_STICKER_EMBOSS_SHADOW_ARGB = 0x59000000L
+/*
+ * 눌려 올라온 문자의 물성(경사면 명암·응력 백화·요철·반사광)은 149일차 C4부터
+ * utils/LabelMaterialShading.kt의 픽셀 계산이 맡는다. 예전 "흰색↖·검정↘ 밀어
+ * 찍기" 상수는 더 쓰지 않는다.
+ */
 
 /**
  * 기타 색상 테이프에서 자동으로 고르는 문자색 두 가지. 프리셋이 쓰는

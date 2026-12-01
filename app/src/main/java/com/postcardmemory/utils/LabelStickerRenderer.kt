@@ -1,23 +1,23 @@
 package com.postcardmemory.utils
 
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
-import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
-import com.postcardmemory.ui.detail.LABEL_STICKER_CORNER_RADIUS_RATIO
 import com.postcardmemory.ui.detail.LABEL_STICKER_CUT_BAND_RATIO
-import com.postcardmemory.ui.detail.LABEL_STICKER_EMBOSS_HIGHLIGHT_ARGB
-import com.postcardmemory.ui.detail.LABEL_STICKER_EMBOSS_OFFSET_RATIO
-import com.postcardmemory.ui.detail.LABEL_STICKER_EMBOSS_SHADOW_ARGB
 import com.postcardmemory.ui.detail.LABEL_STICKER_LETTER_SPACING_EM
 import com.postcardmemory.ui.detail.LABEL_STICKER_SHEEN_Y_RATIO
 import com.postcardmemory.ui.detail.LabelTapePalette
 import com.postcardmemory.ui.detail.labelStickerHeightPx
 import com.postcardmemory.ui.detail.labelStickerWidthPx
 import com.postcardmemory.ui.detail.scaleLabelTapeRgb
+import kotlin.math.ceil
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /**
  * 라벨 스티커를 실제로 그리는 단 하나의 경로. 미리보기(Compose의
@@ -28,6 +28,11 @@ import com.postcardmemory.ui.detail.scaleLabelTapeRgb
  *
  * android.graphics만 쓰고 Compose에 의존하지 않아 두 호출자 모두에서
  * 그대로 쓸 수 있다.
+ *
+ * 149일차 C4: 글자 재질은 [LabelMaterialShading]의 픽셀 계산이라, 라벨 한 장을
+ * [renderBitmap]으로 비트맵에 그려 쓴다. 화면은 그 비트맵을 기억해 이동·회전 때
+ * 재사용하고, 저장은 저장 해상도로 새로 그린다(화면 비트맵을 키워 쓰지 않는다).
+ * 빛은 라벨 좌표계에 고정이라 회전·위치는 비트맵 내용에 영향이 없다.
  */
 object LabelStickerRenderer {
 
@@ -74,17 +79,131 @@ object LabelStickerRenderer {
         top: Float,
         textPaint: Paint = createTextPaint(fontSizePx)
     ) {
-        if (fontSizePx <= 0f) return
+        // 저장 이미지 경로: 이 해상도(fontSizePx)로 재질 비트맵을 새로 만들어
+        // 양선형 보간으로 붙인 뒤 바로 해제한다. 회전된 canvas에서도 보간된다.
+        val bitmap = renderBitmap(text, palette, fontSizePx, textPaint) ?: return
+        try {
+            canvas.drawBitmap(bitmap, left, top, bitmapPaint())
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    /** 재질 비트맵을 붙일 때 쓰는 보간 Paint(회전·소수 위치에서 계단이 생기지 않게). */
+    fun bitmapPaint(): Paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+
+    /**
+     * 라벨 한 장을 재질까지 계산해 새 ARGB_8888 비트맵으로 돌려준다. 크기는
+     * [labelWidthPx]·[labelHeightPx]를 올림한 값이고, 테이프는 (0,0)에서 시작한다
+     * (올림으로 생긴 가장자리 1px 미만은 투명). 호출자가 비트맵 수명을 책임진다.
+     *
+     * @param checkpoint 계산 도중 주기적으로 불린다. 취소 예외를 던지면 즉시 멈추고
+     *   만들던 비트맵은 여기서 해제된다.
+     */
+    fun renderBitmap(
+        text: String,
+        palette: LabelTapePalette,
+        fontSizePx: Float,
+        textPaint: Paint = createTextPaint(fontSizePx),
+        checkpoint: () -> Unit = {}
+    ): Bitmap? {
+        if (fontSizePx <= 0f || !fontSizePx.isFinite()) return null
 
         val width = labelWidthPx(text, fontSizePx, textPaint)
         val height = labelHeightPx(fontSizePx)
-        val right = left + width
-        val bottom = top + height
-        val bounds = RectF(left, top, right, bottom)
-        val radius = fontSizePx * LABEL_STICKER_CORNER_RADIUS_RATIO
+        val bitmapWidth = ceil(width).toInt().coerceAtLeast(1)
+        val bitmapHeight = ceil(height).toInt().coerceAtLeast(1)
+        val bounds = RectF(0f, 0f, width, height)
 
-        drawTapeSurface(canvas, bounds, radius, palette, fontSizePx)
-        drawEmbossedText(canvas, bounds, text, palette, fontSizePx, textPaint)
+        val bitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+        try {
+            drawTapeSurface(Canvas(bitmap), bounds, palette, fontSizePx)
+            checkpoint()
+
+            val mask = textMask(text, bounds, bitmapWidth, bitmapHeight, textPaint)
+            checkpoint()
+
+            val pixels = IntArray(bitmapWidth * bitmapHeight)
+            bitmap.getPixels(pixels, 0, bitmapWidth, 0, 0, bitmapWidth, bitmapHeight)
+            LabelMaterialShading.shade(
+                pixels = pixels,
+                mask = mask,
+                w = bitmapWidth,
+                h = bitmapHeight,
+                pxPerEm = fontSizePx.toDouble(),
+                textArgb = palette.textColorArgb.toInt(),
+                checkpoint = checkpoint
+            )
+            bitmap.setPixels(pixels, 0, bitmapWidth, 0, 0, bitmapWidth, bitmapHeight)
+            return bitmap
+        } catch (t: Throwable) {
+            bitmap.recycle()
+            throw t
+        }
+    }
+
+    /**
+     * 재질 비트맵이 준비되기 전 잠깐 쓰는 가벼운 임시 표시: 같은 직각 테이프 면
+     * (벡터, 재질 비트맵과 같은 그라데이션·유광띠·단면) 위에 평평한 문자색 글자.
+     * 위치·크기·글자 배치는 최종 비트맵과 같다. 최종 표현은 실기기 QA에서 정한다.
+     */
+    fun drawProvisional(
+        canvas: Canvas,
+        text: String,
+        palette: LabelTapePalette,
+        fontSizePx: Float,
+        left: Float,
+        top: Float,
+        textPaint: Paint = createTextPaint(fontSizePx)
+    ) {
+        if (fontSizePx <= 0f) return
+        val bounds = RectF(
+            left,
+            top,
+            left + labelWidthPx(text, fontSizePx, textPaint),
+            top + labelHeightPx(fontSizePx)
+        )
+        drawTapeSurface(canvas, bounds, palette, fontSizePx)
+        if (text.isEmpty()) return
+        textPaint.color = palette.textColorArgb.toInt()
+        canvas.drawText(text, textOriginX(text, bounds, textPaint), textBaselineY(bounds, textPaint), textPaint)
+    }
+
+    /** 글자를 흰색으로 그린 알파(0~1) 마스크. 배치는 현행 렌더러와 같다(가로 가운데·metrics 기준선). */
+    private fun textMask(
+        text: String,
+        bounds: RectF,
+        bitmapWidth: Int,
+        bitmapHeight: Int,
+        textPaint: Paint
+    ): FloatArray {
+        val mask = FloatArray(bitmapWidth * bitmapHeight)
+        if (text.isEmpty()) return mask
+        val maskBitmap = Bitmap.createBitmap(bitmapWidth, bitmapHeight, Bitmap.Config.ARGB_8888)
+        try {
+            textPaint.color = Color.WHITE
+            Canvas(maskBitmap).drawText(
+                text,
+                textOriginX(text, bounds, textPaint),
+                textBaselineY(bounds, textPaint),
+                textPaint
+            )
+            val argb = IntArray(bitmapWidth * bitmapHeight)
+            maskBitmap.getPixels(argb, 0, bitmapWidth, 0, 0, bitmapWidth, bitmapHeight)
+            for (i in argb.indices) mask[i] = (argb[i] ushr 24) / 255f
+        } finally {
+            maskBitmap.recycle()
+        }
+        return mask
+    }
+
+    private fun textOriginX(text: String, bounds: RectF, textPaint: Paint): Float =
+        bounds.left + (bounds.width() - textPaint.measureText(text)) / 2f
+
+    /** 세로 위치는 글리프 경계가 아니라 폰트 metrics로 잡아 영문·한글이 같은 자리에 놓인다. */
+    private fun textBaselineY(bounds: RectF, textPaint: Paint): Float {
+        val metrics = textPaint.fontMetrics
+        return bounds.top + bounds.height() / 2f - (metrics.ascent + metrics.descent) / 2f
     }
 
     /**
@@ -100,7 +219,6 @@ object LabelStickerRenderer {
     private fun drawTapeSurface(
         canvas: Canvas,
         bounds: RectF,
-        radius: Float,
         palette: LabelTapePalette,
         fontSizePx: Float
     ) {
@@ -122,14 +240,11 @@ object LabelStickerRenderer {
                 )
             }
 
-        canvas.drawRoundRect(bounds, radius, radius, surfacePaint)
-
-        val clipPath = Path().apply {
-            addRoundRect(bounds, radius, radius, Path.Direction.CW)
-        }
+        // 149일차 C4: 커터로 자른 테이프 — 네 모서리 반경 0의 직사각형.
+        canvas.drawRect(bounds, surfacePaint)
 
         canvas.save()
-        canvas.clipPath(clipPath)
+        canvas.clipRect(bounds)
 
         drawCutEndBands(canvas, bounds, palette, fontSizePx)
 
@@ -149,8 +264,66 @@ object LabelStickerRenderer {
             sheenPaint
         )
 
+        drawGlossAndCutEdges(canvas, bounds, palette, fontSizePx)
+
         canvas.restore()
     }
+
+    /**
+     * C4 유광 플라스틱: 테이프 높이 6~52% 구간의 넓은 반사띠(구간의 38%에서 가장
+     * 밝음), 잘린 끝 단면이 빛을 받는 얇은 선과 그 안쪽의 어두운 두께선.
+     */
+    private fun drawGlossAndCutEdges(
+        canvas: Canvas,
+        bounds: RectF,
+        palette: LabelTapePalette,
+        fontSizePx: Float
+    ) {
+        val w = bounds.width()
+        val h = bounds.height()
+        val x0 = bounds.left
+        val y0 = bounds.top
+
+        val bandTop = y0 + h * GLOSS_TOP_RATIO
+        val bandBottom = y0 + h * GLOSS_BOTTOM_RATIO
+        val glossPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            shader = LinearGradient(
+                x0, bandTop, x0, bandBottom,
+                intArrayOf(0x00FFFFFF, whiteWithAlpha(GLOSS_BAND_ALPHA), 0x00FFFFFF),
+                floatArrayOf(0f, GLOSS_PEAK_POSITION, 1f),
+                Shader.TileMode.CLAMP
+            )
+        }
+        canvas.drawRect(x0, bandTop, x0 + w, bandBottom, glossPaint)
+
+        val inset = fontSizePx * CUT_LINE_INSET_EM
+        val lineWidth = max(fontSizePx * CUT_LINE_WIDTH_EM, 0.5f)
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = whiteWithAlpha(CUT_LINE_ALPHA) }
+        canvas.drawRect(x0 + inset, y0, x0 + inset + lineWidth, y0 + h, linePaint)
+        canvas.drawRect(x0 + w - inset - lineWidth, y0, x0 + w - inset, y0 + h, linePaint)
+
+        val darkWidth = max(fontSizePx * CUT_DARK_WIDTH_EM, 0.5f)
+        val darkPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = withAlpha(palette.edgeColorArgb, alphaByte(CUT_DARK_ALPHA))
+        }
+        canvas.drawRect(x0 + inset + lineWidth, y0, x0 + inset + lineWidth + darkWidth, y0 + h, darkPaint)
+        canvas.drawRect(x0 + w - inset - lineWidth - darkWidth, y0, x0 + w - inset - lineWidth, y0 + h, darkPaint)
+    }
+
+    private fun alphaByte(alpha: Float): Int = (alpha * 255f).roundToInt().coerceIn(0, 255)
+
+    private fun whiteWithAlpha(alpha: Float): Int = (alphaByte(alpha) shl 24) or 0x00FFFFFF
+
+    // C4 테이프 면 기준값(글자 크기 대비 비율). HTML 목업 C4와 같다.
+    private const val GLOSS_TOP_RATIO = 0.06f
+    private const val GLOSS_BOTTOM_RATIO = 0.52f
+    private const val GLOSS_PEAK_POSITION = 0.38f
+    private const val GLOSS_BAND_ALPHA = 0.17f
+    private const val CUT_LINE_ALPHA = 0.20f
+    private const val CUT_LINE_WIDTH_EM = 0.028f
+    private const val CUT_LINE_INSET_EM = 0.012f
+    private const val CUT_DARK_ALPHA = 0.26f
+    private const val CUT_DARK_WIDTH_EM = 0.022f
 
     /**
      * 양 끝에 안쪽으로 흐려지는 음영대를 깔아 "잘라낸 테이프 단면"처럼
@@ -208,43 +381,6 @@ object LabelStickerRenderer {
             bounds.bottom,
             rightPaint
         )
-    }
-
-    /**
-     * 눌려 올라온 문자. 밝은 면 → 반대쪽 음영 → 본 색 순서로 세 번만
-     * 그린다(다중 blur나 필터를 쓰지 않는다). 세로 위치는 글리프 경계가
-     * 아니라 폰트 metrics로 잡아, 영문 대문자든 한글이든 같은 자리에
-     * 놓이고 위아래가 잘리지 않는다.
-     */
-    private fun drawEmbossedText(
-        canvas: Canvas,
-        bounds: RectF,
-        text: String,
-        palette: LabelTapePalette,
-        fontSizePx: Float,
-        textPaint: Paint
-    ) {
-        if (text.isEmpty()) return
-
-        val textWidth = textPaint.measureText(text)
-        val originX = bounds.left + (bounds.width() - textWidth) / 2f
-
-        val metrics = textPaint.fontMetrics
-        val baselineY =
-            bounds.top +
-                bounds.height() / 2f -
-                (metrics.ascent + metrics.descent) / 2f
-
-        val offset = fontSizePx * LABEL_STICKER_EMBOSS_OFFSET_RATIO
-
-        textPaint.color = LABEL_STICKER_EMBOSS_HIGHLIGHT_ARGB.toInt()
-        canvas.drawText(text, originX - offset, baselineY - offset, textPaint)
-
-        textPaint.color = LABEL_STICKER_EMBOSS_SHADOW_ARGB.toInt()
-        canvas.drawText(text, originX + offset, baselineY + offset, textPaint)
-
-        textPaint.color = palette.textColorArgb.toInt()
-        canvas.drawText(text, originX, baselineY, textPaint)
     }
 
     /** 기타 색상 테이프의 단면색을 만들 때와 같은 식을 쓴다(scaleLabelTapeRgb 한 곳에만 존재). */
