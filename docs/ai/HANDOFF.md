@@ -1,3 +1,27 @@
+# HANDOFF — 2026-12-01 149일차: 압착 플라스틱 라벨 C4 재질 구현 (실기기 QA 통과 · PR 대기)
+
+- **현재 승인:** 사용자가 [비교 목업](mockups/day149-label-embossing-study.html)(모바일 검토판 포함)에서 **C4 압착·표면 물성 혼합형**을 최종 확정했어. 구현 방식 B(목업 픽셀 계산 이식 + 라벨별 비트맵 재사용), 기존 엽서 정책 1(모든 라벨에 C4 공통 적용), 신규 Kotlin 파일, Debug 빌드, 실기기 설치(STOP 4 승인), QA 통과 뒤 작업 브랜치 commit·push·PR·필수 CI(STOP 6)까지 승인. **main 병합은 별도 승인 대기.** 저장 형식·Room schema(20) 변경 금지. C1~C3는 연구 자료로 목업에만 남아.
+- **구현 — 완료(코드):**
+  - 신규 `utils/LabelMaterialShading.kt`(Android 비의존 순수 Kotlin): C4 기준값 상수(`LabelMaterialC4`, 숨은 값 포함 — 가장자리 번짐 0.008em, 밝은 테이프 백화 기운 0.14, 빛 (-0.55,-0.55,0.63) 정규화, 시드 149/+7/+21), 목업과 같은 `hash2`(JS `Math.imul`·`>>>` 재현)·값 노이즈·요철·상자 블러 3회·중앙차분 법선·응력 백화(굵은 격자)·경사면 명암·Blinn 반사·글자 위 요철 40%·캔버스 반올림 규칙. 행마다 checkpoint로 취소 확인.
+  - `utils/LabelStickerRenderer.kt`: `renderBitmap()`이 직각 테이프 면(기존 그라데이션·단면 음영·얇은 반사선 + 유광띠 6~52%·정점 38%·α0.17, 절단면 반사선 α0.20/0.028em·0.012em 안쪽, 안쪽 어두운 선 α0.26/0.022em) 위에 글자 마스크를 만들어 재질 엔진을 돌린 비트맵을 돌려줘. `draw()`(저장 경로)는 그 해상도로 새로 그려 보간 Paint로 붙이고 바로 해제. `drawProvisional()`은 첫 표시용(같은 직각 테이프 면 + 평평한 문자색 글자). 크기 함수(`labelWidthPx`/`labelHeightPx`)·글자 배치·자간은 그대로. 옛 "흰색↖·검정↘ 밀어 찍기"와 둥근 모서리(0.10em)는 제거.
+  - `ui/components/LabelStickerContent.kt`: 라벨마다 `remember`한 `LatestLabelMaterial`이 `LaunchedEffect(문구·팔레트·글자px)`로 `Dispatchers.Default`에서 비트맵을 만들고 화면은 붙이기만 해. 위치·회전·들림·선택은 키에 없어 재계산 없음. 새 입력이 오면 이전 계산은 checkpoint에서 실제로 멈추고, 늦게 끝난 옛 결과는 반영 안 됨. 전역 캐시 없음, 화면에 쓰던 옛 비트맵은 그리기 스레드 참조 가능성 때문에 recycle하지 않고 GC에 맡김.
+  - **첫 표시 방식(임시, QA에서 결정):** 처음 붙는 라벨은 비트맵이 오기 전 몇 프레임 동안 직각 테이프 면 + 평평한 글자로 보여(로딩 표시·애니메이션 없음). 문구·색 수정 중에는 같은 글자 크기의 이전 비트맵을 가운데 맞춰 잠깐 유지.
+  - `ui/detail/LabelStickerItem.kt`: 쓰지 않게 된 모서리·밀어 찍기 상수 4개 제거(설명 주석으로 대체). 직렬화·파싱 무변경.
+  - `PostcardImageExporter`·`DetailScreen`·`LabelStickerDetailScreen`·`LabelStickerPlaceInteraction` 무변경(공용 렌더러 경유). 들림 그림자(`decorationLiftShadow`)는 그린 내용 실루엣을 쓰므로 자동으로 직각을 따라가(코드 확인, 실기기 미확인).
+- **기존 엽서(정책 1):** 이미 저장된 JPG·사진·상태 파일은 그대로. 기존 엽서를 다시 열면 라벨이 C4로 보이고, 사용자가 직접 다시 저장할 때만 새 JPG에 반영. 위치·회전·크기·색·문구 보존(크기 함수 불변). 일괄 변환·자동 재저장 없음.
+- **목업과 남는 차이:** 글꼴(브라우저 vs 기기 MONOSPACE BOLD·한글 CJK), 테이프 면 알파는 8비트 정수로 반올림(예 0.17→43/255), 회전은 비트맵 양선형 보간(목업도 동일 방식). 잔 요철 0.026em은 화면에서 약 1px·저장에서 약 2px라 화면이 더 곱게 보일 수 있어.
+- **자동 검증 — 실행/통과:** `testDebugUnitTest assembleDebug`(Gradle 9.9.1/Zulu17) 성공. XML **1400/1400·156 suites·실패/오류/skip 0**(148일차 1366 + 신규 34: `LabelMaterialShadingTest` 17·`LabelStickerRendererC4Test` 9·`LatestLabelMaterialTest` 8). 목업 대조는 승인 HTML의 함수 소스를 Node로 직접 실행한 기준값(합성 마스크, 4가지 테이프)과 채널 차이 ≤1. 첫 실행 1건 실패는 테스트 자체(runBlocking 한 스레드 블로킹 대기) — production 아님. 기존 `LabelStickerItemTest` 23·`DecorationLiftStructureTest` 6·`DecorationRenderDay147Test` 4 통과. TEST-COVERAGE-MAP 149일차 절 갱신. instrumentation 21건 무변경, `assembleDebugAndroidTest`는 이번에 실행 안 함. emulator 미사용.
+- **실기기 — 실행(SM-S936N, 사용자 승인 `adb install -r`):** 설치 전 앱 미실행 2회 확인, 앱 데이터 169개 파일을 저장소 밖 홈 폴더 `postcard-device-backup-day149.*`에 tar로 복사하고 압축 해제 해시 169/169 일치(복원은 미검증). 설치 APK SHA-256 = 로컬 빌드(`7d44374c…`), firstInstallTime 10/05 유지, 설치 전후 169개 해시 변화 0. 백업 중 Git Bash 경로 변환으로 첫 목록 전송이 실패했고 기기에 잔여 파일 없음을 확인, 두 번째 임시 목록은 삭제.
+- **사용자 QA(테스트 엽서만 저장):** C4 재질(요철·유광띠·압착 백화·직각·절단면) "목업과 비슷", 기존 엽서 라벨 위치·각도·크기·문구 그대로, 첫 표시 평면→C4 전환과 수정 중 이전 비트맵 유지 "거의 안 보여" → **현재 방식 확정**, 끌기·회전·들기·빠른 입력·색 변경·저장 "부드럽고 선명", 테스트 엽서 저장 JPG "화면과 같아". QA 뒤 기기 데이터: 기존 파일 중 엽서·라벨·사진 변화 0, 새 파일은 테스트 엽서(53) 사진·초안 2개, 바뀐 것은 DB wal/shm·앱 시스템 파일. crash 버퍼 앱 크래시 0.
+- **실측(읽기 전용, QA 세션 전체 기준이라 라벨만의 값 아님):** `meminfo` TOTAL PSS 231MB·Native 53MB·Graphics 36.7MB. `gfxinfo` 1968프레임, janky 4.27%, 50/90/95/99th 9/14/20/57ms, Slow UI thread 69. 렌더 1회 ms는 로그가 없어 직접 측정 못 함(체감 QA로 대신).
+- **미검증·위험:** 라벨 렌더 1회 시간과 라벨 전용 메모리는 분리 측정 못 함(세션 전체 수치만 있음, 비교 기준값 없음). 저장(`Dispatchers.IO`)에서 라벨 수만큼 순차 계산이라 라벨이 많으면 저장 시간이 늘 수 있어. Robolectric 글꼴은 기기와 달라 실제 글자 모양은 자동 보호 밖.
+- **데이터/보호:** 사용자 DB·엽서·사진 접근 없음. SAFE 38/38 일치. 기존 미추적 보호 자료 48/48 일치 — 기준 48 = 미추적 47 + ignored 1개(148일차 절과 같음)이고, 현재 미추적 목록 48 = 그 47 + 이번 목업 1개야.
+- **Git:** 브랜치 `feature/day149-label-embossing-study`(`2e4f03e` = `origin/main`에서 생성). 이 절은 commit 전 작성이야. PR 번호·CI 결과는 대화 완료보고에서 확인해. 포함 범위: 수정 4(`LabelStickerRenderer.kt`·`LabelStickerContent.kt`·`LabelStickerItem.kt`·TEST-COVERAGE-MAP) + HANDOFF, 신규 4(`LabelMaterialShading.kt`·테스트 3) + 목업 HTML 1(미추적). 모바일 검토용 서버는 종료 상태.
+- **재개 조건·다음:** main 병합은 사용자 명시 승인 대기 → 승인 시 Merge commit·main CI·동기화·브랜치 정리. 백업 `postcard-device-backup-day149.*`은 지우지 마.
+- **기록 정정:** 아래 148일차 절의 "PR 대기"는 작성 당시 상태야. 실제로는 PR #44가 main에 Merge commit `2e4f03e`로 병합됐어.
+
+---
+
 # HANDOFF — 2026-11-30 148일차: 편집·안내 대화창 직각 정비 (실기기 QA 통과 · PR 대기)
 
 - **현재 승인:** STOP 1 조사 30항목 중 사용자가 1~17번·20번을 승인했어. 꾸미기 대화창 10곳(글귀·배경 직접 고르기·텍스트 스티커 추가/편집·라벨 만들기/편집·테이프 기본/커스텀/편집·도장)과 입력칸 5개, 글귀 안내 띠, 테이프 색 대상 토글·색칩, 도장 미리보기 판, 스티커 통 빼기 확인창을 직각(`RectangleShape`)으로 바꿨어. 엽서 삭제·미래로 보내기 확인창은 Material 기본(28dp·기본 바탕)에서 직각 + `PaperSurface` 바탕 + `InkPrimary` 제목·본문(삭제 버튼 `GalleryDangerRed`, 보내기 버튼 `SunsetGold`, 취소 버튼 그대로). 저장 결과 창 4곳 공용 모서리 4 → 0dp(종이색·DangerRed 제목 그대로). 작업 브랜치 commit·push·PR·필수 CI까지 승인, **main 병합은 별도 승인 대기**.
