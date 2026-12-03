@@ -50,9 +50,13 @@ object PostcardRenderSpec {
     /** 147일차 D-B안 인쇄 날짜: 자간 약간(em). */
     internal const val DATE_PRINT_LETTER_SPACING = 0.08f
 
-    /** 147일차 D-B안 형광펜: 비스듬한 사각 펜촉. 펜촉 길이 = 굵기, 두께 = 굵기 × 0.32, -30° 기울기. */
+    /**
+     * 형광펜: 비스듬한 사각 펜촉. 펜촉 길이 = 굵기, 두께 = 굵기 × 0.32(147일차 D-B안).
+     * 각도는 세로 긴 축 기준, 양수 = `/` 방향 — 151일차에 -30°(`\`)에서 오른손으로
+     * 쥔 형광펜 방향인 +18°(`/`)로 바꿨다. 저장값이 아니라 렌더 상수라 예전 획도 새 각도로 보인다.
+     */
     internal const val HIGHLIGHTER_NIB_THICKNESS_RATIO = 0.32f
-    internal const val HIGHLIGHTER_NIB_ANGLE_DEGREES = -30f
+    internal const val HIGHLIGHTER_NIB_ANGLE_DEGREES = 18f
 
     private const val SPECKLE_PATTERN_SEED = 20240704L
     private const val SPECKLE_COUNT = 900
@@ -526,7 +530,7 @@ object PostcardRenderSpec {
 
     /**
      * 147일차 D-B안 형광펜 펜촉 자국. 펜촉은 길이 = 굵기, 두께 = 굵기 × 0.32인
-     * 사각형을 -30° 기울인 모양이고, 점과 점 사이마다 양 끝 펜촉 네 모서리의
+     * 사각형을 HIGHLIGHTER_NIB_ANGLE_DEGREES(151일차 +18°)만큼 기울인 모양이고, 점과 점 사이마다 양 끝 펜촉 네 모서리의
      * 볼록 껍질(같은 방향으로 감긴 다각형)을 더한다. 기본 감김 규칙이라 겹친
      * 자리도 한 번만 칠해진다. 점 하나짜리 획은 펜촉 한 번 찍은 모양이다.
      */

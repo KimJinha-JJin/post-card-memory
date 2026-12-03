@@ -182,9 +182,20 @@ class DoodleStrokeTest {
 
         assertTrue(highlighter.renderWidth > pen.renderWidth)
         assertEquals(
-            DoodleStrokeWidth.MEDIUM.logicalWidth * HIGHLIGHTER_WIDTH_MULTIPLIER,
+            DoodleStrokeWidth.MEDIUM.logicalWidth * HIGHLIGHTER_WIDTH_MULTIPLIER *
+                HIGHLIGHTER_NIB_SIZE_FACTOR,
             highlighter.renderWidth
         )
+    }
+
+    @Test
+    fun renderWidth_highlighterUsesDay151NibSizeForAllWidths() {
+        // 151일차 승인값: 1.9 × 0.82. 굵기 3단계의 상대 관계(16:30:50)는 그대로다.
+        assertEquals(0.82f, HIGHLIGHTER_NIB_SIZE_FACTOR)
+        DoodleStrokeWidth.entries.forEach { width ->
+            val stroke = sampleStroke().copy(tool = DoodleTool.HIGHLIGHTER, width = width)
+            assertEquals(width.logicalWidth * 1.9f * 0.82f, stroke.renderWidth, 0.001f)
+        }
     }
 
     @Test

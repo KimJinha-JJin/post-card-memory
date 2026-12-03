@@ -1,8 +1,16 @@
-# 테스트 보호지도 — 최신 실행 결과는 맨 위 149일차 절
+# 테스트 보호지도 — 최신 실행 결과는 맨 위 151일차 절
 
 확인일: 2026-10-02 (원본 79일차 확인일 2026-09-20) / 기준 브랜치: `feature/photo-sticker` / 기준: `3b01f18` 위 91일차 작업트리. 2026-10-03(92일차 선행 안전정비): 테스트 수 변화 없이 로컬 emulator 폐기와 instrumentation 실사용 기기 안전 등급만 추가했어.
 
 기존 78~82일차 감사와 실제 실행 결과를 기능 중심으로 유지하면서, 83일차에는 도장 잉크 질감과 신문지 손 찍기 상호작용, 84일차에는 갤러리 "흔들어서 한 장"(흔들림 판정·랜덤 선택·overlay 배치), 85일차에는 사진 스티커 오림 스타일(기본·폴라로이드·가위 오림·찢은 종이·잡지 오림), 87일차에는 사진 스티커 핀셋 붙이기(조준·핀셋 손) 상태 흐름, 88일차에는 갤러리 퀵 셀렉트(신문 오림 손 부채)의 열기/닫기 단계·중복 탭 방지·부채 배치, 89일차에는 메인 갤러리 종이 배경 구조, 90일차에는 방문 달력의 종이 한 장 구조와 위로 넘기는 월 이동, 91일차에는 꾸미기 디렉터리 계약(저장·삭제·고아 진단 일치), 96일차에는 방문 달력 질감(손으로 자른 장 가장자리·테이프·중성펜 출첵)에 추가된 보호 범위와 현재 테스트 총계를 실제 코드·결과 기준으로 최신화했어. 이번 문서 작업으로 앱 동작이나 기존 엽서 데이터가 달라지지는 않아.
+
+## 151일차 — 형광펜 펜촉 +18°·82% (2026-12-03, `feature/day151-highlighter-nib-angle`)
+
+- 기존 `utils/DecorationRenderDay147Test.highlighter_slantedNib_andNoSelfDarkeningWithinStroke`의 한 점 펜촉 크기 기대값을 -30°·1.9배에서 +18°·실제 `renderWidth`(30×1.9×0.82)로 갱신(검사 방식 그대로). 기존 `DoodleStrokeTest.renderWidth_highlighterIsWiderThanSameWidthPen` 기대값에 0.82 배율 반영.
+- 신규 `DecorationRenderDay147Test` **2건**(Robolectric NATIVE): `highlighter_day151NibLeansForwardSlash` — 실제 픽셀로 펜촉이 `/` 방향(오른쪽 위 칠함·왼쪽 위 비어 있음)임을 확인. 바운딩 박스는 좌우 대칭이라 각도 부호가 뒤집히는 회귀를 못 잡아서 추가했어. `highlighter_day151DirectionalThickness` — 가로·세로·`\`·`/` 진행 방향별 두께 공식값(±0.5)과 순서(가로 > `\` > `/` > 세로).
+- 신규 `DoodleStrokeTest.renderWidth_highlighterUsesDay151NibSizeForAllWidths` **1건**(순수 계산): 0.82 배율 고정, 3단계 모두 굵기×1.9×0.82 — 지우개 판정이 쓰는 같은 값이야.
+- 최종 JVM XML **1403/1403**, **156 suites**, 실패·오류·skip **0**. source `@Test` **1403** / test 파일 **155** / helper **1**. 149일차 1400 + 신규 3. `assembleDebug` 성공. instrumentation **21건/8파일 무변경·미실행**. Room schema **20 유지**.
+- 보호 범위의 한계: 실제 화면에서의 형광펜 인상·오른손 손맛, 기존 엽서에서 반대로 기운 형광펜의 체감, 지우개가 사각 펜촉 모양과 어긋나는 정도(원 판정은 기존 구조 그대로)는 자동 보호하지 않아. 실기기 QA 대상이야.
 
 ## 149일차 — 압착 플라스틱 라벨 C4 재질 (2026-12-01, `feature/day149-label-embossing-study`)
 
