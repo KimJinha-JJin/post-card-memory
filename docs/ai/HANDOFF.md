@@ -1,4 +1,4 @@
-# HANDOFF — 2026-12-03 151일차 A: 형광펜 펜촉 +18°·82% 앱 적용 (실기기 QA 통과 · PR·main 병합 승인 대기)
+# HANDOFF — 2026-12-03 151일차 A: 형광펜 펜촉 +18°·82% 앱 적용 (사용자 최종 승인 · PR #46 · main 병합 승인 대기)
 
 - **승인·결정:** 수동 표준 모드. STOP 1에서 사용자가 펜촉 +18°(`/`)·크기 82%(1.9×0.82), 기본 질감 없음, 경계 거칠기 보류, 기존 획 정책 1(예전 형광펜 획도 새 모양), 낙서 저장 형식·Room 20 유지를 확정했어. 승인 범위는 작업 브랜치 생성·상수/주석·테스트 수정·JVM·Debug 빌드까지야. 실기기 설치는 QA 단계에서 승인·완료, 이후 commit·push·PR·CI 승인, main 병합은 별도 승인 대기.
 - **변경:** `PostcardRenderSpec.HIGHLIGHTER_NIB_ANGLE_DEGREES` -30 → 18(+주석). `DoodleStroke.kt`에 `HIGHLIGHTER_NIB_SIZE_FACTOR = 0.82` 추가, `renderWidth`의 형광펜 = 굵기×1.9×0.82. 렌더러·지우개 판정이 같은 `renderWidth`를 써서 같이 따라가. 화면·저장/공유 공용 `drawDoodleStrokes` 구조, 6색(`sealInkColors`), α96, source-over, 한 획 한 경로 칠하기, 획 ID·저장 형식·지우개 구조 무변경. 거칠기 렌더러 없음.
@@ -7,7 +7,15 @@
 - **자동 검증:** 로컬 `testDebugUnitTest` XML 1403/1403(156 suites, 실패·오류·skip 0, source `@Test` 1403 = 1400 + 신규 3), `assembleDebug` 성공. 신규·수정 테스트와 TEST-COVERAGE-MAP 151일차 절 갱신. instrumentation 미실행(21건/8파일 무변경), CI 미실행(push 전).
 - **실기기 QA(통과):** 사용자 승인으로 승인된 실사용 기기(SM-S936N) 1대에 Debug APK를 `adb install -r`로 업데이트 설치(첫 설치 시각 유지·DB/엽서 파일 존재 확인, uninstall 없음). 사용자가 굵기 3단계 인상, 가로·세로·`/`·`\` 실루엣, 탭·자유선·길게 눌러 직선, 되짚기·별도 획 겹침, undo·지우개, 예전 형광펜 엽서 다시 열기(정책 1), 저장·공유 결과와 화면 일치를 확인해 7항목 모두 문제없다고 답했어. QA 뒤 crash 로그 0건(읽기 전용 확인).
 - **보호·Git:** SAFE 38/38·기존 보호 48/48 해시 일치(기준 재생성 없음). 브랜치 `feature/day151-highlighter-nib-angle`(main `666ec4d`에서 생성), 사용자 승인(1단계)으로 한 PR에 커밋 2개: ① 앱 코드·테스트·TEST-COVERAGE-MAP(`1cc0cfe`) ② 이 HANDOFF(150·151일차 기록)와 150일차 r3 목업 보존. 작성 시점 기준 push·PR·CI는 이후 단계, main 병합은 별도 승인 대기. 최종 PR 번호·CI 결과는 완료보고에 남겨. 8150·8151 서버 없음.
-- **남은 범위:** 작업 B(낙서 도구 문구류화 조사)와 C는 미착수. 경계 거칠기는 보류(필요 시 획 ID 유지·획별 값 저장 승인 필요).
+- **작업 A 마감:** 사용자가 +18°·82% 구현과 실기기 QA를 최종 승인했어. 추가 시각 수정 없음. 경계 거칠기·지우개 판정 구조 개선은 보류. PR #46(`feature/day151-highlighter-nib-angle`, 커밋 `1cc0cfe` 앱·테스트·TEST-COVERAGE-MAP / `15e59c8` 150·151일차 HANDOFF·r3 목업). PR CI `build-and-test`는 `15e59c8`에서 전체 검증(`mode=full`: 민감정보·JVM·assembleDebug·assembleDebugAndroidTest) 성공. 이 HANDOFF 문서 커밋은 그 뒤에 추가돼. main 병합은 별도 승인 전까지 보류.
+- **담당 변경:** 작업 B(낙서 도구 문구류화)부터는 패코(Codex)가 맡아. 피코는 B의 이미지·HTML 목업·Android 수정을 하지 않았고, 벤치마킹도 중간에 멈췄어.
+- **작업 B 인수 정보(읽기 전용 조사 결과, 코드 무변경):**
+  - 도구 선택줄: `DetailScreen.kt` 고정 하단 영역의 `EditorSubcategoryNavBar(["펜","형광펜","점선","지우개"])` → `PaperLabelSubcategoryNavRow`(PaperLabelSubcategoryNav.kt). 스티커·테이프·배경 탭과 공용이라 낙서 전용 UI는 별도 컴포넌트로 분리해야 다른 탭에 영향이 없어. 칸은 최소 44dp, `clickable(indication=null)`에 Role·selected semantics가 없어 TalkBack이 선택 상태를 알리지 않아.
+  - 상태: `doodleTool`은 `remember { mutableStateOf(DoodleTool.PEN) }`(rememberSaveable 아님 → 회전 등 구성 변경 시 PEN으로 초기화), 선택 없음 상태 없음, `DoodleTool.entries.indexOf`로 순서 연결. 색·굵기(`doodleColorArgb`·`doodleWidth`)는 도구 간 공유, 지우개도 `doodleWidth`를 지우개 굵기로 써. 패널은 `DoodlePanel`(DoodleDetailScreen.kt: undo/redo·개수·색 6종 `sealInkColors`·굵기 3단계 슬라이더·전체 지우기) — 지우개 선택 시에도 색 줄이 그대로 보여.
+  - 입력: `isDoodleInputActive` = 현재 페이지가 `DOODLE_TAB_PAGE_INDEX`(6)일 때만. 이때 엽서 Canvas가 모든 down을 consume하고 사진 pan/zoom도 꺼져. 선택 없음을 넣으려면 nullable 도구 + 이 조건에 "도구 선택됨"을 추가해야 의도치 않은 획이 안 생겨. `pointerInput(Unit)`은 down 시점에 `latestDoodleTool`로 지우개/그리기를 나누지만, 획 확정은 손을 뗄 때의 `latestDoodleTool`, 진행 중 미리보기는 현재 `doodleTool`을 써서, 그리는 도중 다른 손가락으로 도구가 바뀌면 획 도구가 바뀔 수 있어(선택 해제 설계 시 같이 검토). 낙서 탭의 하단 스크롤 여백 152dp는 선택줄 높이를 전제로 해.
+  - 삼성 노트: 공식 지원 페이지(samsung.com ANS10003634, samsungsvc.co.kr 22059)에서 확인한 사실은 펜 모드에서 펜 종류·굵기·색 선택, 지우개(획 단위·영역·형광펜만 지우기), 형광펜 모드에선 손글씨 보조 미지원 정도야. 펜 외형 표현·선택 펜 재터치 동작·획 견본은 공식 문서에 없어 미확인 — 사용자 실기기(S25+)의 삼성 노트에서 직접 관찰하는 것을 권장.
+  - 보호: 승인된 형광펜 수치·렌더러 유지, 낙서 저장 형식·Room 20 유지. B 코드는 PR #46에 섞지 말고 별도 브랜치로.
+- **남은 범위:** 작업 B(문구류화 연구·목업·이식)와 C는 패코 담당. 경계 거칠기는 보류(필요 시 획 ID 유지·획별 값 저장 승인 필요).
 
 ---
 
