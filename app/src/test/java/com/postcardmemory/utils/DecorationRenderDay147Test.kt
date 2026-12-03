@@ -4,7 +4,9 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.RectF
+import kotlin.math.atan2
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -104,12 +106,17 @@ class DecorationRenderDay147Test {
 
     @Test
     fun highlighter_slantedNib_andNoSelfDarkeningWithinStroke() {
-        val width = DoodleStrokeWidth.MEDIUM.logicalWidth * HIGHLIGHTER_WIDTH_MULTIPLIER
-        // 한 점 펜촉: 길이 = 굵기, 두께 = 굵기×0.32, -30° → 가로 폭 = 굵기×(sin30 + 0.32·cos30).
+        val width = DoodleStroke(
+            points = listOf(DoodlePoint(0.5f, 0.5f)),
+            colorArgb = 0xFFF2C94CL,
+            width = DoodleStrokeWidth.MEDIUM,
+            tool = DoodleTool.HIGHLIGHTER
+        ).renderWidth
+        // 한 점 펜촉: 길이 = 굵기, 두께 = 굵기×0.32, 151일차 +18° → 가로 폭 = 굵기×(sin18 + 0.32·cos18).
         val bounds = RectF()
         PostcardRenderSpec.highlighterNibPath(listOf(DoodlePoint(0.5f, 0.5f)), width).computeBounds(bounds, true)
-        val expectedWidth = width * (0.5f + 0.32f * 0.8660254f)
-        val expectedHeight = width * (0.8660254f + 0.32f * 0.5f)
+        val expectedWidth = width * (SIN_18 + 0.32f * COS_18)
+        val expectedHeight = width * (COS_18 + 0.32f * SIN_18)
         assertEquals(expectedWidth, bounds.width(), 0.5f)
         assertEquals(expectedHeight, bounds.height(), 0.5f)
 
@@ -129,5 +136,82 @@ class DecorationRenderDay147Test {
         val single = render(once)
         assertNear(single, render(back), "한 획 안 겹침", tolerance = 1)
         assertTrue("형광펜이 칠해짐", Color.blue(single) < 230)
+    }
+
+    /**
+     * 151일차: 펜촉이 `/` 방향(+18°)으로 기울었는지 실제 픽셀로 확인한다. 각도 부호가
+     * 뒤집히면(예전 -30°처럼 `\`) 위쪽 끝이 왼쪽으로 가서 이 검사가 실패한다 —
+     * 바운딩 박스는 좌우 대칭이라 방향을 구분하지 못한다.
+     */
+    @Test
+    fun highlighter_day151NibLeansForwardSlash() {
+        val out = Bitmap.createBitmap(2048, 2048, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.WHITE) }
+        PostcardRenderSpec.drawDoodleStrokes(
+            canvas = Canvas(out),
+            strokes = listOf(
+                DoodleStroke(
+                    points = listOf(DoodlePoint(0.5f, 0.5f)),
+                    colorArgb = 0xFF30415FL,
+                    width = DoodleStrokeWidth.MEDIUM,
+                    tool = DoodleTool.HIGHLIGHTER
+                )
+            )
+        )
+        // 보통 굵기 렌더 30×1.9×0.82 = 46.74: 긴 축 위쪽 끝 근처(오른쪽 위)는 칠해지고,
+        // 좌우 거울 위치(왼쪽 위)는 펜촉 두께 밖이라 비어 있어야 한다.
+        val upRight = out.getPixel(1024 + 6, 1024 - 20)
+        val upLeft = out.getPixel(1024 - 7, 1024 - 20)
+        out.recycle()
+        assertTrue("오른쪽 위 칠해짐", Color.blue(upRight) < 230)
+        assertNear(Color.WHITE, upLeft, "왼쪽 위 비어 있음")
+    }
+
+    /**
+     * 151일차 승인 수치(+18°·82%)의 진행 방향별 획 두께. 획을 진행 방향이 가로가 되도록
+     * 돌린 뒤 세로 폭을 잰다. 가로 밑줄이 가장 굵고 세로가 가장 얇으며, `\`가 `/`보다 굵다.
+     */
+    @Test
+    fun highlighter_day151DirectionalThickness() {
+        val renderWidth = DoodleStroke(
+            points = listOf(DoodlePoint(0.5f, 0.5f)),
+            colorArgb = 0xFFF2C94CL,
+            width = DoodleStrokeWidth.MEDIUM,
+            tool = DoodleTool.HIGHLIGHTER
+        ).renderWidth
+        assertEquals(30f * 1.9f * 0.82f, renderWidth, 0.001f)
+
+        fun thickness(from: DoodlePoint, to: DoodlePoint): Float {
+            val path = PostcardRenderSpec.highlighterNibPath(listOf(from, to), renderWidth)
+            val angle = Math.toDegrees(atan2((to.y - from.y).toDouble(), (to.x - from.x).toDouble())).toFloat()
+            path.transform(Matrix().apply { setRotate(-angle) })
+            val bounds = RectF()
+            path.computeBounds(bounds, true)
+            return bounds.height()
+        }
+
+        val horizontal = thickness(DoodlePoint(0.3f, 0.5f), DoodlePoint(0.7f, 0.5f))
+        val vertical = thickness(DoodlePoint(0.5f, 0.3f), DoodlePoint(0.5f, 0.7f))
+        val backslash = thickness(DoodlePoint(0.3f, 0.3f), DoodlePoint(0.7f, 0.7f))
+        val slash = thickness(DoodlePoint(0.3f, 0.7f), DoodlePoint(0.7f, 0.3f))
+
+        val diagonal = 0.70710677f
+        assertEquals(renderWidth * (COS_18 + 0.32f * SIN_18), horizontal, 0.5f)
+        assertEquals(renderWidth * (SIN_18 + 0.32f * COS_18), vertical, 0.5f)
+        assertEquals(
+            renderWidth * diagonal * ((SIN_18 + COS_18) + 0.32f * (COS_18 - SIN_18)),
+            backslash,
+            0.5f
+        )
+        assertEquals(
+            renderWidth * diagonal * ((COS_18 - SIN_18) + 0.32f * (COS_18 + SIN_18)),
+            slash,
+            0.5f
+        )
+        assertTrue("가로 > `\\` > `/` > 세로", horizontal > backslash && backslash > slash && slash > vertical)
+    }
+
+    private companion object {
+        const val SIN_18 = 0.309017f
+        const val COS_18 = 0.95105652f
     }
 }

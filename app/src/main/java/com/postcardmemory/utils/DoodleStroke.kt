@@ -35,6 +35,13 @@ const val HIGHLIGHTER_ALPHA = 96
 /** 형광펜이 같은 굵기 단계의 펜보다 넓어 보이는 배율. */
 const val HIGHLIGHTER_WIDTH_MULTIPLIER = 1.9f
 
+/**
+ * 151일차: 펜촉 각도(+18°)와 함께 형광펜 펜촉 크기를 82%로 줄인다. 1.9 배율에 곱해
+ * renderWidth에 들어가므로 렌더러와 지우개 판정이 같이 따라간다. 저장값이 아니라
+ * 렌더 상수라 예전 형광펜 획도 새 크기로 보인다.
+ */
+const val HIGHLIGHTER_NIB_SIZE_FACTOR = 0.82f
+
 /** 엽서 기준 정규화 좌표. (0,0)=좌상단, (1,1)=우하단. */
 data class DoodlePoint(val x: Float, val y: Float)
 
@@ -55,7 +62,7 @@ data class DoodleStroke(
 val DoodleStroke.renderWidth: Float
     get() = when (tool) {
         DoodleTool.HIGHLIGHTER ->
-            width.logicalWidth * HIGHLIGHTER_WIDTH_MULTIPLIER
+            width.logicalWidth * HIGHLIGHTER_WIDTH_MULTIPLIER * HIGHLIGHTER_NIB_SIZE_FACTOR
         else -> width.logicalWidth
     }
 
