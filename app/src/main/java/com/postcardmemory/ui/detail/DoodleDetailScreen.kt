@@ -35,29 +35,13 @@ import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.SunsetGold
 import com.postcardmemory.ui.theme.sealInkColors
 import com.postcardmemory.utils.DoodleStrokeWidth
-import com.postcardmemory.utils.DoodleTool
 import kotlin.math.roundToInt
 
 /**
- * 하단 낙서 도구 선택줄의 라벨과 도구 짝(표시 순서). 152일차 임시 6종 구성이며
- * 최종 작업대·제품 일러스트 UI로 바꿀 때 이 목록만 교체한다. 저장은 도구 이름으로
- * 하므로 이 순서는 저장 형식과 무관하다.
- */
-internal val DOODLE_TOOL_OPTIONS: List<Pair<String, DoodleTool>> = listOf(
-    "펜" to DoodleTool.PEN,
-    "형광펜" to DoodleTool.HIGHLIGHTER,
-    "점선" to DoodleTool.DOTTED,
-    "연필" to DoodleTool.PENCIL,
-    "색연필" to DoodleTool.COLORED_PENCIL,
-    "지우개" to DoodleTool.ERASER
-)
-
-/**
  * 낙서는 스티커·마스킹테이프·도장 같은 객체 추가형 기능이 아니라 "펜을 꺼내
- * 캔버스에 바로 그리는" 도구형 기능이다. 도구(펜/형광펜/점선/지우개) 선택은
- * 이 패널이 아니라 화면 하단 고정 영역의 EditorSubcategoryNavBar가 맡는다
- * (DetailScreen.kt, 스티커·마스킹테이프 하위 탭과 같은 자리·같은 문법) —
- * 속성 영역을 스크롤해도 도구 선택줄은 항상 같은 자리에 남는다. 이 패널은
+ * 캔버스에 바로 그리는" 도구형 기능이다. 도구 선택은 이 패널이 아니라 화면
+ * 하단 고정 영역의 낙서 전용 문구류 작업대(DoodleStationeryTray, 152일차)가
+ * 맡는다 — 속성 영역을 스크롤해도 작업대는 항상 같은 자리에 남는다. 이 패널은
  * 색상·굵기 같은 속성과 전체 지우기만 다룬다.
  */
 @Composable
@@ -68,6 +52,8 @@ fun DoodlePanel(
     // 연필은 흑연색 고정이라 견본을 흐리게 막는다. 고른 색 상태는 그대로 두어
     // 다른 도구로 돌아가면 원래 색이 다시 쓰인다.
     colorSelectionEnabled: Boolean = true,
+    // 작업대에서 아무 필기구도 집지 않았을 때 한 줄 안내. 색·굵기는 이때도 미리 고를 수 있다.
+    pickToolHintVisible: Boolean = false,
     onWidthSelected: (DoodleStrokeWidth) -> Unit,
     strokeCount: Int,
     onClearAll: () -> Unit,
@@ -84,6 +70,14 @@ fun DoodlePanel(
             horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (pickToolHintVisible) {
+                Text(
+                    text = "필기구를 하나 집어 봐",
+                    modifier = Modifier.weight(1f),
+                    color = GraphiteAccent,
+                    fontSize = 13.sp
+                )
+            }
             EditorUndoRedoButtons(
                 canUndo = canUndo,
                 canRedo = canRedo,
