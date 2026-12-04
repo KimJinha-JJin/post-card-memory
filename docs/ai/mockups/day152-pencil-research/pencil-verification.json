@@ -1,0 +1,223 @@
+{
+  "created": "2026-12-04",
+  "browser": "headless Chromium (Playwright)",
+  "note": "브라우저 측정값. Android 성능·렌더 일치의 근거가 아님.",
+  "checks": {
+    "reproducibility": {
+      "pencil": {
+        "first": "f356a98",
+        "rerender": true,
+        "variantSwitchBack": true,
+        "zoomBack": true,
+        "sampleReload": true
+      },
+      "color": {
+        "first": "64d77031",
+        "rerender": true,
+        "variantSwitchBack": true,
+        "zoomBack": true,
+        "sampleReload": true
+      },
+      "independentOfOtherStrokes": true,
+      "undoRedo": {
+        "undoRestores": true,
+        "redoRestores": true,
+        "clearEmpties": true,
+        "undoClear": true
+      },
+      "pointerDraw": {
+        "strokeAdded": true,
+        "points": 31,
+        "pageScrolled": false
+      },
+      "consoleErrors": []
+    },
+    "fastVsSlow": {
+      "pencilA": {
+        "fastMean": 0.603,
+        "slowMean": 0.602,
+        "diffPct": 0.2,
+        "fastVoid": 0,
+        "slowVoid": 0
+      },
+      "pencilB": {
+        "fastMean": 0.451,
+        "slowMean": 0.452,
+        "diffPct": 0.4,
+        "fastVoid": 0,
+        "slowVoid": 0
+      },
+      "pencilC": {
+        "fastMean": 0.415,
+        "slowMean": 0.42,
+        "diffPct": 1.3,
+        "fastVoid": 0.172,
+        "slowVoid": 0.16
+      },
+      "pencilD": {
+        "fastMean": 0.337,
+        "slowMean": 0.342,
+        "diffPct": 1.5,
+        "fastVoid": 0.161,
+        "slowVoid": 0.146
+      },
+      "colorA": {
+        "fastMean": 0.719,
+        "slowMean": 0.718,
+        "diffPct": 0.2,
+        "fastVoid": 0,
+        "slowVoid": 0
+      },
+      "colorB": {
+        "fastMean": 0.637,
+        "slowMean": 0.634,
+        "diffPct": 0.4,
+        "fastVoid": 0,
+        "slowVoid": 0
+      },
+      "colorC": {
+        "fastMean": 0.42,
+        "slowMean": 0.429,
+        "diffPct": 2.2,
+        "fastVoid": 0.26,
+        "slowVoid": 0.24
+      },
+      "colorD": {
+        "fastMean": 0.394,
+        "slowMean": 0.4,
+        "diffPct": 1.6,
+        "fastVoid": 0.252,
+        "slowVoid": 0.239
+      }
+    },
+    "overlapLadderLuma": {
+      "note": "1·2·3·4번 덧그은 막대의 평균 밝기(낮을수록 진함)",
+      "values": {
+        "pencilA": [
+          141.8,
+          104.3,
+          90.2,
+          84.5
+        ],
+        "pencilD": [
+          182.7,
+          153,
+          127.6,
+          113.8
+        ],
+        "colorA": [
+          123.8,
+          93.6,
+          85.9,
+          83.4
+        ],
+        "colorD": [
+          167,
+          151.5,
+          138.1,
+          121.3
+        ]
+      }
+    },
+    "whiteLumaGain": {
+      "note": "흰색 획을 넣기 전후 평균 밝기 증가량(0~255). 클수록 잘 보임",
+      "values": {
+        "A": {
+          "ivory": {
+            "ivoryFill": 12.4,
+            "overBrownFill": 93.1,
+            "overNavyLine": 49.5
+          },
+          "dark": {
+            "ivoryFill": 153.3,
+            "overBrownFill": 128.8,
+            "overNavyLine": 66.3
+          }
+        },
+        "D": {
+          "ivory": {
+            "ivoryFill": 6.2,
+            "overBrownFill": 40.3,
+            "overNavyLine": 20.3
+          },
+          "dark": {
+            "ivoryFill": 86.8,
+            "overBrownFill": 74.9,
+            "overNavyLine": 38.1
+          }
+        }
+      }
+    },
+    "measureErrors": [],
+    "performance390dpr3": {
+      "note": "한 획(나선) 렌더 ms, 최솟값 3회. 기본 견본 전체 렌더는 layout.fullRenderMs. PC 헤드리스 기준",
+      "values": {
+        "pencilA": {
+          "logicalLength": 21631,
+          "ms": 65
+        },
+        "pencilB": {
+          "logicalLength": 21631,
+          "ms": 970
+        },
+        "pencilC": {
+          "logicalLength": 21631,
+          "ms": 147
+        },
+        "pencilD": {
+          "logicalLength": 21631,
+          "ms": 826
+        },
+        "colorA": {
+          "logicalLength": 21631,
+          "ms": 51
+        },
+        "colorB": {
+          "logicalLength": 21631,
+          "ms": 319
+        },
+        "colorC": {
+          "logicalLength": 21631,
+          "ms": 181
+        },
+        "colorD": {
+          "logicalLength": 21631,
+          "ms": 392
+        },
+        "stampVsGrid": {
+          "grid": 1260,
+          "stamp": 1461
+        }
+      }
+    },
+    "mobileLayout": {
+      "360": {
+        "overflowX": false,
+        "canvasCss": 344,
+        "canvasPx": 1032,
+        "view": "single",
+        "variantButtonsMinH": 40,
+        "fullRenderMs": 552,
+        "consoleErrors": []
+      },
+      "390": {
+        "overflowX": false,
+        "canvasCss": 374,
+        "canvasPx": 1122,
+        "view": "single",
+        "variantButtonsMinH": 40,
+        "fullRenderMs": 667,
+        "consoleErrors": []
+      },
+      "412": {
+        "overflowX": false,
+        "canvasCss": 396,
+        "canvasPx": 1188,
+        "view": "single",
+        "variantButtonsMinH": 40,
+        "fullRenderMs": 792,
+        "consoleErrors": []
+      }
+    }
+  }
+}

@@ -1,0 +1,277 @@
+{
+  "checks": [
+    {
+      "name": "eight independent generated originals",
+      "pass": true
+    },
+    {
+      "name": "a_pen original unchanged",
+      "pass": true
+    },
+    {
+      "name": "a_pen actual transparency",
+      "pass": true,
+      "detail": {
+        "transparent": 3275,
+        "opaque": 22121
+      }
+    },
+    {
+      "name": "a_pen lossless visible RGBA equality",
+      "pass": true,
+      "detail": {
+        "differentPixels": 0
+      }
+    },
+    {
+      "name": "a_pen no saturated alpha fringe",
+      "pass": true,
+      "detail": {
+        "saturatedPixels": 0
+      }
+    },
+    {
+      "name": "a_pen mask stays within silhouette",
+      "pass": true,
+      "detail": {
+        "outside": 0,
+        "count": 530
+      }
+    },
+    {
+      "name": "b_pen original unchanged",
+      "pass": true
+    },
+    {
+      "name": "b_pen actual transparency",
+      "pass": true,
+      "detail": {
+        "transparent": 1411,
+        "opaque": 20852
+      }
+    },
+    {
+      "name": "b_pen lossless visible RGBA equality",
+      "pass": true,
+      "detail": {
+        "differentPixels": 0
+      }
+    },
+    {
+      "name": "b_pen no saturated alpha fringe",
+      "pass": true,
+      "detail": {
+        "saturatedPixels": 0
+      }
+    },
+    {
+      "name": "b_pen mask stays within silhouette",
+      "pass": true,
+      "detail": {
+        "outside": 0,
+        "count": 506
+      }
+    },
+    {
+      "name": "a_highlighter original unchanged",
+      "pass": true
+    },
+    {
+      "name": "a_highlighter actual transparency",
+      "pass": true,
+      "detail": {
+        "transparent": 7574,
+        "opaque": 56216
+      }
+    },
+    {
+      "name": "a_highlighter lossless visible RGBA equality",
+      "pass": true,
+      "detail": {
+        "differentPixels": 0
+      }
+    },
+    {
+      "name": "a_highlighter no saturated alpha fringe",
+      "pass": true,
+      "detail": {
+        "saturatedPixels": 0
+      }
+    },
+    {
+      "name": "a_highlighter mask stays within silhouette",
+      "pass": true,
+      "detail": {
+        "outside": 0,
+        "count": 2262
+      }
+    },
+    {
+      "name": "b_highlighter original unchanged",
+      "pass": true
+    },
+    {
+      "name": "b_highlighter actual transparency",
+      "pass": true,
+      "detail": {
+        "transparent": 4911,
+        "opaque": 50454
+      }
+    },
+    {
+      "name": "b_highlighter lossless visible RGBA equality",
+      "pass": true,
+      "detail": {
+        "differentPixels": 0
+      }
+    },
+    {
+      "name": "b_highlighter no saturated alpha fringe",
+      "pass": true,
+      "detail": {
+        "saturatedPixels": 0
+      }
+    },
+    {
+      "name": "b_highlighter mask stays within silhouette",
+      "pass": true,
+      "detail": {
+        "outside": 0,
+        "count": 1639
+      }
+    },
+    {
+      "name": "a_dotted original unchanged",
+      "pass": true
+    },
+    {
+      "name": "a_dotted actual transparency",
+      "pass": true,
+      "detail": {
+        "transparent": 2264,
+        "opaque": 22041
+      }
+    },
+    {
+      "name": "a_dotted lossless visible RGBA equality",
+      "pass": true,
+      "detail": {
+        "differentPixels": 0
+      }
+    },
+    {
+      "name": "a_dotted no saturated alpha fringe",
+      "pass": true,
+      "detail": {
+        "saturatedPixels": 0
+      }
+    },
+    {
+      "name": "a_dotted mask stays within silhouette",
+      "pass": true,
+      "detail": {
+        "outside": 0,
+        "count": 416
+      }
+    },
+    {
+      "name": "b_dotted original unchanged",
+      "pass": true
+    },
+    {
+      "name": "b_dotted actual transparency",
+      "pass": true,
+      "detail": {
+        "transparent": 2801,
+        "opaque": 22509
+      }
+    },
+    {
+      "name": "b_dotted lossless visible RGBA equality",
+      "pass": true,
+      "detail": {
+        "differentPixels": 0
+      }
+    },
+    {
+      "name": "b_dotted no saturated alpha fringe",
+      "pass": true,
+      "detail": {
+        "saturatedPixels": 0
+      }
+    },
+    {
+      "name": "b_dotted mask stays within silhouette",
+      "pass": true,
+      "detail": {
+        "outside": 0,
+        "count": 643
+      }
+    },
+    {
+      "name": "a_eraser original unchanged",
+      "pass": true
+    },
+    {
+      "name": "a_eraser actual transparency",
+      "pass": true,
+      "detail": {
+        "transparent": 798,
+        "opaque": 46249
+      }
+    },
+    {
+      "name": "a_eraser lossless visible RGBA equality",
+      "pass": true,
+      "detail": {
+        "differentPixels": 0
+      }
+    },
+    {
+      "name": "a_eraser no saturated alpha fringe",
+      "pass": true,
+      "detail": {
+        "saturatedPixels": 0
+      }
+    },
+    {
+      "name": "b_eraser original unchanged",
+      "pass": true
+    },
+    {
+      "name": "b_eraser actual transparency",
+      "pass": true,
+      "detail": {
+        "transparent": 417,
+        "opaque": 47265
+      }
+    },
+    {
+      "name": "b_eraser lossless visible RGBA equality",
+      "pass": true,
+      "detail": {
+        "differentPixels": 0
+      }
+    },
+    {
+      "name": "b_eraser no saturated alpha fringe",
+      "pass": true,
+      "detail": {
+        "saturatedPixels": 0
+      }
+    }
+  ],
+  "passed": 39,
+  "failed": [],
+  "totals": {
+    "originalBytes": 11448011,
+    "pngBytes": 526377,
+    "webpBytes": 289820,
+    "rgbaBytes": 1338080,
+    "maskFileBytes": 4111,
+    "shadeFileBytes": 95206,
+    "maskRgbaBytes": 942080,
+    "shadeRgbaBytes": 942080
+  },
+  "note": "RGBA sums are estimates, not Android process/GPU measurements. Both materials count in totals; app would use only chosen material."
+}

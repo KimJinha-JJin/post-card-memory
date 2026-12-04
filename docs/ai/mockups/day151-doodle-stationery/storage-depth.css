@@ -1,0 +1,47 @@
+/* Day 152: storage layers only. Original assets, hit targets and motion stay intact. */
+.phone .tool-slots { z-index: 2; }
+.phone .tool-object { z-index: 1; }
+.phone .tool-slot::before,
+.phone .tool-slot::after,
+.phone .tool-slot[aria-pressed=true]::after {
+  content: none;
+}
+.phone[data-layout=holder] .well-interior {
+  top: 92px; bottom: 0; border: 1px solid #b3a184;
+  background: linear-gradient(#8d7b5f, #c9b998 24px, #d9cbb1);
+  box-shadow: inset 0 5px 7px #4e3b2852;
+}
+.phone[data-layout=holder] .tool-object { bottom: 16px; }
+.phone[data-layout=holder] .tool-slot[data-tool=eraser] .tool-object { bottom: 32px; }
+.phone[data-layout=holder] .well-front {
+  top: 124px; bottom: 0; z-index: 3;
+  background: linear-gradient(100deg, #c6b697, #d9cbb0 45%, #c8b99b);
+  border-top: 3px solid #e9dec7;
+  box-shadow: 0 -3px 5px #4d3a293d, inset 0 2px 0 #a8957555;
+}
+.phone[data-layout=desk] .well-interior {
+  inset: 28px 3px 0; transform: none;
+  background: linear-gradient(120deg, #f3ecdf, #e6dac4);
+  border: 1px solid #d5c6ad; box-shadow: inset 0 -5px 8px #75604418;
+}
+.phone[data-layout=desk] .tool-object { bottom: 24px; }
+.phone[data-layout=desk] .well-front {
+  display: block; left: 3px; right: 3px; top: 168px; bottom: 0; z-index: 3;
+  background: linear-gradient(#e6d9c0, #d6c5a5);
+  border-top: 3px solid #f4e9d3;
+  box-shadow: 0 -3px 4px #69503433, inset 0 2px 0 #b8a27c66;
+}
+.phone[data-layout=drawer] .well-interior {
+  top: 74px; bottom: 0; border-width: 6px;
+  background: repeating-linear-gradient(90deg, #9b8a6d 0, #b2a184 calc(25% - 3px), #e0d1b5 calc(25% - 3px), #e0d1b5 25%);
+  box-shadow: inset 0 7px 9px #49352266;
+}
+.phone[data-layout=drawer] .tool-object { bottom: -12px; }
+.phone[data-layout=drawer] .tool-slot[data-tool=eraser] .tool-object { bottom: 20px; }
+.phone[data-layout=drawer] .well-front {
+  top: 144px; bottom: 0; z-index: 3;
+  border-top: 4px solid #eadcc0;
+  background: linear-gradient(#d6c6a9, #c4b08c);
+  box-shadow: 0 -4px 6px #4935214d, inset 0 2px 0 #ad956e66;
+}
+.phone[data-layout=drawer] .well-handle { bottom: 22px; }

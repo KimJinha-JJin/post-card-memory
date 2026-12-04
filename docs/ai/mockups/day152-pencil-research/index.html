@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>152일차 · 연필·색연필 물성 연구</title>
+<link rel="stylesheet" href="pencil.css">
+</head>
+<body>
+<header class="page-header">
+  <p class="eyebrow">POST-CARD-MEMORY · 152일차 · 연구 전용 목업</p>
+  <h1>연필과 색연필이 종이에 남기는 흔적</h1>
+  <p class="intro">같은 획 좌표를 후보 A·B·C·D로 다시 그려 비교해. 질감은 차이가 잘 보이도록 일부러 강하게 시작했어. 실제 앱 강도는 검토 뒤에 줄일 거야.</p>
+</header>
+
+<main>
+  <section class="toolbar" aria-label="비교 대상">
+    <div class="seg" role="group" aria-label="도구">
+      <span class="seg-label">도구</span>
+      <button type="button" data-tool="pencil" aria-pressed="true">연필</button>
+      <button type="button" data-tool="color" aria-pressed="false">색연필</button>
+    </div>
+    <div class="seg" role="group" aria-label="보기 방식">
+      <span class="seg-label">보기</span>
+      <button type="button" data-view="single" aria-pressed="true">하나씩 크게</button>
+      <button type="button" data-view="grid" aria-pressed="false">넷 나란히</button>
+    </div>
+  </section>
+
+  <section class="stage" id="stage" data-view="single" aria-label="그리기 종이"></section>
+
+  <div class="seg variant-seg" id="variant-seg" role="group" aria-label="렌더링 후보">
+    <button type="button" data-variant="A" aria-pressed="false">A 기준</button>
+    <button type="button" data-variant="B" aria-pressed="false">B 입자</button>
+    <button type="button" data-variant="C" aria-pressed="false">C 종이 결</button>
+    <button type="button" data-variant="D" aria-pressed="true">D 혼합</button>
+  </div>
+  <p class="variant-note" id="variant-note" aria-live="polite"></p>
+
+  <section class="controls" aria-label="그리기 설정">
+    <div class="row">
+      <span class="row-label">잉크</span>
+      <div class="swatches" id="swatches"></div>
+      <span class="graphite-note" id="graphite-note">연필은 흑연색 고정</span>
+    </div>
+    <div class="row">
+      <span class="row-label">굵기</span>
+      <div class="seg compact" role="group" aria-label="굵기">
+        <button type="button" data-width="thin" aria-pressed="false">가늘게</button>
+        <button type="button" data-width="medium" aria-pressed="true">보통</button>
+        <button type="button" data-width="thick" aria-pressed="false">굵게</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-label">편집</span>
+      <div class="actions">
+        <button type="button" id="undo">되돌리기</button>
+        <button type="button" id="redo">다시 하기</button>
+        <button type="button" id="clear">전체 지우기</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-label">견본</span>
+      <div class="seg compact" role="group" aria-label="견본">
+        <button type="button" data-sample="basic" aria-pressed="true">기본 9종</button>
+        <button type="button" data-sample="white" aria-pressed="false">흰색·혼색</button>
+        <button type="button" data-sample="empty" aria-pressed="false">빈 종이</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-label">확대</span>
+      <div class="seg compact" role="group" aria-label="확대 배율">
+        <button type="button" data-zoom="1" aria-pressed="true">1×</button>
+        <button type="button" data-zoom="2" aria-pressed="false">2×</button>
+        <button type="button" data-zoom="4" aria-pressed="false">4×</button>
+      </div>
+      <div class="seg compact" role="group" aria-label="손가락 동작">
+        <button type="button" data-mode="draw" aria-pressed="true">그리기</button>
+        <button type="button" data-mode="pan" aria-pressed="false">이동</button>
+      </div>
+    </div>
+  </section>
+
+  <details class="research" open>
+    <summary>연구용 조절 <span>실제 앱 UI 아님 · 도구별로 따로 저장</span></summary>
+    <div class="sliders" id="sliders"></div>
+    <div class="row">
+      <span class="row-label">종이</span>
+      <div class="seg compact" role="group" aria-label="종이 색">
+        <button type="button" data-paper="ivory" aria-pressed="true">아이보리</button>
+        <button type="button" data-paper="white" aria-pressed="false">흰색</button>
+        <button type="button" data-paper="dark" aria-pressed="false">어두운</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-label">색 겹침</span>
+      <div class="seg compact" role="group" aria-label="색연필 합성">
+        <button type="button" data-blend="normal" aria-pressed="true">일반 덧칠</button>
+        <button type="button" data-blend="multiply" aria-pressed="false">곱하기(흰색 제외)</button>
+      </div>
+    </div>
+    <div class="row">
+      <span class="row-label">입자 배치</span>
+      <div class="seg compact" role="group" aria-label="입자 배치 방식">
+        <button type="button" data-placement="grid" aria-pressed="true">좌표 격자(빠름)</button>
+        <button type="button" data-placement="stamp" aria-pressed="false">이동 거리 도장(느림)</button>
+      </div>
+    </div>
+    <label class="check"><input type="checkbox" id="show-grain" checked> 종이 결 음영 보이기</label>
+    <label class="check"><input type="checkbox" id="override" checked> 이미 그린 획도 지금 도구로 다시 그리기</label>
+    <div class="row"><button type="button" id="reset-params" class="text-button">이 도구 기본값으로</button></div>
+  </details>
+
+  <section class="notes">
+    <h2>기본 견본 배치</h2>
+    <ol class="legend">
+      <li>왼쪽 위 — 짧은 직선</li><li>가운데 위 — 곡선</li><li>오른쪽 위 — 원</li>
+      <li>1·2줄 사이 — 긴 직선</li>
+      <li>왼쪽 가운데 — 지그재그</li><li>가운데 — 교차 해칭</li><li>오른쪽 가운데 — 1·2·3·4번 덧긋기</li>
+      <li>2·3줄 사이 — 긴 직선</li>
+      <li>왼쪽 아래 — 넓은 채색(두 겹)</li><li>가운데 아래 — 위: 빠른 획(점 듬성) / 아래: 느린 획(점 촘촘)</li><li>오른쪽 아래 — 글씨처럼 이어진 고리</li>
+    </ol>
+    <h2>흰색·혼색 견본</h2>
+    <p>위쪽은 남색·빨강·초록 채색 위를 흰 선이 가로질러. 아래 왼쪽은 아이보리 위 흰 채색, 오른쪽은 갈색 채색 위 흰 채색이야. 어두운 종이는 연구용 조절의 ‘종이’에서 바꿔 봐.</p>
+    <h2>질감이 만들어지는 방식</h2>
+    <p>종이 결은 엽서 좌표(2048 기준)에 고정돼 있어. 입자는 획마다 고정 시드로 만들고, 입력 이벤트 수가 아니라 이동 거리마다 찍어. 한 획은 덮개 하나로 한 번만 칠해서 자기 자신과 겹쳐도 진해지지 않고, 다른 획끼리만 쌓여.</p>
+    <p class="perf" id="perf" aria-live="polite"></p>
+  </section>
+</main>
+<script src="pencil.js"></script>
+</body>
+</html>
