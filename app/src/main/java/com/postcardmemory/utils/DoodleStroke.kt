@@ -17,13 +17,37 @@ enum class DoodleStrokeWidth(val logicalWidth: Float) {
  *
  * ERASER는 획을 만들지 않고 기존 획을 지우기만 하므로 저장된 획의 tool로는
  * 쓰이지 않는다(역직렬화에서 PEN으로 되돌린다).
+ *
+ * 저장은 enum 이름(name)으로 하므로 선언 순서는 저장 형식과 무관하다. 하단 선택줄의
+ * 라벨 순서도 이 순서가 아니라 [DOODLE_TOOL_OPTIONS]가 정한다.
+ *
+ * 152일차: PENCIL·COLORED_PENCIL은 종이 결 반응형(목업 C안) 질감 획이다
+ * ([DoodleGrainTexture]). 이 이름을 모르는 이전 버전 앱은 PEN으로 복원하므로
+ * 좌표·색·굵기는 남지만, 그 상태로 다시 저장하면 도구 종류(질감)는 사라진다.
  */
 enum class DoodleTool {
     PEN,
     HIGHLIGHTER,
     DOTTED,
+    PENCIL,
+    COLORED_PENCIL,
     ERASER
 }
+
+/** 종이 결 질감으로 그리는 도구인지. */
+val DoodleTool.isGrainTextured: Boolean
+    get() = this == DoodleTool.PENCIL || this == DoodleTool.COLORED_PENCIL
+
+/**
+ * 연필 흑연색(불투명 ARGB). 연필 획은 사용자가 고른 잉크 색 대신 이 값을 colorArgb에
+ * 그대로 저장한다 — 렌더러는 저장된 색을 쓰고, 도구를 모르는 이전 버전 앱도 이 회색
+ * 펜 선으로 보여 준다.
+ */
+const val PENCIL_GRAPHITE_ARGB: Long = 0xFF3B3F45L
+
+/** 새 획에 저장할 색. 연필만 흑연색으로 고정하고, 고른 잉크 색 상태 자체는 바꾸지 않는다. */
+fun doodleStrokeColorFor(tool: DoodleTool, selectedColorArgb: Long): Long =
+    if (tool == DoodleTool.PENCIL) PENCIL_GRAPHITE_ARGB else selectedColorArgb
 
 /**
  * 형광펜 알파(0~255). 사진·배경을 완전히 가리지 않을 만큼만 덮는다.

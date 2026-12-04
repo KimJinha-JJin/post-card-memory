@@ -11,6 +11,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 import androidx.activity.compose.BackHandler
 import androidx.core.content.FileProvider
 import androidx.compose.animation.AnimatedVisibility
@@ -213,6 +214,7 @@ import com.postcardmemory.utils.DoodlePoint
 import com.postcardmemory.utils.DoodleStroke
 import com.postcardmemory.utils.DoodleStrokeWidth
 import com.postcardmemory.utils.DoodleTool
+import com.postcardmemory.utils.doodleStrokeColorFor
 import com.postcardmemory.utils.PostcardImageExporter
 import com.postcardmemory.utils.PostcardRenderSpec
 import com.postcardmemory.utils.SealInkWearRenderer
@@ -1656,6 +1658,11 @@ fun DetailScreen(
     val latestDoodleWidth by rememberUpdatedState(doodleWidth)
     var currentDoodleStrokePoints by remember {
         mutableStateOf(listOf<DoodlePoint>())
+    }
+    // 152일차: 그리는 중인 획의 id를 손을 뗄 때까지 고정한다. 연필·색연필의 2차 종이 결
+    // 패스가 획 id로 정해지므로, 미리보기와 확정 획이 같은 id여야 손을 뗄 때 질감이 바뀌지 않는다.
+    var currentDoodleStrokeId by remember {
+        mutableStateOf(UUID.randomUUID().toString())
     }
     var isDrawingDoodle by remember {
         mutableStateOf(false)
@@ -4587,8 +4594,9 @@ fun DetailScreen(
                                                     viewModel.recordDoodleSnapshotForUndo()
                                                     viewModel.setDoodleStrokes(
                                                         latestDoodleStrokes + DoodleStroke(
+                                                            id = currentDoodleStrokeId,
                                                             points = confirmedPoints,
-                                                            colorArgb = latestDoodleColorArgb,
+                                                            colorArgb = doodleStrokeColorFor(latestDoodleTool, latestDoodleColorArgb),
                                                             width = latestDoodleWidth,
                                                             tool = latestDoodleTool
                                                         )
@@ -4596,6 +4604,7 @@ fun DetailScreen(
                                                 }
                                             } finally {
                                                 currentDoodleStrokePoints = emptyList()
+                                                currentDoodleStrokeId = UUID.randomUUID().toString()
                                                 isDrawingDoodle = false
                                             }
                                         }
@@ -4612,8 +4621,9 @@ fun DetailScreen(
                                     currentDoodleStrokePoints.isNotEmpty()
                                 ) {
                                     doodleStrokes + DoodleStroke(
+                                        id = currentDoodleStrokeId,
                                         points = currentDoodleStrokePoints,
-                                        colorArgb = doodleColorArgb,
+                                        colorArgb = doodleStrokeColorFor(doodleTool, doodleColorArgb),
                                         width = doodleWidth,
                                         tool = doodleTool
                                     )
@@ -6110,6 +6120,7 @@ fun DetailScreen(
                                 DoodlePanel(
                                     doodleColorArgb = doodleColorArgb,
                                     onColorSelected = { doodleColorArgb = it },
+                                    colorSelectionEnabled = doodleTool != DoodleTool.PENCIL,
                                     doodleWidth = doodleWidth,
                                     onWidthSelected = { doodleWidth = it },
                                     strokeCount = doodleStrokes.size,
@@ -6991,10 +7002,10 @@ fun DetailScreen(
                         Spacer(modifier = Modifier.height(6.dp))
                     } else if (customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX) {
                         EditorSubcategoryNavBar(
-                            options = listOf("펜", "형광펜", "점선", "지우개"),
-                            selectedIndex = DoodleTool.entries.indexOf(doodleTool),
+                            options = DOODLE_TOOL_OPTIONS.map { it.first },
+                            selectedIndex = DOODLE_TOOL_OPTIONS.indexOfFirst { it.second == doodleTool },
                             onOptionSelected = { index ->
-                                doodleTool = DoodleTool.entries[index]
+                                doodleTool = DOODLE_TOOL_OPTIONS[index].second
                             },
                             enabled = controlsEnabled
                         )
