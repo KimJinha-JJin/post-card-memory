@@ -235,4 +235,83 @@ class DoodleStrokeTest {
 
         assertEquals(listOf(DoodlePoint(1f, 0f)), parsed?.points)
     }
+
+    // ---- 152일차: 연필·색연필 ----
+
+    @Test
+    fun pencilAndColoredPencil_roundTripWithToolAndColor() {
+        val pencil = sampleStroke().copy(id = "p", tool = DoodleTool.PENCIL, colorArgb = PENCIL_GRAPHITE_ARGB)
+        val colored = sampleStroke().copy(id = "c", tool = DoodleTool.COLORED_PENCIL, colorArgb = 0xFFFFFFFFL, width = DoodleStrokeWidth.THICK)
+
+        assertEquals(pencil, deserializeDoodleStroke(pencil.serialize()))
+        assertEquals(colored, deserializeDoodleStroke(colored.serialize()))
+        assertTrue(pencil.serialize().endsWith("\tPENCIL"))
+        assertTrue(colored.serialize().endsWith("\tCOLORED_PENCIL"))
+    }
+
+    @Test
+    fun coloredPencil_keepsEverySharedInkIncludingWhite() {
+        val inks = listOf(0xFF252525L, 0xFFB33A32L, 0xFF30415FL, 0xFF704E38L, 0xFF365C4AL, 0xFFFFFFFFL)
+
+        inks.forEach { ink ->
+            val stroke = sampleStroke().copy(id = "ink-$ink", tool = DoodleTool.COLORED_PENCIL, colorArgb = ink)
+            assertEquals(stroke, deserializeDoodleStroke(stroke.serialize()))
+        }
+    }
+
+    @Test
+    fun confirmedStateFileFormat_roundTripsMixedToolsLineByLine() {
+        // 확정 상태 파일은 획마다 serialize()를 한 줄씩 잇고, 읽을 때 줄마다 되살린다.
+        val strokes = listOf(
+            sampleStroke().copy(id = "1", tool = DoodleTool.PEN),
+            sampleStroke().copy(id = "2", tool = DoodleTool.HIGHLIGHTER),
+            sampleStroke().copy(id = "3", tool = DoodleTool.DOTTED),
+            sampleStroke().copy(id = "4", tool = DoodleTool.PENCIL, colorArgb = PENCIL_GRAPHITE_ARGB),
+            sampleStroke().copy(id = "5", tool = DoodleTool.COLORED_PENCIL, colorArgb = 0xFF30415FL)
+        )
+        val content = strokes.joinToString("\n") { it.serialize() }
+
+        val parsed = content.split("\n").mapNotNull { deserializeDoodleStroke(it) }
+
+        assertEquals(strokes, parsed)
+    }
+
+    @Test
+    fun pencilStrokeColor_isGraphiteRegardlessOfSelectedInk_othersKeepSelection() {
+        val selected = 0xFFB33A32L
+
+        assertEquals(PENCIL_GRAPHITE_ARGB, doodleStrokeColorFor(DoodleTool.PENCIL, selected))
+        assertEquals(selected, doodleStrokeColorFor(DoodleTool.COLORED_PENCIL, selected))
+        assertEquals(selected, doodleStrokeColorFor(DoodleTool.PEN, selected))
+        assertEquals(selected, doodleStrokeColorFor(DoodleTool.HIGHLIGHTER, selected))
+    }
+
+    @Test
+    fun grainTexturedTools_keepPenWidthForRenderAndEraser() {
+        DoodleStrokeWidth.entries.forEach { width ->
+            val pencil = sampleStroke().copy(tool = DoodleTool.PENCIL, width = width)
+            val colored = sampleStroke().copy(tool = DoodleTool.COLORED_PENCIL, width = width)
+            assertEquals(width.logicalWidth, pencil.renderWidth)
+            assertEquals(width.logicalWidth, colored.renderWidth)
+        }
+        assertTrue(DoodleTool.PENCIL.isGrainTextured)
+        assertTrue(DoodleTool.COLORED_PENCIL.isGrainTextured)
+        assertTrue(DoodleTool.entries.filter { it.isGrainTextured }.size == 2)
+    }
+
+    @Test
+    fun unknownToolName_restoresAsPenKeepingGeometry_butResaveLosesToolName() {
+        // 이전 버전 앱이 처음 보는 도구 이름을 만난 상황과 같은 규칙: 획은 살리되 PEN으로 본다.
+        // 그 상태로 다시 저장하면 도구 이름은 PEN으로 바뀐다 — 좌표·색·굵기 보존과
+        // 도구 정보 보존은 별개라는 점을 고정해 둔다(152일차 HANDOFF 위험 항목).
+        val line = "s1\t4283322970\tTHICK\t0.1,0.2;0.3,0.4\tFUTURE_BRUSH"
+
+        val parsed = deserializeDoodleStroke(line)!!
+
+        assertEquals(DoodleTool.PEN, parsed.tool)
+        assertEquals(4283322970L, parsed.colorArgb)
+        assertEquals(DoodleStrokeWidth.THICK, parsed.width)
+        assertEquals(listOf(DoodlePoint(0.1f, 0.2f), DoodlePoint(0.3f, 0.4f)), parsed.points)
+        assertTrue(parsed.serialize().endsWith("\tPEN"))
+    }
 }

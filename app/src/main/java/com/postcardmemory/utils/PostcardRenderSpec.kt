@@ -481,6 +481,12 @@ object PostcardRenderSpec {
                 continue
             }
 
+            val grainKind = DoodleGrainTexture.kindFor(stroke.tool)
+            if (grainKind != null) {
+                drawGrainTexturedStroke(canvas, stroke, strokeWidth, grainKind, paint)
+                continue
+            }
+
             if (stroke.points.size == 1) {
                 // 점 하나짜리 획(짧게 탭)은 점선이어도 점 하나로 찍는다 —
                 // PathEffect는 경로 길이를 나누는 방식이라 길이가 없으면 의미가 없다.
@@ -500,6 +506,52 @@ object PostcardRenderSpec {
         }
 
         canvas.restore()
+    }
+
+    /**
+     * 152일차 연필·색연필(목업 C안 근사). 획 모양은 펜과 같은 smoothDoodlePath를 한 번에
+     * 칠해 한 획 안에서는 겹쳐도 진해지지 않는다. 색은 A8 종이 결 타일 Shader가 Paint 색으로
+     * 물들어 나오므로 흰색을 포함한 저장 색이 그대로 쓰인다.
+     *
+     * 1차 패스는 엽서에 고정된 결(같은 자리를 다시 그으면 같은 골이 빔), 2차 패스는 획 id로
+     * 민 결을 약하게 더해 다른 획을 덧그을 때 골이 조금씩 메워지며 진해진다. 레이어를 만들지
+     * 않으므로 BlendMode·saveLayer 없이 minSdk 26에서 동작한다. 들어올 때의 Paint 설정은
+     * 끝에서 되돌린다.
+     */
+    private fun drawGrainTexturedStroke(
+        canvas: Canvas,
+        stroke: DoodleStroke,
+        strokeWidth: Float,
+        kind: DoodleGrainTexture.Kind,
+        paint: Paint
+    ) {
+        val path =
+            if (stroke.points.size == 1) {
+                val dot = stroke.points[0]
+                Path().apply {
+                    addCircle(dot.x * LOGICAL_SIZE, dot.y * LOGICAL_SIZE, strokeWidth / 2f, Path.Direction.CW)
+                }
+            } else {
+                smoothDoodlePath(stroke.points)
+            }
+        val style = if (stroke.points.size == 1) Paint.Style.FILL else Paint.Style.STROKE
+        val (offsetX, offsetY) = DoodleGrainTexture.secondaryOffset(stroke.id)
+
+        paint.pathEffect = null
+        paint.style = style
+        paint.isFilterBitmap = true
+
+        paint.shader = DoodleGrainTexture.shader(kind)
+        paint.alpha = (kind.baseDensity * DoodleGrainTexture.PRIMARY_PASS_SHARE * 255f).toInt()
+        canvas.drawPath(path, paint)
+
+        paint.shader = DoodleGrainTexture.shader(kind, offsetX, offsetY)
+        paint.alpha = (kind.baseDensity * DoodleGrainTexture.SECONDARY_PASS_SHARE * 255f).toInt()
+        canvas.drawPath(path, paint)
+
+        paint.shader = null
+        paint.isFilterBitmap = false
+        paint.style = Paint.Style.STROKE
     }
 
     /**

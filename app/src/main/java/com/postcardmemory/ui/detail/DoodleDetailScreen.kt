@@ -20,6 +20,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
@@ -34,7 +35,22 @@ import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.SunsetGold
 import com.postcardmemory.ui.theme.sealInkColors
 import com.postcardmemory.utils.DoodleStrokeWidth
+import com.postcardmemory.utils.DoodleTool
 import kotlin.math.roundToInt
+
+/**
+ * 하단 낙서 도구 선택줄의 라벨과 도구 짝(표시 순서). 152일차 임시 6종 구성이며
+ * 최종 작업대·제품 일러스트 UI로 바꿀 때 이 목록만 교체한다. 저장은 도구 이름으로
+ * 하므로 이 순서는 저장 형식과 무관하다.
+ */
+internal val DOODLE_TOOL_OPTIONS: List<Pair<String, DoodleTool>> = listOf(
+    "펜" to DoodleTool.PEN,
+    "형광펜" to DoodleTool.HIGHLIGHTER,
+    "점선" to DoodleTool.DOTTED,
+    "연필" to DoodleTool.PENCIL,
+    "색연필" to DoodleTool.COLORED_PENCIL,
+    "지우개" to DoodleTool.ERASER
+)
 
 /**
  * 낙서는 스티커·마스킹테이프·도장 같은 객체 추가형 기능이 아니라 "펜을 꺼내
@@ -49,6 +65,9 @@ fun DoodlePanel(
     doodleColorArgb: Long,
     onColorSelected: (Long) -> Unit,
     doodleWidth: DoodleStrokeWidth,
+    // 연필은 흑연색 고정이라 견본을 흐리게 막는다. 고른 색 상태는 그대로 두어
+    // 다른 도구로 돌아가면 원래 색이 다시 쓰인다.
+    colorSelectionEnabled: Boolean = true,
     onWidthSelected: (DoodleStrokeWidth) -> Unit,
     strokeCount: Int,
     onClearAll: () -> Unit,
@@ -86,7 +105,7 @@ fun DoodlePanel(
         Spacer(modifier = Modifier.height(14.dp))
 
         Text(
-            text = "색상",
+            text = if (colorSelectionEnabled) "색상" else "색상 · 연필은 흑연색",
             color = BrutalBlack,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
@@ -104,14 +123,15 @@ fun DoodlePanel(
             sealInkColors.forEach { swatchColor ->
                 val swatchArgb =
                     swatchColor.toArgb().toLong() and 0xFFFFFFFFL
-                val isColorSelected = doodleColorArgb == swatchArgb
+                val isColorSelected = colorSelectionEnabled && doodleColorArgb == swatchArgb
 
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center,
                     modifier = Modifier
                         .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                        .clickable(enabled = enabled) {
+                        .alpha(if (colorSelectionEnabled) 1f else 0.3f)
+                        .clickable(enabled = enabled && colorSelectionEnabled) {
                             onColorSelected(swatchArgb)
                         }
                 ) {

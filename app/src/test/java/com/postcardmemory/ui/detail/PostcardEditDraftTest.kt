@@ -4,6 +4,8 @@ import androidx.compose.ui.geometry.Offset
 import com.postcardmemory.utils.DoodlePoint
 import com.postcardmemory.utils.DoodleStroke
 import com.postcardmemory.utils.DoodleStrokeWidth
+import com.postcardmemory.utils.DoodleTool
+import com.postcardmemory.utils.PENCIL_GRAPHITE_ARGB
 import com.postcardmemory.utils.serialize as serializeDoodleStroke
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -122,6 +124,23 @@ class PostcardEditDraftTest {
     fun serialize_thenParse_roundTripsDoodleStrokes() {
         val original = emptyDraft().copy(
             doodleStrokes = listOf(sampleDoodleStroke("a"), sampleDoodleStroke("b"))
+        )
+
+        val parsed = parsePostcardEditDraft(original.serialize())
+
+        assertNotNull(parsed)
+        assertEquals(original, parsed)
+    }
+
+    @Test
+    fun serialize_thenParse_roundTripsPencilAndColoredPencilStrokes() {
+        // 152일차: 편집 초안에서도 새 도구 이름과 흑연색·흰색 색연필이 그대로 돌아온다.
+        val original = emptyDraft().copy(
+            doodleStrokes = listOf(
+                sampleDoodleStroke("pen"),
+                sampleDoodleStroke("pencil").copy(tool = DoodleTool.PENCIL, colorArgb = PENCIL_GRAPHITE_ARGB),
+                sampleDoodleStroke("white").copy(tool = DoodleTool.COLORED_PENCIL, colorArgb = 0xFFFFFFFFL)
+            )
         )
 
         val parsed = parsePostcardEditDraft(original.serialize())
