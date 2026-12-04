@@ -214,7 +214,6 @@ import com.postcardmemory.utils.DoodlePoint
 import com.postcardmemory.utils.DoodleStroke
 import com.postcardmemory.utils.DoodleStrokeWidth
 import com.postcardmemory.utils.DoodleTool
-import com.postcardmemory.utils.doodleStrokeColorFor
 import com.postcardmemory.utils.PostcardImageExporter
 import com.postcardmemory.utils.PostcardRenderSpec
 import com.postcardmemory.utils.SealInkWearRenderer
@@ -498,8 +497,8 @@ internal const val SEAL_TAB_PAGE_INDEX = 5
 
 /**
  * 낙서 탭의 페이지 인덱스. 다른 탭에서는 낙서 입력·지우개 판정을 시작하지
- * 않는다. 하단 고정 영역에 도구 선택 EditorSubcategoryNavBar도 이 탭에서만
- * 추가로 얹힌다.
+ * 않는다. 하단 고정 영역에 낙서 전용 문구류 작업대(DoodleStationeryTray)도 이
+ * 탭에서만 추가로 얹힌다.
  */
 internal const val DOODLE_TAB_PAGE_INDEX = 6
 
@@ -1644,8 +1643,10 @@ fun DetailScreen(
         mutableStateOf(mapOf<String, IntSize>())
     }
 
+    // 152일차 작업대: 처음엔 아무 필기구도 집지 않은 상태(null)로 시작한다. 같은 편집
+    // 화면 안에서는 탭을 오가도 마지막 선택이 유지된다.
     var doodleTool by remember {
-        mutableStateOf(DoodleTool.PEN)
+        mutableStateOf<DoodleTool?>(null)
     }
     val latestDoodleTool by rememberUpdatedState(doodleTool)
     var doodleColorArgb by remember {
@@ -1666,6 +1667,11 @@ fun DetailScreen(
     }
     var isDrawingDoodle by remember {
         mutableStateOf(false)
+    }
+    // 그리는 중인 획의 도구·색·굵기. 획을 시작할 때 고정해서, 도중에 작업대에서 다른
+    // 도구를 집거나 내려놓아도 이 획은 시작한 도구로 끝난다(바뀐 선택은 다음 획부터).
+    var activeDoodleStrokeStyle by remember {
+        mutableStateOf<DoodleStrokeStyle?>(null)
     }
 
     /** 낙서가 직선 입력으로 전환된 순간을 손끝으로 알리는 데만 쓴다. */
@@ -4346,7 +4352,16 @@ fun DetailScreen(
                                             )
                                         down.consume()
 
-                                        if (latestDoodleTool == DoodleTool.ERASER) {
+                                        // 집은 필기구가 없으면 새 획을 시작하지 않는다(사진
+                                        // 이동·확대로 넘기지도 않는다 — 터치는 여기서 끝).
+                                        val strokeStyle =
+                                            doodleStrokeStyleAtStart(
+                                                latestDoodleTool,
+                                                latestDoodleColorArgb,
+                                                latestDoodleWidth
+                                            ) ?: return@awaitEachGesture
+
+                                        if (strokeStyle.tool == DoodleTool.ERASER) {
                                             var erasedAnyInThisGesture = false
 
                                             fun eraseAt(position: Offset) {
@@ -4361,7 +4376,7 @@ fun DetailScreen(
                                                         doodleEraserHitsStroke(
                                                             touchPoint = touchPoint,
                                                             stroke = stroke,
-                                                            eraserWidth = latestDoodleWidth
+                                                            eraserWidth = strokeStyle.width
                                                         )
                                                     }
 
@@ -4403,6 +4418,7 @@ fun DetailScreen(
                                                 } else {
                                                     emptyList()
                                                 }
+                                            activeDoodleStrokeStyle = strokeStyle
                                             isDrawingDoodle = true
 
                                             // 그리는 도중 탭이 바뀌거나 화면을 벗어나면 이
@@ -4596,15 +4612,16 @@ fun DetailScreen(
                                                         latestDoodleStrokes + DoodleStroke(
                                                             id = currentDoodleStrokeId,
                                                             points = confirmedPoints,
-                                                            colorArgb = doodleStrokeColorFor(latestDoodleTool, latestDoodleColorArgb),
-                                                            width = latestDoodleWidth,
-                                                            tool = latestDoodleTool
+                                                            colorArgb = strokeStyle.colorArgb,
+                                                            width = strokeStyle.width,
+                                                            tool = strokeStyle.tool
                                                         )
                                                     )
                                                 }
                                             } finally {
                                                 currentDoodleStrokePoints = emptyList()
                                                 currentDoodleStrokeId = UUID.randomUUID().toString()
+                                                activeDoodleStrokeStyle = null
                                                 isDrawingDoodle = false
                                             }
                                         }
@@ -4615,17 +4632,19 @@ fun DetailScreen(
                                     }
                                 )
                         ) {
+                            val activeStyle = activeDoodleStrokeStyle
                             val visibleStrokes =
                                 if (
                                     isDrawingDoodle &&
+                                    activeStyle != null &&
                                     currentDoodleStrokePoints.isNotEmpty()
                                 ) {
                                     doodleStrokes + DoodleStroke(
                                         id = currentDoodleStrokeId,
                                         points = currentDoodleStrokePoints,
-                                        colorArgb = doodleStrokeColorFor(doodleTool, doodleColorArgb),
-                                        width = doodleWidth,
-                                        tool = doodleTool
+                                        colorArgb = activeStyle.colorArgb,
+                                        width = activeStyle.width,
+                                        tool = activeStyle.tool
                                     )
                                 } else {
                                     doodleStrokes
@@ -6121,6 +6140,7 @@ fun DetailScreen(
                                     doodleColorArgb = doodleColorArgb,
                                     onColorSelected = { doodleColorArgb = it },
                                     colorSelectionEnabled = doodleTool != DoodleTool.PENCIL,
+                                    pickToolHintVisible = doodleTool == null,
                                     doodleWidth = doodleWidth,
                                     onWidthSelected = { doodleWidth = it },
                                     strokeCount = doodleStrokes.size,
@@ -7001,11 +7021,11 @@ fun DetailScreen(
 
                         Spacer(modifier = Modifier.height(6.dp))
                     } else if (customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX) {
-                        EditorSubcategoryNavBar(
-                            options = DOODLE_TOOL_OPTIONS.map { it.first },
-                            selectedIndex = DOODLE_TOOL_OPTIONS.indexOfFirst { it.second == doodleTool },
-                            onOptionSelected = { index ->
-                                doodleTool = DOODLE_TOOL_OPTIONS[index].second
+                        DoodleStationeryTray(
+                            selectedTool = doodleTool,
+                            inkColorArgb = doodleColorArgb,
+                            onToolTapped = { tool ->
+                                doodleTool = nextDoodleToolSelection(doodleTool, tool)
                             },
                             enabled = controlsEnabled
                         )

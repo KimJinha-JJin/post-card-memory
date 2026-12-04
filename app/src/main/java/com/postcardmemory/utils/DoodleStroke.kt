@@ -19,7 +19,7 @@ enum class DoodleStrokeWidth(val logicalWidth: Float) {
  * 쓰이지 않는다(역직렬화에서 PEN으로 되돌린다).
  *
  * 저장은 enum 이름(name)으로 하므로 선언 순서는 저장 형식과 무관하다. 하단 선택줄의
- * 라벨 순서도 이 순서가 아니라 [DOODLE_TOOL_OPTIONS]가 정한다.
+ * 작업대 배치 순서도 이 순서가 아니라 `DOODLE_STATIONERY_TOOLS`(ui.detail)가 정한다.
  *
  * 152일차: PENCIL·COLORED_PENCIL은 종이 결 반응형(목업 C안) 질감 획이다
  * ([DoodleGrainTexture]). 이 이름을 모르는 이전 버전 앱은 PEN으로 복원하므로
