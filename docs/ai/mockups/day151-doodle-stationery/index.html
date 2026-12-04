@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>손끝에 놓인 문구 — 151일차 낙서 도구 연구</title>
+  <link rel="stylesheet" href="study.css">
+</head>
+<body>
+  <header class="page-header">
+    <p class="eyebrow">POST-CARD-MEMORY · DESIGN STUDY 151</p>
+    <h1>손끝에 놓인 문구</h1>
+    <p class="intro">하나를 집고, 다시 내려놓고.<br>종이 위 시간을 위한 네 가지 도구.</p>
+    <span class="study-stamp">연구 중 · 아직 확정하지 않았어</span>
+  </header>
+
+  <main>
+    <nav class="study-nav" aria-label="연구 영역">
+      <button type="button" data-mode="appearance" aria-pressed="true">01 <span>외형과 재질</span></button>
+      <button type="button" data-mode="layout" aria-pressed="false">02 <span>놓이는 자리</span></button>
+      <button type="button" data-mode="interaction" aria-pressed="false">03 <span>집어 드는 감각</span></button>
+    </nav>
+
+    <section class="study-heading" aria-labelledby="study-title">
+      <div><p class="eyebrow" id="study-kicker">MATERIAL / SAME LIGHT, DIFFERENT SURFACE</p><h2 id="study-title">사진의 인쇄감, 제품의 정교함</h2></div>
+      <p id="study-description">같은 높이에 놓고 비교해 봐. 필기구를 길게 누르는 대신 아래 ‘크게 보기’로 세부를 볼 수 있어.</p>
+    </section>
+
+    <div class="settings-bar">
+      <fieldset class="text-switch"><legend>재질</legend><button type="button" data-material="a" aria-pressed="true">A · 실사 인쇄물</button><button type="button" data-material="b" aria-pressed="false">B · 제품 일러스트</button></fieldset>
+      <fieldset class="text-switch" id="layout-switch"><legend>배치</legend><button type="button" data-layout="holder" aria-pressed="true">보관함</button><button type="button" data-layout="desk" aria-pressed="false">작업대</button><button type="button" data-layout="drawer" aria-pressed="false">서랍</button></fieldset>
+      <label class="background-label">도구 뒤 배경 <select id="surface"><option value="paper">아이보리</option><option value="dark">짙은 잉크</option><option value="check">투명도 격자</option></select></label>
+    </div>
+
+    <div class="study-board" data-mode="appearance">
+      <article class="study-panel" id="primary-panel">
+        <div class="panel-caption"><span id="primary-title">A · 실사 인쇄물</span><span class="quiet">직접 만져 봐</span></div>
+        <div class="phone" id="main-frame" data-layout="desk" data-material="a">
+          <div class="app-toolbar"><span aria-hidden="true">‹</span><span>엽서 꾸미기</span><span class="quiet">연구 화면</span></div>
+          <div class="postcard-shell"><div class="postcard"><div class="printed-note"><span>2026. 12. 03</span><p>오늘의 작은 기록</p></div><canvas class="drawing" id="drawing" width="1000" height="1000" aria-label="낙서 연습용 엽서. 도구를 고른 뒤 그려 봐"></canvas></div></div>
+          <div class="postcard-caption"><span class="draw-hint">필기구를 하나 집어 봐</span><button type="button" id="paper-toggle" aria-pressed="false">종이 밝기 바꾸기</button></div>
+          <div class="property-area">
+            <div class="property-row"><span class="property-name">잉크</span><div class="swatches" role="group" aria-label="잉크 색상"></div></div>
+            <div class="property-row width-row"><label for="width">굵기 <strong id="width-label">보통</strong></label><input id="width" type="range" min="0" max="2" step="1" value="1" aria-valuetext="보통"><canvas id="stroke-sample" width="240" height="70" aria-label="현재 도구의 실제 획 견본"></canvas></div>
+            <div class="history-row"><span class="selection-status" role="status" aria-live="polite">모두 내려놓았어</span><div><button type="button" id="undo" disabled>되돌리기</button><button type="button" id="clear">연습 지우기</button></div></div>
+          </div>
+          <div class="tool-well" data-surface="paper"><div class="well-interior" aria-hidden="true"></div><div class="tool-slots" role="group" aria-label="낙서 도구"></div><div class="well-front" aria-hidden="true"></div><div class="well-handle" aria-hidden="true"></div></div>
+          <div class="tool-names" aria-hidden="true"><span>펜</span><span>형광펜</span><span>점선</span><span>지우개</span></div>
+          <div class="app-tabs" aria-hidden="true"><span>사진</span><span>배경</span><span>스티커</span><span>테이프</span><span>도장</span><strong>낙서</strong></div>
+        </div>
+      </article>
+      <article class="study-panel companion" id="compare-one"></article>
+      <article class="study-panel companion" id="compare-two"></article>
+    </div>
+
+    <section class="observation-panel" aria-label="연구 조절과 확대">
+      <div class="observe-tools"><span>크게 보기</span><button type="button" data-inspect="pen">펜</button><button type="button" data-inspect="highlighter">형광펜</button><button type="button" data-inspect="dotted">점선 펜</button><button type="button" data-inspect="eraser">지우개</button></div>
+      <div class="motion-controls"><label for="duration">움직이는 시간 <output id="duration-output">240ms</output></label><input id="duration" type="range" min="200" max="300" step="10" value="240"><label for="lift">집어 드는 높이 <output id="lift-output">24px</output></label><input id="lift" type="range" min="12" max="32" step="2" value="24"></div>
+      <div class="inspection-options"><label><input type="checkbox" id="mask-preview"> 색이 바뀌는 부분 보기</label><label><input type="checkbox" id="reduced"> 움직임 줄이기</label><label>표시 파일 <select id="format"><option value="png">PNG</option><option value="webp">Lossless WebP</option></select></label></div>
+      <p id="pending-message" role="status" aria-live="polite"></p>
+      <p class="research-note">재터치 해제와 상승·하강은 post-card-memory의 자체 연구안이야. 삼성 노트에서 직접 확인한 동작은 아니야.</p>
+    </section>
+
+    <section class="research-details">
+      <div><p class="eyebrow">WHAT TO LOOK FOR</p><h2>작은 크기에서 남는 것</h2><p>A의 인쇄 결, B의 매끈한 면을 비교해 봐. 두 재질은 별도로 생성돼 몸통 폭·펜촉 길이·지우개 색이 완전히 같지는 않아. 길이와 바닥선은 같은 조건으로 맞췄어.</p></div>
+      <div><p class="eyebrow">THREE WAYS TO KEEP A TOOL</p><h2 id="layout-note-title">도구 전체가 놓이는 작업대</h2><p id="layout-note">종이 위에 몸통 전체가 보여. 집으면 엽서 쪽으로 조용히 밀려 올라가.</p></div>
+      <details><summary>이미지 크기·파일·메모리 보기</summary><p>표시용 PNG와 lossless WebP 비교야. 메모리는 RGBA 픽셀 버퍼 계산값이며 Android 실측이 아니야. 마스크·명암층·GPU 버퍼는 추가돼. 원본은 별도로 보존했어.</p><div class="table-wrap"><table><thead><tr><th>자원</th><th>픽셀</th><th>PNG</th><th>WebP</th><th>RGBA</th></tr></thead><tbody id="asset-table"></tbody></table></div></details>
+    </section>
+    <footer>151일차 · 문구류 선택 경험 연구 · Android 앱은 변경하지 않았어</footer>
+  </main>
+
+  <dialog id="inspector"><div class="dialog-top"><h2 id="inspector-title">필기구 크게 보기</h2><button type="button" id="close-inspector">닫기</button></div><div class="zoom-controls"><label>확대 <input id="zoom" type="range" min="1" max="3" value="1" step=".5"></label><span>재질·잉크·배경 설정을 그대로 보여줘</span></div><div class="zoom-viewport" data-surface="paper"><div id="zoom-object"></div></div><p id="zoom-description"></p><a id="original-link" target="_blank" rel="noopener">생성 원본 PNG 열기</a></dialog>
+  <script src="asset-data.js"></script>
+  <script src="study.js"></script>
+</body>
+</html>

@@ -1,0 +1,263 @@
+{
+  "created": "2026-12-03",
+  "tool": "built-in image_gen; sharp deterministic alpha/crop/resize/mask/encoding",
+  "policy": "Originals immutable. Alpha <=96 removed, 96..240 remapped; largest connected silhouette with 1px soft edge. No object repaint.",
+  "assets": [
+    {
+      "id": "a_pen",
+      "original": {
+        "width": 887,
+        "height": 1774,
+        "bytes": 497062,
+        "sha256": "27de33f07b3c90ab7e12426cc4ee93cdac496d525fe01f588e6e34f73f28babb"
+      },
+      "crop": {
+        "left": 390,
+        "top": 38,
+        "width": 121,
+        "height": 1713
+      },
+      "width": 45,
+      "height": 640,
+      "pngBytes": 58596,
+      "webpBytes": 32354,
+      "rgbaBytes": 115200,
+      "maskBytes": 369,
+      "shadeBytes": 16576,
+      "maskRgbaBytes": 115200,
+      "maskPixels": 2842,
+      "removedLowAlphaColorPixels": 1133,
+      "alpha": {
+        "transparent": 3275,
+        "partial": 3404,
+        "opaque": 22121,
+        "borderNonzero": 733
+      },
+      "baseline": "bottom pixel; same bottom-aligned display box within each tool kind"
+    },
+    {
+      "id": "b_pen",
+      "original": {
+        "width": 724,
+        "height": 2172,
+        "bytes": 435409,
+        "sha256": "027d24745790d950f52ecb123a98c39fbccecce017e1671b6f2c04f735be807e"
+      },
+      "crop": {
+        "left": 298,
+        "top": 64,
+        "width": 126,
+        "height": 2062
+      },
+      "width": 39,
+      "height": 640,
+      "pngBytes": 42401,
+      "webpBytes": 20168,
+      "rgbaBytes": 99840,
+      "maskBytes": 327,
+      "shadeBytes": 10077,
+      "maskRgbaBytes": 99840,
+      "maskPixels": 3993,
+      "removedLowAlphaColorPixels": 3199,
+      "alpha": {
+        "transparent": 1411,
+        "partial": 2697,
+        "opaque": 20852,
+        "borderNonzero": 1096
+      },
+      "baseline": "bottom pixel; same bottom-aligned display box within each tool kind"
+    },
+    {
+      "id": "a_highlighter",
+      "original": {
+        "width": 887,
+        "height": 1774,
+        "bytes": 1676426,
+        "sha256": "80dd364aee93a1f5bdaf883e0d66e7f8f800888190cf8f5851247d4bce9b5a66"
+      },
+      "crop": {
+        "left": 260,
+        "top": 42,
+        "width": 365,
+        "height": 1708
+      },
+      "width": 120,
+      "height": 560,
+      "pngBytes": 97949,
+      "webpBytes": 55390,
+      "rgbaBytes": 268800,
+      "maskBytes": 1536,
+      "shadeBytes": 27619,
+      "maskRgbaBytes": 268800,
+      "maskPixels": 17272,
+      "removedLowAlphaColorPixels": 2638,
+      "alpha": {
+        "transparent": 7574,
+        "partial": 3410,
+        "opaque": 56216,
+        "borderNonzero": 556
+      },
+      "baseline": "bottom pixel; same bottom-aligned display box within each tool kind"
+    },
+    {
+      "id": "b_highlighter",
+      "original": {
+        "width": 724,
+        "height": 2172,
+        "bytes": 1152847,
+        "sha256": "236e9369602da89ba7142f94cfd8dba9e4434a74856ff1ed181b5ad332b14c74"
+      },
+      "crop": {
+        "left": 175,
+        "top": 102,
+        "width": 372,
+        "height": 2007
+      },
+      "width": 104,
+      "height": 560,
+      "pngBytes": 68213,
+      "webpBytes": 36724,
+      "rgbaBytes": 232960,
+      "maskBytes": 1173,
+      "shadeBytes": 14637,
+      "maskRgbaBytes": 232960,
+      "maskPixels": 17461,
+      "removedLowAlphaColorPixels": 139,
+      "alpha": {
+        "transparent": 4911,
+        "partial": 2875,
+        "opaque": 50454,
+        "borderNonzero": 930
+      },
+      "baseline": "bottom pixel; same bottom-aligned display box within each tool kind"
+    },
+    {
+      "id": "a_dotted",
+      "original": {
+        "width": 724,
+        "height": 2172,
+        "bytes": 828597,
+        "sha256": "f7f3e49b5023ccb443488f9017a0819d503e1e95f58bd17d032364febb9fca46"
+      },
+      "crop": {
+        "left": 291,
+        "top": 41,
+        "width": 139,
+        "height": 2092
+      },
+      "width": 43,
+      "height": 640,
+      "pngBytes": 49548,
+      "webpBytes": 27388,
+      "rgbaBytes": 110080,
+      "maskBytes": 353,
+      "shadeBytes": 14775,
+      "maskRgbaBytes": 110080,
+      "maskPixels": 2882,
+      "removedLowAlphaColorPixels": 580,
+      "alpha": {
+        "transparent": 2264,
+        "partial": 3215,
+        "opaque": 22041,
+        "borderNonzero": 815
+      },
+      "baseline": "bottom pixel; same bottom-aligned display box within each tool kind"
+    },
+    {
+      "id": "b_dotted",
+      "original": {
+        "width": 724,
+        "height": 2172,
+        "bytes": 469003,
+        "sha256": "f90f8eff376a9caf4ec79c67bd57d24ccebed2668e82821959de678b41193355"
+      },
+      "crop": {
+        "left": 288,
+        "top": 25,
+        "width": 149,
+        "height": 2116
+      },
+      "width": 45,
+      "height": 640,
+      "pngBytes": 45940,
+      "webpBytes": 23306,
+      "rgbaBytes": 115200,
+      "maskBytes": 353,
+      "shadeBytes": 11522,
+      "maskRgbaBytes": 115200,
+      "maskPixels": 5265,
+      "removedLowAlphaColorPixels": 1514,
+      "alpha": {
+        "transparent": 2801,
+        "partial": 3490,
+        "opaque": 22509,
+        "borderNonzero": 705
+      },
+      "baseline": "bottom pixel; same bottom-aligned display box within each tool kind"
+    },
+    {
+      "id": "a_eraser",
+      "original": {
+        "width": 845,
+        "height": 1860,
+        "bytes": 3831508,
+        "sha256": "cbbcc8ddfab6d7c2473408db35401dcd0977502fcb25719c45da1b0e1422e742"
+      },
+      "crop": {
+        "left": 82,
+        "top": 73,
+        "width": 658,
+        "height": 1723
+      },
+      "width": 137,
+      "height": 360,
+      "pngBytes": 83450,
+      "webpBytes": 49360,
+      "rgbaBytes": 197280,
+      "maskBytes": 0,
+      "shadeBytes": 0,
+      "maskRgbaBytes": 0,
+      "maskPixels": 0,
+      "removedLowAlphaColorPixels": 3772,
+      "alpha": {
+        "transparent": 798,
+        "partial": 2273,
+        "opaque": 46249,
+        "borderNonzero": 500
+      },
+      "baseline": "bottom pixel; same bottom-aligned display box within each tool kind"
+    },
+    {
+      "id": "b_eraser",
+      "original": {
+        "width": 845,
+        "height": 1862,
+        "bytes": 2557159,
+        "sha256": "0efd1e28c8b26ebfd73588da7661e01a5052a933b15fd1ad9e08a5c4d05d641a"
+      },
+      "crop": {
+        "left": 87,
+        "top": 74,
+        "width": 660,
+        "height": 1718
+      },
+      "width": 138,
+      "height": 360,
+      "pngBytes": 80280,
+      "webpBytes": 45130,
+      "rgbaBytes": 198720,
+      "maskBytes": 0,
+      "shadeBytes": 0,
+      "maskRgbaBytes": 0,
+      "maskPixels": 0,
+      "removedLowAlphaColorPixels": 1981,
+      "alpha": {
+        "transparent": 417,
+        "partial": 1998,
+        "opaque": 47265,
+        "borderNonzero": 642
+      },
+      "baseline": "bottom pixel; same bottom-aligned display box within each tool kind"
+    }
+  ]
+}

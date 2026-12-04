@@ -1,0 +1,447 @@
+{
+  "environment": "headless Chromium; local file URL; no HTTP server; mouse, keyboard, CDP touch and DOM control events",
+  "checks": [
+    {
+      "name": "initial none disables new drawing",
+      "pass": true
+    },
+    {
+      "name": "mobile 360 appearance one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "mobile 360 layout one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "mobile 360 interaction one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "mobile 390 appearance one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "mobile 390 layout one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "mobile 390 interaction one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "mobile 412 appearance one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "mobile 412 layout one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "mobile 412 interaction one full-width study",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "visible": 1
+      }
+    },
+    {
+      "name": "postcard fixed for holder",
+      "pass": true,
+      "detail": {
+        "before": {
+          "x": 24,
+          "y": 49.640625,
+          "width": 342,
+          "height": 342
+        },
+        "after": {
+          "x": 24,
+          "y": 49.640625,
+          "width": 342,
+          "height": 342
+        }
+      }
+    },
+    {
+      "name": "postcard fixed for desk",
+      "pass": true,
+      "detail": {
+        "before": {
+          "x": 24,
+          "y": 49.640625,
+          "width": 342,
+          "height": 342
+        },
+        "after": {
+          "x": 24,
+          "y": 49.640625,
+          "width": 342,
+          "height": 342
+        }
+      }
+    },
+    {
+      "name": "postcard fixed for drawer",
+      "pass": true,
+      "detail": {
+        "before": {
+          "x": 24,
+          "y": 49.640625,
+          "width": 342,
+          "height": 342
+        },
+        "after": {
+          "x": 24,
+          "y": 49.640625,
+          "width": 342,
+          "height": 342
+        }
+      }
+    },
+    {
+      "name": "first touch selects",
+      "pass": true
+    },
+    {
+      "name": "same tool deselects",
+      "pass": true
+    },
+    {
+      "name": "different tool replaces previous",
+      "pass": true
+    },
+    {
+      "name": "40 rapid selections settle without queue",
+      "pass": true,
+      "detail": [
+        {
+          "id": "pen",
+          "selected": "false",
+          "y": 0
+        },
+        {
+          "id": "highlighter",
+          "selected": "false",
+          "y": 0
+        },
+        {
+          "id": "dotted",
+          "selected": "false",
+          "y": 0
+        },
+        {
+          "id": "eraser",
+          "selected": "true",
+          "y": -24
+        }
+      ]
+    },
+    {
+      "name": "postcard fixed after rapid selections",
+      "pass": true
+    },
+    {
+      "name": "ink #252525",
+      "pass": true
+    },
+    {
+      "name": "ink #B33A32",
+      "pass": true
+    },
+    {
+      "name": "ink #30415F",
+      "pass": true
+    },
+    {
+      "name": "ink #704E38",
+      "pass": true
+    },
+    {
+      "name": "ink #365C4A",
+      "pass": true
+    },
+    {
+      "name": "ink #FFFFFF",
+      "pass": true
+    },
+    {
+      "name": "width 0",
+      "pass": true
+    },
+    {
+      "name": "width 1",
+      "pass": true
+    },
+    {
+      "name": "width 2",
+      "pass": true
+    },
+    {
+      "name": "in-progress stroke settings latched",
+      "pass": true,
+      "detail": {
+        "state": {
+          "mode": "interaction",
+          "material": "a",
+          "layout": "drawer",
+          "tool": "pen",
+          "color": "#252525",
+          "width": 1,
+          "duration": 240,
+          "lift": 24,
+          "surface": "paper",
+          "format": "png",
+          "mask": false,
+          "reduced": false,
+          "darkPaper": false
+        },
+        "active": {
+          "id": 1,
+          "pointer": 1,
+          "tool": "pen",
+          "color": "#252525",
+          "width": 1,
+          "points": [
+            {
+              "x": 0.20000000446163424,
+              "y": 0.5999999910767315
+            },
+            {
+              "x": 0.2333333422566018,
+              "y": 0.5833333333333334
+            },
+            {
+              "x": 0.2666666577433982,
+              "y": 0.5666666755899351
+            },
+            {
+              "x": 0.29999999553836576,
+              "y": 0.550000017846537
+            },
+            {
+              "x": 0.3333333333333333,
+              "y": 0.5333333154867964
+            },
+            {
+              "x": 0.3666666488201297,
+              "y": 0.5166666577433983
+            },
+            {
+              "x": 0.4000000089232685,
+              "y": 0.5
+            }
+          ],
+          "before": []
+        },
+        "pending": {
+          "tool": "highlighter",
+          "color": "#B33A32",
+          "width": 2
+        }
+      }
+    },
+    {
+      "name": "pending settings applied after completed stroke",
+      "pass": true,
+      "detail": {
+        "state": {
+          "mode": "interaction",
+          "material": "a",
+          "layout": "drawer",
+          "tool": "highlighter",
+          "color": "#B33A32",
+          "width": 2,
+          "duration": 240,
+          "lift": 24,
+          "surface": "paper",
+          "format": "png",
+          "mask": false,
+          "reduced": false,
+          "darkPaper": false
+        },
+        "stroke": {
+          "id": 1,
+          "tool": "pen",
+          "color": "#252525",
+          "width": 1,
+          "points": [
+            {
+              "x": 0.20000000446163424,
+              "y": 0.5999999910767315
+            },
+            {
+              "x": 0.2333333422566018,
+              "y": 0.5833333333333334
+            },
+            {
+              "x": 0.2666666577433982,
+              "y": 0.5666666755899351
+            },
+            {
+              "x": 0.29999999553836576,
+              "y": 0.550000017846537
+            },
+            {
+              "x": 0.3333333333333333,
+              "y": 0.5333333154867964
+            },
+            {
+              "x": 0.3666666488201297,
+              "y": 0.5166666577433983
+            },
+            {
+              "x": 0.4000000089232685,
+              "y": 0.5
+            },
+            {
+              "x": 0.4499999821534631,
+              "y": 0.5166666577433983
+            },
+            {
+              "x": 0.5,
+              "y": 0.5333333154867964
+            },
+            {
+              "x": 0.550000017846537,
+              "y": 0.550000017846537
+            },
+            {
+              "x": 0.5999999910767315,
+              "y": 0.5666666755899351
+            },
+            {
+              "x": 0.6500000089232685,
+              "y": 0.5833333333333334
+            },
+            {
+              "x": 0.699999982153463,
+              "y": 0.5999999910767315
+            }
+          ]
+        },
+        "pending": null
+      }
+    },
+    {
+      "name": "real browser touch draws",
+      "pass": true
+    },
+    {
+      "name": "none blocks new strokes and preserves settings",
+      "pass": true
+    },
+    {
+      "name": "cancelled stroke rolls back",
+      "pass": true
+    },
+    {
+      "name": "undo restores previous stroke list",
+      "pass": true
+    },
+    {
+      "name": "keyboard toggles selected tool",
+      "pass": true
+    },
+    {
+      "name": "OS reduced motion disables transition",
+      "pass": true
+    },
+    {
+      "name": "a holder four loaded tools",
+      "pass": true
+    },
+    {
+      "name": "a desk four loaded tools",
+      "pass": true
+    },
+    {
+      "name": "a drawer four loaded tools",
+      "pass": true
+    },
+    {
+      "name": "b holder four loaded tools",
+      "pass": true
+    },
+    {
+      "name": "b desk four loaded tools",
+      "pass": true
+    },
+    {
+      "name": "b drawer four loaded tools",
+      "pass": true
+    },
+    {
+      "name": "WebP switch loads",
+      "pass": true
+    },
+    {
+      "name": "inspector opens",
+      "pass": true
+    },
+    {
+      "name": "inspector closes and returns focus",
+      "pass": true
+    },
+    {
+      "name": "PC appearance panel count",
+      "pass": true
+    },
+    {
+      "name": "PC layout panel count",
+      "pass": true
+    },
+    {
+      "name": "PC interaction panel count",
+      "pass": true
+    },
+    {
+      "name": "48px non-overlapping tool targets",
+      "pass": true
+    },
+    {
+      "name": "no missing current images",
+      "pass": true
+    },
+    {
+      "name": "no JS/resource console errors",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "passed": 50,
+  "failed": [],
+  "errors": []
+}

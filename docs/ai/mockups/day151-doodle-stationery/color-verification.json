@@ -1,0 +1,17 @@
+{
+  "checks": [
+    {
+      "name": "a highlighter rendered recolor remains within mask",
+      "pass": true,
+      "outside": 0,
+      "inside": 1364
+    },
+    {
+      "name": "b highlighter rendered recolor remains within mask",
+      "pass": true,
+      "outside": 0,
+      "inside": 1035
+    }
+  ],
+  "note": "Browser screenshots compare black vs red using browser-rendered mask coverage, avoiding sharp/CSS resampling differences. Six inks in ink-colors.png; six mask regions in mask-contact.png. This is not Android rendering."
+}
