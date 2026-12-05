@@ -6141,6 +6141,8 @@ fun DetailScreen(
                                     onColorSelected = { doodleColorArgb = it },
                                     colorSelectionEnabled = doodleTool != DoodleTool.PENCIL,
                                     pickToolHintVisible = doodleTool == null,
+                                    previewTool = doodleTool,
+                                    postcardWidthPx = postcardPreviewSize.width,
                                     doodleWidth = doodleWidth,
                                     onWidthSelected = { doodleWidth = it },
                                     strokeCount = doodleStrokes.size,

@@ -1,0 +1,102 @@
+{
+  "pass": true,
+  "checks": [
+    {
+      "id": "p1",
+      "originalUnchanged": true,
+      "height640": true,
+      "width": 34,
+      "losslessVisibleDifferences": 0
+    },
+    {
+      "id": "p2",
+      "originalUnchanged": true,
+      "height640": true,
+      "width": 35,
+      "losslessVisibleDifferences": 0
+    },
+    {
+      "id": "c1",
+      "originalUnchanged": true,
+      "height640": true,
+      "width": 49,
+      "losslessVisibleDifferences": 0,
+      "maskOverflowPixels": 0,
+      "colors": [
+        {
+          "name": "black",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "1756c9fd3822d810c1a7731329654cbcbd22cacdd1e0ef74a747b572306380a0"
+        },
+        {
+          "name": "red",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "a987f1200818878026ac5f061126373cfafe42983fa4c3b45e09127fcbf28fe0"
+        },
+        {
+          "name": "navy",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "f2a6eddb9a79b282de84488524b05fb8437631c28e9a0c0806e2f1241d5af0f6"
+        },
+        {
+          "name": "sepia",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "3389d48c971704cd0139c8201719f26ab051b487858dbeb9d4e135b518c6ce61"
+        },
+        {
+          "name": "green",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "db87b86f008fdb91c1ebb0d4ff4fa6f54ff1c24b467767441a72223cdba148e5"
+        },
+        {
+          "name": "white",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "f760e787f69acdca069e6e90bb342386c770ba960eaaedc11a1224df108c0b7c"
+        }
+      ],
+      "sixDistinctColors": true
+    },
+    {
+      "id": "c2",
+      "originalUnchanged": true,
+      "height640": true,
+      "width": 50,
+      "losslessVisibleDifferences": 0,
+      "maskOverflowPixels": 0,
+      "colors": [
+        {
+          "name": "black",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "075800f69a47841b2d38b006718249fd88e05d907baabc3df7e6cf487e6d6628"
+        },
+        {
+          "name": "red",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "33a22e85302e3d863ffa7761a146e573c128110db54dc286739ce135ceabcf9b"
+        },
+        {
+          "name": "navy",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "4642e72cac4985c2d59c9310440a1b959b01b6c9689883a8f48b99020c5cbcb0"
+        },
+        {
+          "name": "sepia",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "5ab82e8a2e5888cfdebfe576fc2ec24f6fd5e541fcacac89439331506d0152ba"
+        },
+        {
+          "name": "green",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "9ae217b0c1930eb721c2515a2db7fa8d293015566996aaaf0671d6907af9764f"
+        },
+        {
+          "name": "white",
+          "fixedMaterialChangedPixels": 0,
+          "hash": "db5fffa6335c62f78da525384047f503c9ccdd23c24e6afc896d7a1e7c322044"
+        }
+      ],
+      "sixDistinctColors": true
+    }
+  ],
+  "scope": "Research file verification only; no Android build, device QA, performance measurement, tray or toolbar implementation."
+}

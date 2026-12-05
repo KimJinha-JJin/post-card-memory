@@ -1,0 +1,190 @@
+{
+  "created": "2026-12-05",
+  "status": "STOP 2 research only",
+  "policy": "Originals immutable. Reuse day151 alpha remap (96..240), largest connected silhouette + 1px edge, proportional resize to 640px height. No body repaint. Masks isolate neutral paint/core; natural wood and fixed ivory remain unchanged. Reuse multiply/mask compositing with a material-relative diffuse shade layer. Browser reference height 112px is not Android dp.",
+  "colors": {
+    "black": "#252525",
+    "red": "#B33A32",
+    "navy": "#30415F",
+    "sepia": "#704E38",
+    "green": "#365C4A",
+    "white": "#FFFFFF"
+  },
+  "assets": [
+    {
+      "id": "p1",
+      "original": {
+        "width": 887,
+        "height": 1774,
+        "bytes": 279328,
+        "sha256": "c45d9e743937782e9d71a5498876dc84165b84e5e9e8ed09206944c4351e5426"
+      },
+      "crop": {
+        "left": 398,
+        "top": 44,
+        "width": 92,
+        "height": 1707
+      },
+      "width": 34,
+      "height": 640,
+      "pngBytes": 36260,
+      "webpBytes": 18882,
+      "rgbaBytes": 87040,
+      "maskSourcePixels": 0,
+      "losslessPixelMatch": true,
+      "transparentRgbDifference": 596
+    },
+    {
+      "id": "p2",
+      "original": {
+        "width": 992,
+        "height": 1586,
+        "bytes": 305116,
+        "sha256": "9dcbaf0f8db026b09ac6e0e43f2f9b138d3e3b4bb5ac1c630232acfaabcd9e96"
+      },
+      "crop": {
+        "left": 453,
+        "top": 18,
+        "width": 86,
+        "height": 1551
+      },
+      "width": 35,
+      "height": 640,
+      "pngBytes": 50422,
+      "webpBytes": 26840,
+      "rgbaBytes": 89600,
+      "maskSourcePixels": 0,
+      "losslessPixelMatch": true,
+      "transparentRgbDifference": 116
+    },
+    {
+      "id": "c1",
+      "original": {
+        "width": 1024,
+        "height": 1536,
+        "bytes": 949018,
+        "sha256": "390f256039bdf4189b1645d960151706b64c87f8aef4a8e35a0be816dab4f5e1"
+      },
+      "crop": {
+        "left": 455,
+        "top": 31,
+        "width": 114,
+        "height": 1480
+      },
+      "width": 49,
+      "height": 640,
+      "pngBytes": 47919,
+      "webpBytes": 25532,
+      "rgbaBytes": 125440,
+      "maskSourcePixels": 153605,
+      "shadePolicy": "Original neutral material luminance normalized to its 95th percentile, diffuse shade=0.55+0.45*normalizedLuminance (clamped); same multiply/mask compositing as day151. Wood and fixed ivory excluded.",
+      "shadeReference": 134,
+      "maskPixels": 28841,
+      "colorChecks": [
+        {
+          "name": "black",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 2593,
+          "sha256": "1756c9fd3822d810c1a7731329654cbcbd22cacdd1e0ef74a747b572306380a0"
+        },
+        {
+          "name": "red",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 2593,
+          "sha256": "a987f1200818878026ac5f061126373cfafe42983fa4c3b45e09127fcbf28fe0"
+        },
+        {
+          "name": "navy",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 2593,
+          "sha256": "f2a6eddb9a79b282de84488524b05fb8437631c28e9a0c0806e2f1241d5af0f6"
+        },
+        {
+          "name": "sepia",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 2593,
+          "sha256": "3389d48c971704cd0139c8201719f26ab051b487858dbeb9d4e135b518c6ce61"
+        },
+        {
+          "name": "green",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 2593,
+          "sha256": "db87b86f008fdb91c1ebb0d4ff4fa6f54ff1c24b467767441a72223cdba148e5"
+        },
+        {
+          "name": "white",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 2593,
+          "sha256": "f760e787f69acdca069e6e90bb342386c770ba960eaaedc11a1224df108c0b7c"
+        }
+      ],
+      "losslessPixelMatch": true,
+      "transparentRgbDifference": 443
+    },
+    {
+      "id": "c2",
+      "original": {
+        "width": 1024,
+        "height": 1536,
+        "bytes": 1029419,
+        "sha256": "345d00e6cfc940b90fa2d1add9cc2b05e712e715e1b1b786776fa89f0fd91f17"
+      },
+      "crop": {
+        "left": 456,
+        "top": 33,
+        "width": 115,
+        "height": 1482
+      },
+      "width": 50,
+      "height": 640,
+      "pngBytes": 46821,
+      "webpBytes": 25990,
+      "rgbaBytes": 128000,
+      "maskSourcePixels": 24894,
+      "shadePolicy": "Original neutral material luminance normalized to its 95th percentile, diffuse shade=0.55+0.45*normalizedLuminance (clamped); same multiply/mask compositing as day151. Wood and fixed ivory excluded.",
+      "shadeReference": 144.2848,
+      "maskPixels": 4982,
+      "colorChecks": [
+        {
+          "name": "black",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 471,
+          "sha256": "075800f69a47841b2d38b006718249fd88e05d907baabc3df7e6cf487e6d6628"
+        },
+        {
+          "name": "red",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 471,
+          "sha256": "33a22e85302e3d863ffa7761a146e573c128110db54dc286739ce135ceabcf9b"
+        },
+        {
+          "name": "navy",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 471,
+          "sha256": "4642e72cac4985c2d59c9310440a1b959b01b6c9689883a8f48b99020c5cbcb0"
+        },
+        {
+          "name": "sepia",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 471,
+          "sha256": "5ab82e8a2e5888cfdebfe576fc2ec24f6fd5e541fcacac89439331506d0152ba"
+        },
+        {
+          "name": "green",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 471,
+          "sha256": "9ae217b0c1930eb721c2515a2db7fa8d293015566996aaaf0671d6907af9764f"
+        },
+        {
+          "name": "white",
+          "outsideMaskChangedPixels": 0,
+          "alphaChangedPixels": 471,
+          "sha256": "db5fffa6335c62f78da525384047f503c9ccdd23c24e6afc896d7a1e7c322044"
+        }
+      ],
+      "losslessPixelMatch": true,
+      "transparentRgbDifference": 833
+    }
+  ],
+  "checks": []
+}

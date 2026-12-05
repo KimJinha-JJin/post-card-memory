@@ -1,0 +1,75 @@
+{
+  "policy": "Existing app icons, same alpha>16 crop as EditorBottomTabBar. Unmodified paper texture copy. No generated art.",
+  "icons": [
+    {
+      "source": "editor_cutout_photo.png",
+      "sha256": "be4b7bf3c04df2ca4fab44507e8653f52939c5add2257f575fee803b93e661b1",
+      "crop": {
+        "left": 7,
+        "top": 56,
+        "width": 301,
+        "height": 202
+      }
+    },
+    {
+      "source": "editor_cutout_background.png",
+      "sha256": "0b33e32fea3eb2e49a8ac97e772d9505932c54facc7cb931d8c192cb71c0f008",
+      "crop": {
+        "left": 33,
+        "top": 37,
+        "width": 248,
+        "height": 169
+      }
+    },
+    {
+      "source": "editor_cutout_text.png",
+      "sha256": "de2f2c7306f57e5ad00999c144c92455179bc38cf93742be8a9ad129642dae9c",
+      "crop": {
+        "left": 30,
+        "top": 73,
+        "width": 253,
+        "height": 63
+      }
+    },
+    {
+      "source": "editor_cutout_sticker.png",
+      "sha256": "738586a5a8d17c9c71c435d2467e05364f1b8fd6646fdffcf388284116121bb4",
+      "crop": {
+        "left": 21,
+        "top": 36,
+        "width": 276,
+        "height": 241
+      }
+    },
+    {
+      "source": "editor_cutout_tape.png",
+      "sha256": "466b957b63d643a87f802f277a4c3ea099cfae014ecd6584f323b1e0aa700910",
+      "crop": {
+        "left": 18,
+        "top": 36,
+        "width": 283,
+        "height": 165
+      }
+    },
+    {
+      "source": "editor_cutout_stamp.png",
+      "sha256": "77d528724f4f7e777985905be699b85aaf11b769e405f0b72b30e9917bfeeceb",
+      "crop": {
+        "left": 51,
+        "top": 28,
+        "width": 224,
+        "height": 266
+      }
+    },
+    {
+      "source": "editor_cutout_doodle.png",
+      "sha256": "82363f2b774beceac5280f23f396e059b247dcbfaee5c3bdf522d2607ea7491a",
+      "crop": {
+        "left": 10,
+        "top": 35,
+        "width": 294,
+        "height": 165
+      }
+    }
+  ]
+}

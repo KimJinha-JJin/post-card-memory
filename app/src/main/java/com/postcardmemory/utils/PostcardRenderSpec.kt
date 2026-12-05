@@ -35,11 +35,12 @@ object PostcardRenderSpec {
     const val LOGICAL_SIZE = 2048f
     const val OUTPUT_SIZE = 2048
     const val STAMP_BORDER_WIDTH = 18f
-    /** 점선의 그리는 구간. 0에 가까울수록 Cap.ROUND가 만드는 동그란 점이 된다. */
-    private const val DOTTED_DOT_LENGTH = 0.1f
-
-    /** 점선의 빈 구간을 획 굵기의 몇 배로 둘지. 점 지름보다 커야 점이 붙어 보이지 않는다. */
-    private const val DOTTED_GAP_MULTIPLIER = 2.2f
+    /**
+     * 153일차: 점선 = 펜으로 끊어 그은 짧은 대시. 보이는 조각 길이(둥근 끝 포함)는 굵기의
+     * 3배, 보이는 간격은 1.5배. (이전: 길이 0.1 + Cap.ROUND의 굵기만 한 동그란 점, 간격 2.2배)
+     */
+    internal const val DOTTED_DASH_MULTIPLIER = 3f
+    internal const val DOTTED_GAP_MULTIPLIER = 1.5f
 
     /** 147일차 D-A안 글귀 패널: 반경 8 + 아주 옅은 접촉 그림자. */
     internal const val MESSAGE_PANEL_RADIUS = 8f
@@ -414,17 +415,20 @@ object PostcardRenderSpec {
     }
 
     /**
-     * 점선 도구의 대시 패턴.
+     * 점선 도구의 대시 패턴 [on, off](LOGICAL_SIZE 기준이라 미리보기·내보내기가 같은 비율).
      *
-     * 그리는 구간(on)을 거의 0으로 두면 Cap.ROUND가 굵기만 한 동그란 점을
-     * 만든다. 빈 구간(off)은 굵기에 비례시켜, 굵기 단계를 바꾸면 점 크기와
-     * 간격이 함께 커지고 좁아진다. 간격 단위가 LOGICAL_SIZE 기준이라
-     * 미리보기와 내보내기에서 같은 비율로 나온다.
+     * Paint는 Cap.ROUND라 각 조각 양끝이 굵기의 절반씩 늘어난다. 그만큼 on을 줄이고 off를
+     * 늘려, 실제로 보이는 조각 = 굵기×3, 보이는 간격 = 굵기×1.5가 되게 한다(끝만 살짝 둥근
+     * 펜 대시). 굵기 단계를 바꾸면 조각과 간격이 함께 커지고 좁아진다.
      */
-    private fun dottedPathEffect(strokeWidth: Float): DashPathEffect {
-        val gap = (strokeWidth * DOTTED_GAP_MULTIPLIER).coerceAtLeast(1f)
-        return DashPathEffect(floatArrayOf(DOTTED_DOT_LENGTH, gap), 0f)
+    internal fun dottedDashIntervals(strokeWidth: Float): FloatArray {
+        val on = (strokeWidth * (DOTTED_DASH_MULTIPLIER - 1f)).coerceAtLeast(0.1f)
+        val off = (strokeWidth * (DOTTED_GAP_MULTIPLIER + 1f)).coerceAtLeast(1f)
+        return floatArrayOf(on, off)
     }
+
+    private fun dottedPathEffect(strokeWidth: Float): DashPathEffect =
+        DashPathEffect(dottedDashIntervals(strokeWidth), 0f)
 
     /**
      * 낙서 획을 엽서 최상단에 그린다. 미리보기(Compose Canvas의 nativeCanvas)와

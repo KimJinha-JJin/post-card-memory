@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>153일차 · 6종 작업대 외형 비교</title>
+<link rel="stylesheet" href="tray-comparison.css">
+<main>
+ <header><p class="eyebrow">153일차 · STOP 3</p><h1>같은 작업대, 새로운 연필</h1><p>임시 외형과 P2·C1를 같은 위치에서 비교해 봐. 도구를 다시 누르면 내려놓아.</p></header>
+ <section class="controls" aria-label="비교 설정">
+  <fieldset><legend>외형</legend><div class="buttons"><button data-mode="temporary" aria-pressed="false">기존 임시 외형</button><button data-mode="product" aria-pressed="true">P2 연필 · C1 색연필</button></div></fieldset>
+  <div class="options"><label>미리보기 폭 <select id="preview-width"><option>360</option><option selected>390</option><option>412</option></select></label><label>글꼴 <select id="font-scale"><option value="1">기본</option><option value="1.5">150%</option><option value="2">200%</option></select></label></div>
+  <fieldset><legend>잉크 · <span id="ink-note">기존 6색</span></legend><div id="swatches" class="swatches"></div></fieldset>
+  <p id="selection" role="status" aria-live="polite">선택 없음</p>
+ </section>
+ <section class="study" aria-label="작업대 비교 미리보기">
+  <div class="frame" id="frame">
+   <div class="postcard-space"><div class="postcard"><span>엽서 미리보기 위치 고정</span></div></div>
+   <div id="tray-region">
+   <div class="tray" id="tray"><div class="interior"></div><div class="slots" id="slots"></div><div class="front"></div></div>
+   <div class="names" aria-hidden="true"><span>펜</span><span>형광펜</span><span>점선</span><span>연필</span><span>색연필</span><span>지우개</span></div>
+   </div>
+  </div>
+ </section>
+ <p class="caption">낙서 작업대 발췌 목업이야. 브라우저 px로 구조를 재현했으며 Android dp·실기기 화면의 검증 결과는 아니야. 선택 없음부터 시작하고 외형을 바꿔도 선택·잉크는 유지해.</p>
+ <dl><div><dt>고정 구조</dt><dd>본체 148 · 기준선 17 · 앞판 30 · 선택 상승 17 · 240ms</dd></div><div><dt>도구 높이</dt><dd>112 / 98 / 112 / 112 / 112 / 63</dd></div><div><dt>선택 상태</dt><dd>한 도구만 선택 · 재터치 해제 · 모션 줄이기 설정 반영</dd></div></dl>
+ <p class="caption">그리기·저장·기능바는 이 목업에 포함하지 않았어. 표시 크기와 기준선은 앱의 현재 수치에서 조정하지 않았어.</p>
+</main>
+<script src="tray-comparison.js"></script>
+</html>

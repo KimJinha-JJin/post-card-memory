@@ -3,6 +3,7 @@ package com.postcardmemory.ui.detail
 import com.postcardmemory.utils.DoodleStrokeWidth
 import com.postcardmemory.utils.DoodleTool
 import com.postcardmemory.utils.PENCIL_GRAPHITE_ARGB
+import com.postcardmemory.R
 import java.io.File
 import javax.imageio.ImageIO
 import org.junit.Assert.assertArrayEquals
@@ -122,5 +123,65 @@ class DoodleStationeryTrayTest {
         val fullyMasked = base.indices.first { (mask[it] ushr 24) == 255 }
         assertTrue("빨강 잉크는 붉게", (red[fullyMasked] ushr 16 and 0xFF) > (red[fullyMasked] and 0xFF))
         assertTrue("남색 잉크는 푸르게", (navy[fullyMasked] and 0xFF) > (navy[fullyMasked] ushr 16 and 0xFF))
+    }
+
+    @Test
+    fun pencilResources_matchApprovedP2C1_andUseExistingImagePath() {
+        val research = "docs/ai/mockups/day153-pencil-appearance/assets"
+        val res = "src/main/res/drawable-nodpi"
+        listOf(
+            "p2.webp" to "doodle_tool_pencil.webp",
+            "c1.webp" to "doodle_tool_colored_pencil.webp",
+            "c1-mask.png" to "doodle_tool_colored_pencil_mask.png",
+            "c1-shade.png" to "doodle_tool_colored_pencil_shade.png"
+        ).forEach { (from, to) ->
+            assertArrayEquals(to, projectFile("$research/$from").readBytes(), projectFile("$res/$to").readBytes())
+        }
+        val pencil = DOODLE_STATIONERY_TOOLS.single { it.tool == DoodleTool.PENCIL }.art as DoodleStationeryArt.Image
+        val colored = DOODLE_STATIONERY_TOOLS.single { it.tool == DoodleTool.COLORED_PENCIL }.art as DoodleStationeryArt.Image
+        assertEquals(DoodleToolImageArt(R.drawable.doodle_tool_pencil), pencil.art)
+        assertEquals(
+            DoodleToolImageArt(R.drawable.doodle_tool_colored_pencil, R.drawable.doodle_tool_colored_pencil_mask, R.drawable.doodle_tool_colored_pencil_shade),
+            colored.art
+        )
+    }
+
+    @Test
+    fun realC1Mask_sixColorsTintCoreAndWholeBody_preservingShavedWoodAndShade() {
+        fun pixels(file: String) = ImageIO.read(projectFile(file)).let { img ->
+            Triple(IntArray(img.width * img.height).also { img.getRGB(0, 0, img.width, img.height, it, 0, img.width) }, img.width, img.height)
+        }
+        val (base, width, height) = pixels("docs/ai/mockups/day153-pencil-appearance/assets/c1.png")
+        val (mask, maskWidth, maskHeight) = pixels("src/main/res/drawable-nodpi/doodle_tool_colored_pencil_mask.png")
+        val (shade, shadeWidth, shadeHeight) = pixels("src/main/res/drawable-nodpi/doodle_tool_colored_pencil_shade.png")
+        assertEquals(width to height, maskWidth to maskHeight)
+        assertEquals(width to height, shadeWidth to shadeHeight)
+        fun row(i: Int) = i / width
+        fun masked(i: Int) = mask[i] ushr 24 > 200
+        // 색소 심(위쪽 끝), 깎인 목재(심 아래 원뿔, 마스크 밖), 몸통 전체 도장(아래 절반 전 구간).
+        val core = base.indices.first { row(it) < height / 10 && masked(it) }
+        val wood = base.indices.filter { row(it) in height / 10..height / 4 && base[it] ushr 24 > 200 && mask[it] ushr 24 == 0 }
+        assertTrue("깎인 목재가 마스크 밖에 남아 있어야 함", wood.isNotEmpty())
+        val bodyRows = listOf(height / 3, height / 2, height * 3 / 4, height - height / 20)
+        val bodyCenters = bodyRows.map { y -> y * width + width / 2 }
+        bodyCenters.forEach { assertTrue("몸통 행 ${row(it)} 중앙이 도장 영역", masked(it)) }
+        val colors = listOf(0xFF252525, 0xFFB33A32, 0xFF30415F, 0xFF704E38, 0xFF365C4A, 0xFFFFFFFF).map { it.toInt() }
+        val results = colors.map { color ->
+            compositeDoodleToolInk(base, mask, shade, color).also { out ->
+                assertTrue("마스크 밖 깎인 목재 보존", base.indices.filter { mask[it] ushr 24 == 0 }.all { out[it] == base[it] })
+                assertTrue("색소 심 색상 변경", out[core] != base[core])
+                bodyCenters.forEach { assertTrue("몸통 도장 색상 변경", out[it] != base[it]) }
+            }
+        }
+        assertEquals(6, results.map { it[core] }.toSet().size)
+        bodyCenters.forEach { i -> assertEquals("몸통 6색 구분", 6, results.map { it[i] }.toSet().size) }
+        assertTrue("흰색 심은 밝게", (results.last()[core] and 0xFF) > 180)
+        assertTrue("검정 심은 어둡게", (results.first()[core] and 0xFF) < 50)
+        // 명암층 보존: 같은 잉크라도 몸통 왼쪽 가장자리와 중앙의 밝기가 달라야 한다(평면 단색 아님).
+        val y = height / 2
+        val left = (0 until width).first { masked(y * width + it) } + 1
+        fun luma(argb: Int) = (argb ushr 16 and 0xFF) + (argb ushr 8 and 0xFF) + (argb and 0xFF)
+        val red = results[1]
+        assertTrue("몸통 명암 보존", luma(red[y * width + left]) != luma(red[y * width + width / 2]))
     }
 }
