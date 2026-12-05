@@ -1,0 +1,650 @@
+[
+  {
+    "variant": "baseline",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 360,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 112,
+    "combined": 112,
+    "percent": 13.270142180094787,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 88
+    },
+    "panelHeight": 350,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 360,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 238,
+    "combined": 238,
+    "percent": 28.199052132701425,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 88
+    },
+    "panelHeight": 224,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 360,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 112,
+    "combined": 112,
+    "percent": 13.270142180094787,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 88
+    },
+    "panelHeight": 350,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 360,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 238,
+    "combined": 238,
+    "percent": 28.199052132701425,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 88
+    },
+    "panelHeight": 224,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 360,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 56,
+    "combined": 128,
+    "percent": 15.165876777251185,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 160
+    },
+    "panelHeight": 334,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 360,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 176,
+    "combined": 248,
+    "percent": 29.383886255924168,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 160
+    },
+    "panelHeight": 214,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 360,
+    "height": 844,
+    "topMenu": 60,
+    "bottomTools": 56,
+    "combined": 116,
+    "percent": 13.744075829383887,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 148
+    },
+    "panelHeight": 346,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 360,
+    "height": 844,
+    "topMenu": 60,
+    "bottomTools": 176,
+    "combined": 236,
+    "percent": 27.96208530805687,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 148
+    },
+    "panelHeight": 226,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 360,
+    "height": 844,
+    "topMenu": 84,
+    "bottomTools": 56,
+    "combined": 140,
+    "percent": 16.587677725118482,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 172
+    },
+    "panelHeight": 322,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 360,
+    "height": 844,
+    "topMenu": 84,
+    "bottomTools": 176,
+    "combined": 260,
+    "percent": 30.80568720379147,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 172
+    },
+    "panelHeight": 202,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 360,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 56,
+    "combined": 128,
+    "percent": 15.165876777251185,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 160
+    },
+    "panelHeight": 334,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 360,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 176,
+    "combined": 248,
+    "percent": 29.383886255924168,
+    "card": {
+      "width": 256,
+      "height": 256,
+      "top": 160
+    },
+    "panelHeight": 214,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 390,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 112,
+    "combined": 112,
+    "percent": 13.270142180094787,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 88
+    },
+    "panelHeight": 326,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 390,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 238,
+    "combined": 238,
+    "percent": 28.199052132701425,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 88
+    },
+    "panelHeight": 200,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 390,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 112,
+    "combined": 112,
+    "percent": 13.270142180094787,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 88
+    },
+    "panelHeight": 326,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 390,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 238,
+    "combined": 238,
+    "percent": 28.199052132701425,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 88
+    },
+    "panelHeight": 200,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 390,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 56,
+    "combined": 128,
+    "percent": 15.165876777251185,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 160
+    },
+    "panelHeight": 310,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 390,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 176,
+    "combined": 248,
+    "percent": 29.383886255924168,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 160
+    },
+    "panelHeight": 190,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 390,
+    "height": 844,
+    "topMenu": 60,
+    "bottomTools": 56,
+    "combined": 116,
+    "percent": 13.744075829383887,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 148
+    },
+    "panelHeight": 322,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 390,
+    "height": 844,
+    "topMenu": 60,
+    "bottomTools": 176,
+    "combined": 236,
+    "percent": 27.96208530805687,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 148
+    },
+    "panelHeight": 202,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 390,
+    "height": 844,
+    "topMenu": 84,
+    "bottomTools": 56,
+    "combined": 140,
+    "percent": 16.587677725118482,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 172
+    },
+    "panelHeight": 298,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 390,
+    "height": 844,
+    "topMenu": 84,
+    "bottomTools": 176,
+    "combined": 260,
+    "percent": 30.80568720379147,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 172
+    },
+    "panelHeight": 178,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 390,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 56,
+    "combined": 128,
+    "percent": 15.165876777251185,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 160
+    },
+    "panelHeight": 310,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 390,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 176,
+    "combined": 248,
+    "percent": 29.383886255924168,
+    "card": {
+      "width": 280,
+      "height": 280,
+      "top": 160
+    },
+    "panelHeight": 190,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 412,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 112,
+    "combined": 112,
+    "percent": 13.270142180094787,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 88
+    },
+    "panelHeight": 308,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 412,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 238,
+    "combined": 238,
+    "percent": 28.199052132701425,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 88
+    },
+    "panelHeight": 182,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 412,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 112,
+    "combined": 112,
+    "percent": 13.270142180094787,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 88
+    },
+    "panelHeight": 308,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "baseline",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 412,
+    "height": 844,
+    "topMenu": 0,
+    "bottomTools": 238,
+    "combined": 238,
+    "percent": 28.199052132701425,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 88
+    },
+    "panelHeight": 182,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 412,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 56,
+    "combined": 128,
+    "percent": 15.165876777251185,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 160
+    },
+    "panelHeight": 292,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 412,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 176,
+    "combined": 248,
+    "percent": 29.383886255924168,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 160
+    },
+    "panelHeight": 172,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 412,
+    "height": 844,
+    "topMenu": 60,
+    "bottomTools": 56,
+    "combined": 116,
+    "percent": 13.744075829383887,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 148
+    },
+    "panelHeight": 304,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "woven",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 412,
+    "height": 844,
+    "topMenu": 60,
+    "bottomTools": 176,
+    "combined": 236,
+    "percent": 27.96208530805687,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 148
+    },
+    "panelHeight": 184,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "icons",
+    "tab": "photo",
+    "width": 412,
+    "height": 844,
+    "topMenu": 84,
+    "bottomTools": 56,
+    "combined": 140,
+    "percent": 16.587677725118482,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 172
+    },
+    "panelHeight": 280,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "icons",
+    "tab": "doodle",
+    "width": 412,
+    "height": 844,
+    "topMenu": 84,
+    "bottomTools": 176,
+    "combined": 260,
+    "percent": 30.80568720379147,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 172
+    },
+    "panelHeight": 160,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "text",
+    "tab": "photo",
+    "width": 412,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 56,
+    "combined": 128,
+    "percent": 15.165876777251185,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 160
+    },
+    "panelHeight": 292,
+    "workspaceScrollable": false
+  },
+  {
+    "variant": "rail",
+    "presentation": "text",
+    "tab": "doodle",
+    "width": 412,
+    "height": 844,
+    "topMenu": 72,
+    "bottomTools": 176,
+    "combined": 248,
+    "percent": 29.383886255924168,
+    "card": {
+      "width": 297.59375,
+      "height": 297.59375,
+      "top": 160
+    },
+    "panelHeight": 172,
+    "workspaceScrollable": false
+  }
+]

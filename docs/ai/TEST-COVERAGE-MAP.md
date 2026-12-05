@@ -1,8 +1,20 @@
-# 테스트 보호지도 — 최신 실행 결과는 맨 위 152일차 추가 절
+# 테스트 보호지도 — 최신 실행 결과는 맨 위 153일차 절
 
 확인일: 2026-10-02 (원본 79일차 확인일 2026-09-20) / 기준 브랜치: `feature/photo-sticker` / 기준: `3b01f18` 위 91일차 작업트리. 2026-10-03(92일차 선행 안전정비): 테스트 수 변화 없이 로컬 emulator 폐기와 instrumentation 실사용 기기 안전 등급만 추가했어.
 
 기존 78~82일차 감사와 실제 실행 결과를 기능 중심으로 유지하면서, 83일차에는 도장 잉크 질감과 신문지 손 찍기 상호작용, 84일차에는 갤러리 "흔들어서 한 장"(흔들림 판정·랜덤 선택·overlay 배치), 85일차에는 사진 스티커 오림 스타일(기본·폴라로이드·가위 오림·찢은 종이·잡지 오림), 87일차에는 사진 스티커 핀셋 붙이기(조준·핀셋 손) 상태 흐름, 88일차에는 갤러리 퀵 셀렉트(신문 오림 손 부채)의 열기/닫기 단계·중복 탭 방지·부채 배치, 89일차에는 메인 갤러리 종이 배경 구조, 90일차에는 방문 달력의 종이 한 장 구조와 위로 넘기는 월 이동, 91일차에는 꾸미기 디렉터리 계약(저장·삭제·고아 진단 일치), 96일차에는 방문 달력 질감(손으로 자른 장 가장자리·테이프·중성펜 출첵)에 추가된 보호 범위와 현재 테스트 총계를 실제 코드·결과 기준으로 최신화했어. 이번 문서 작업으로 앱 동작이나 기존 엽서 데이터가 달라지지는 않아.
+
+## 153일차 — 연필 P2·색연필 C1 · 실기기 QA 후속(굵기 견본·점선 대시·잉크 그라데이션 바) (2026-12-05, `feature/day153-pencil-art-toolbar-study`)
+
+- 기존 `ui/detail/DoodleStationeryTrayTest`에 **2건** 추가(파일·합성). 중간에 C2 기준으로 작성됐다가 최종 선택 정정(C2 → C1)에 맞춰 C1 기준으로 고쳤어.
+  - `pencilResources_matchApprovedP2C1_andUseExistingImagePath`: 앱 리소스 4개(연필 기본 WebP, 색연필 기본 WebP·마스크·명암)가 `day153-pencil-appearance/assets`의 `p2.webp`·`c1.webp`·`c1-mask.png`·`c1-shade.png`와 바이트 동일, 연필은 마스크 없는 이미지·색연필은 마스크+명암 이미지로 기존 `DoodleStationeryArt.Image` 경로에 연결.
+  - `realC1Mask_sixColorsTintCoreAndWholeBody_preservingShavedWoodAndShade`: 실제 C1 마스크·명암으로 기존 6색 합성 시 색소 심과 몸통 4개 높이(1/3·1/2·3/4·끝) 중앙이 모두 바뀌고 각각 6색이 구분됨, 마스크 밖(깎인 목재) 픽셀은 6색 모두 원본 그대로, 깎인 목재가 실제로 존재, 흰 심 밝음·검정 심 어두움, 같은 잉크에서 몸통 가장자리·중앙 밝기가 달라 명암층이 남음.
+- 실기기 QA 후속 신규·변경(같은 날):
+  - 신규 `ui/detail/DoodleWidthPreviewTest` **3건**: 굵기 견본 획이 칸 안(엽서 비율·굵은 형광펜 반폭 여유)에 가로 직선 한 획으로 놓임, 집은 필기구·잉크·굵기를 따름(연필 흑연색, 안 집으면 펜, 지우개는 회색 펜 띠, 칸별 고정 id), 패널이 엽서와 같은 `PostcardRenderSpec.drawDoodleStrokes`·`targetSize = postcardWidth`로 그리고 슬라이더가 없음·접근성 이름/선택(구조).
+  - 신규 `ui/detail/DoodleInkGradientBarTest` **5건**: 9개 잉크톤 정지점 순서(기존 빨강·남색 유지), 위치→색(정지점 정확·불투명·범위 밖/NaN 처리), 이웃 보간(검·흰 사이 회색), 색→위치 왕복, 끄는 동안이 아니라 손을 뗄 때만 `onColorSelected`로 확정·굵기 견본은 끄는 중 색을 따름(구조).
+  - `utils/DoodleStrokeTest`: 기존 `renderWidth_penAndDottedUseStoredWidthUnchanged`를 바뀐 규칙에 맞춰 `renderWidth_penUsesStoredWidth_dottedIsThinnerPenDash`(펜은 저장 굵기, 점선은 0.6배)로 고침(의도한 규칙 변경), 신규 `dottedDash_isShortPenDash_notRoundDot` **1건**(Cap.ROUND 보정 후 보이는 조각 = 굵기×3, 간격 = 굵기×1.5).
+- 최종 JVM XML **1448/1448**, **162 suites**, 실패·오류·skip **0**. source `@Test` **1448** / test 파일 **161** / helper **1**. 152일차 1437 + C1 2 + 굵기 견본 3 + 점선 1 + 그라데이션 바 5. `assembleDebug` 실제 실행·성공, `compileDebugAndroidTestKotlin` 실제 실행(컴파일만)·성공. instrumentation **21건/8파일 무변경·미실행**. Room schema **20 유지**.
+- 보호 범위의 한계: 작업대에 실제로 보이는 모습(가는 몸통 폭, 흰색 식별성, 앞판 가림), 견본 칸·바의 크기·터치감, 끄는 손맛, 점선의 펜 느낌, 하드웨어 필터링, 큰 글꼴은 JVM이 그리지 않아 실기기 QA 대상이야(이번 QA에서 사용자 확인). 점선 렌더 변경은 기존 점선 획에도 적용되는데, 실제 픽셀 결과는 자동 비교하지 않았어.
 
 ## 152일차 추가 — 낙서 문구류 작업대 UI (2026-12-04, `feature/day152-doodle-stationery-tray`)
 

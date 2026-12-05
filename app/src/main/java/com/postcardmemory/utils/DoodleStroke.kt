@@ -66,6 +66,13 @@ const val HIGHLIGHTER_WIDTH_MULTIPLIER = 1.9f
  */
 const val HIGHLIGHTER_NIB_SIZE_FACTOR = 0.82f
 
+/**
+ * 153일차: 점선은 같은 굵기 단계의 펜보다 가는 선(0.6배)으로 끊어 긋는다. 렌더 상수라
+ * 저장값은 그대로이고 예전 점선 획도 새 굵기·대시로 보인다. renderWidth에 들어가므로
+ * 지우개 판정도 같이 따라간다.
+ */
+const val DOTTED_WIDTH_FACTOR = 0.6f
+
 /** 엽서 기준 정규화 좌표. (0,0)=좌상단, (1,1)=우하단. */
 data class DoodlePoint(val x: Float, val y: Float)
 
@@ -87,6 +94,7 @@ val DoodleStroke.renderWidth: Float
     get() = when (tool) {
         DoodleTool.HIGHLIGHTER ->
             width.logicalWidth * HIGHLIGHTER_WIDTH_MULTIPLIER * HIGHLIGHTER_NIB_SIZE_FACTOR
+        DoodleTool.DOTTED -> width.logicalWidth * DOTTED_WIDTH_FACTOR
         else -> width.logicalWidth
     }
 

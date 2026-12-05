@@ -1,3 +1,103 @@
+# HANDOFF — 2026-12-05 153일차 실기기 QA 후속: 작업대 정리 · 굵기 견본 · 점선 대시 · 잉크 그라데이션 바 (사용자 만족 · PR 진행)
+
+- **승인·진행:** 수동 표준 모드, 피코. 사용자가 P2·C1 Debug APK 실기기 설치(데이터 보존 `install -r`)와 모바일 목업 서버를 승인했고, 실기기 확인 중 아래 수정을 직접 요청했어. 각 수정마다 전체 JVM·Debug APK 확인 뒤 같은 기기(SM-S936N, 승인된 실사용 기기)에 `install -r`로 다시 설치했고, 매번 처음 설치 시각이 그대로라 앱 삭제·데이터 초기화 없이 업데이트됐어. 사용자가 최종 결과에 "완전 만족"이라고 했고 commit·push와 이후 절차(PR·CI)를 승인했어. **main 병합은 별도 승인 대기.**
+- **QA 후속 수정(사용자 요청 순서):**
+  1. 작업대 뒷판 1dp 외곽선 제거("선으로 둘러싼 상자" 느낌). 앞판(펜 상자)은 유지. 작업대 아래 도구명 글자 줄 제거(이름은 접근성 설명으로만 남음). — `DoodleStationeryTray.kt`
+  2. 낙서 패널 "색상" 라벨 제거·색 선택을 위로 올려 스크롤 없이 굵기까지 보이게 함(위 여백 14+8 → 2dp, 색↔굵기 16 → 10dp). "연필은 흑연색" 라벨 문구도 함께 없어지고, 연필 선택 시 색 선택이 흐려지는 것으로 알림. — `DoodleDetailScreen.kt`
+  3. 굵기 슬라이더 → **획 견본 3칸**(가늘게·보통·굵게, 글자 없음, 선택은 아래 금색 점). 견본은 가로 직선 한 획을 엽서와 같은 `PostcardRenderSpec.drawDoodleStrokes`로, 집은 필기구·잉크로, `targetSize = 화면 속 엽서 폭`으로 그려 실제 굵기와 같음(지우개는 회색 띠, 안 집으면 펜). 처음엔 S자 물결이었는데 사용자 요청으로 직선으로 바꿈. — `DoodleDetailScreen.kt`, `DetailScreen.kt`(`previewTool`·`postcardWidthPx` 전달 2줄)
+  4. **점선 = 펜으로 끊어 그은 짧은 대시**: 이전엔 길이 0.1 + Cap.ROUND로 굵기만 한 동그란 점(간격 2.2배)이었어. 이제 굵기 = 펜의 0.6배(`DOTTED_WIDTH_FACTOR`, `renderWidth`에 들어가 지우개 판정도 같이 따라감), 보이는 조각 = 굵기×3·간격 = 굵기×1.5(`dottedDashIntervals`가 둥근 끝 보정). 사용자 선택으로 **기존 엽서의 점선도 새 모양으로 보임**(렌더 상수, 저장값·Room 무변경). 화면·저장/공유 exporter·굵기 견본이 같은 렌더러. — `PostcardRenderSpec.kt`, `DoodleStroke.kt`
+  5. 색 동그라미 6개 → **가로 잉크 그라데이션 바(연속 선택)**: 검·흰·빨(#B33A32)·주·노·초·파·남(#30415F)·보 잉크톤 9개 정지점을 같은 간격 sRGB 선형 보간. 높이 12dp 띠·터치 40dp, 손잡이 = 아이보리 테두리+현재 색. 끄는 동안 손잡이·굵기 견본만 바뀌고 손을 뗄 때(또는 탭) `onColorSelected`로 확정해 작업대 필기구를 그때 한 번만 다시 칠함. 연필 선택 시 비활성. 접근성: "잉크 색" 진행값·setProgress. — 신규 `DoodleInkGradientBar.kt`
+- **이미지 자원:** 늘지 않음. 앱은 원래 필기구마다 기본 이미지 1장(+마스크·명암층)에 고른 잉크를 실행 중 합성하는 구조라 연속 색도 자원 추가가 필요 없어. 색별 PNG는 연구 목업 폴더에만 있어.
+- **데이터·호환:** Room schema 20·저장 형식 무변경. 획 색은 원래 ARGB 하나로 저장돼 임의 색도 그대로 저장·복원됨. 예전 세피아(#704E38)·초록(#365C4A) 획은 원래 색 그대로 보이지만 새 바에 같은 색 정지점은 없어(가장 가까운 지점으로 손잡이 위치만 잡음). 도장과 공유하는 `sealInkColors`는 손대지 않아 도장 색은 그대로야.
+- **검증(로컬 실행):** 최종 전체 JVM XML **1448/1448·162 suites·실패/오류/skip 0**(152일차 1437 + C1 2 + 굵기 견본 3 + 점선 1 + 그라데이션 바 5; 점선 굵기 기존 테스트 1건은 의도한 규칙 변경으로 수정). 최종 Debug APK 빌드·`compileDebugAndroidTestKotlin` 실제 실행 성공. instrumentation 21건/8파일 무변경·미실행(CONDITIONAL/FORBIDDEN은 격리 환경 없음). TEST-COVERAGE-MAP 153일차 절 갱신.
+- **실기기 QA(사용자 확인):** P2·C1 외형, 작업대 정리, 스크롤 없이 굵기 보임, 견본 직선, 점선 펜 느낌, 그라데이션 바 모두 사용자 확인·만족. 저장·공유 결과의 별도 점검과 예전 점선 엽서의 새 모양 확인은 사용자 보고에 따로 언급되지 않아 **미확인**으로 둬. 성능(첫 로딩·메모리·프레임), 큰 시스템 글꼴, TalkBack 발화는 미측정이야.
+- **모바일 목업 서버:** 저장소 밖 임시 폴더의 Node 서버 1개가 Wi-Fi 내부 IPv4 **TCP 8150**에서 실행 중(8151 미사용). 제공 범위는 `day153-pencil-appearance/`·`day153-toolbar-layout/`의 html/css/js/json/png/webp와 두 목업이 참조하는 `day151-doodle-stationery/assets/b_eraser.webp` 1개뿐, 루트 302, 그 밖·상위 경로 404, 쓰기 405, `no-store`. 방화벽·외부 터널 변경 없음. 기능바 D/E 검토가 끝나 종료 지시를 받으면 PID·명령·포트 소유를 다시 확인한 뒤 그 서버만 끄고 8150 LISTEN 해제를 확인해.
+- **아직 결정 안 된 것:** 상단 기능바 기준안·D·E와 아이콘형·텍스트형 선택(목업 C1 통일 완료, 실제 Android 구현 없음).
+- **후속 후보(기록만, 승인 아님):**
+  - **다른 기능의 색 선택도 이번 잉크 그라데이션 바 방식으로 바꾸는 것을 검토할 수 있어**(사용자 요청 기록). 색 선택 UI가 있는 곳: 텍스트 스티커(`TextStickerDetailScreen.kt`), 라벨(`LabelStickerDetailScreen.kt`), 마스킹테이프(`MaskingTapeDetailScreen.kt`), 도장(`PostcardSealDetailScreen.kt`), 배경(`PostcardBackgroundPicker.kt`, 정사각 색 선택판은 그대로 둘지 따로 판단). 기능마다 정지점(잉크톤/종이톤)·흰색 허용 여부(도장은 흰 잉크를 신규 선택에서 뺀 이유가 있음)·저장값 호환·작업대/미리보기 재합성 비용을 먼저 조사해. 다른 꾸미기 영역으로 옮기는 건 새 문법 확정이라 영역별 정적 형태 승인부터 진행해.
+  - 젤리롤 같은 글리터 펜(반짝이 잉크·펜 일러스트·저장 질감).
+  - 기능바 D/E 선택 뒤 실제 구현.
+- **Git:** 브랜치 `feature/day153-pencil-art-toolbar-study`(main `cf0d343`에서 생성). 이 HANDOFF는 commit 전 작성이야. 포함: 앱 코드 6(`DoodleStationeryTray.kt`·`DoodleDetailScreen.kt`·신규 `DoodleInkGradientBar.kt`·`DetailScreen.kt`·`PostcardRenderSpec.kt`·`DoodleStroke.kt`), 테스트 4(`DoodleStationeryTrayTest`·신규 `DoodleWidthPreviewTest`·신규 `DoodleInkGradientBarTest`·`DoodleStrokeTest`), drawable 4, 연구 폴더 2(`day153-pencil-appearance/` 57파일 — 테스트가 C1·P2 원본을 읽음, `day153-toolbar-layout/` 16파일; 검증 캡처 PNG 36개(약 19MB)는 사용자 지시로 커밋에서 빼고 로컬에만 보존 — 목업 페이지는 캡처를 불러오지 않음), HANDOFF·TEST-COVERAGE-MAP. 기존 미추적 보호 자료는 stage하지 않아. PR 번호·최종 SHA·CI 결과는 대화 완료보고에 남겨.
+
+---
+
+# HANDOFF — 2026-12-05 153일차 마감 정정: 최종 P2·C1 앱 반영 · 기능바 목업 통일 (사용자 디자인 검토·실기기 설치 승인 대기)
+
+- **최종 외형:** 연필 **P2 천연 목재**, 색연필 **C1 전체 도장형**. 선택 경위: P2·C2 선택(STOP 3 비교) → C1 변경 → 다시 C2 지정(패코가 이 시점에 앱에 C2 반영) → 사용자 최종 정정으로 **C1 확정**. P1·P2·C1·C2 원본과 후처리·6색 합성 자료는 모두 보존했고, C2 연구 자원 해시도 변경 전과 같아.
+- **작업 분담·중단 경위:** 패코(Codex)가 앱 C2 반영·D/E 목업까지 마친 뒤 사용량 한도로 멈췄어. 피코(Claude Code)가 읽기 전용 조사로 상태를 확인한 뒤 사용자 승인으로 이어받았어. 이 조사에서 확인한 불일치: 패코 기록은 C2를 최종이라고 했지만 작업대 비교 목업(`tray-comparison.*`)은 C1 변경 때 바뀐 그대로 C1이었고, 기능바 목업은 C2를 참조했어.
+- **Android 실제 반영(미커밋):** `drawable-nodpi/doodle_tool_colored_pencil.webp`·`_mask.png`·`_shade.png` 3개를 `day153-pencil-appearance/assets/c1.webp`·`c1-mask.png`·`c1-shade.png` 복사본으로 교체(바이트 동일). 파일 이름과 `DoodleStationeryArt.Image(DoodleToolImageArt(base, mask, shade))` 연결은 그대로야. 연필 P2(`doodle_tool_pencil.webp`)와 펜·형광펜·점선·지우개 4종은 무변경. `DoodleStationeryTray.kt` 주석의 C2 → C1 1줄 정정. C1 표시 폭은 112×49/640 = 8.575dp(계산값). 작업대 148·기준선 17·앞판 30·상승 17·240ms·선택 정책·획 렌더러·Room schema 20·저장 형식은 diff 없음. 디버그 APK 안의 색연필 3개 자원도 C1 파일 크기(25,532/3,511/21,752 B)와 일치해.
+- **테스트(기존 신규 2건을 C1 기준으로 수정):** `pencilResources_matchApprovedP2C1_andUseExistingImagePath`(4자원 바이트·연결), `realC1Mask_sixColorsTintCoreAndWholeBody_preservingShavedWoodAndShade`(6색에서 심과 몸통 4개 높이 중앙이 모두 바뀌고 6색 구분, 깎인 목재 = 마스크 밖 픽셀 불변, 흰 심 밝음·검정 심 어두움, 몸통 가장자리·중앙 명암 차이 유지). C2의 "색 띠" 검사는 C1의 "몸통 전체 도장" 검사로 바꿨어.
+- **기능바 목업 외형 통일:** `day153-toolbar-layout/study.js`의 색연필 이미지 참조 2곳(c2 → c1)과 비율(50/640 → 49/640), `verify.cjs`의 C2 확인 2곳만 C1으로 바꿨어. 기준안·D 직조 라벨·E 주문서 집게 레이아웃·아이콘/텍스트형·기능 전환·선택 상태는 손대지 않았어. 재검증 뒤 색연필이 보이는 캡처 11장(기준·D·E 각각 390 낙서 아이콘/텍스트 2장과 360 큰 글꼴 1장, 아이콘/텍스트 비교 2장)이 갱신됐고 사진 화면 캡처 6장은 바이트 그대로야. `measurements.json`은 이전과 완전히 같아(높이·엽서 위치 판단 그대로). 작업대 비교 목업은 이미 C1이라 수정하지 않았어. D/E 최종 선택은 아직이고 실제 Android 기능바 구현은 안 했어.
+- **이번 검증(피코, 로컬 실행):**
+  - Gradle 9.9.1/Zulu 17 `--offline`: 대상 클래스 9/9 통과 뒤 전체 `testDebugUnitTest assembleDebug :app:compileDebugAndroidTestKotlin --rerun assembleDebugAndroidTest` **BUILD SUCCESSFUL**. 전체 JVM XML **1439/1439·160 suites·실패/오류/skip 0**(이번 실행, 이전 패코 1439는 C2 기준이었어). `testDebugUnitTest`·`packageDebug`·`assembleDebug` 실제 실행, `compileDebugAndroidTestKotlin` `--rerun`으로 실제 실행(컴파일만), `packageDebugAndroidTest`·`assembleDebugAndroidTest`는 입력이 같아 UP-TO-DATE. 리소스 병합은 직전 대상 클래스 실행에서 처리돼 전체 실행에선 UP-TO-DATE였어.
+  - 기능바 목업 `verify.cjs`(headless Chrome·file URL·서버 없음) **198/198 통과·오류 0·외부 요청 0**(이번 실행, 이전 198은 C2 기준).
+  - 보호 해시: SAFE 38/38, 기존 보호 48/48, 151일차 생성 원본 8/8, 153일차 생성 원본 4/4 일치. 151/152일차 추적 연구 71개 변경 0. `git diff --check` 통과. TCP 8150/8151 항목 없음. 설치·instrumentation 실행·새 CI·모바일 서버 없음.
+- **사용자 검토 자료:** `docs/ai/mockups/day153-pencil-appearance/tray-states.png`·`tray-six-colors.png`·`tray-mobile-390.png`(C1 작업대), `docs/ai/mockups/day153-toolbar-layout/index.html`(기준·D·E), `comparison-icons.png`·`comparison-text.png`, Debug APK `app/build/outputs/apk/debug/app-debug.apk`(빌드 산출물, 미설치).
+- **실기기 QA 필요(미실행):** C1 6색(특히 흰색) 식별성, P2·C1 가는 몸통 체감, 수납 시 앞판 가림·선택 17 상승·재터치 해제·빠른 교체, 큰 시스템 글꼴, 실제 그리기 색이 선택 잉크와 일치, 저장·공유 결과와 기존 엽서 회귀. 설치(`adb install -r`)는 별도 승인 뒤에만.
+- **미검증·위험:** C1·C2 가공 파일(WebP·마스크·6색 합성)은 파일 단위 기준 해시가 없어(보고서에는 픽셀 해시만) 원본 해시만 확인했어. 과거 연구 53개 해시, 첫 로딩·메모리·프레임 성능, 구버전 앱 재저장 시 신규 도구 유실, CONDITIONAL/FORBIDDEN instrumentation(격리 환경 없음)은 그대로 미검증이야.
+- **후속 연구 후보(기록만):** 젤리롤 같은 글리터 펜(반짝이 잉크·펜 일러스트·저장 질감). 오늘은 조사·이미지 제작·렌더러 구현을 하지 않았어.
+- **Git:** 브랜치 `feature/day153-pencil-art-toolbar-study`, HEAD `cf0d343`(= main = origin/main). 작업트리 미커밋(추적 변경: `DoodleStationeryTray.kt`·`DoodleStationeryTrayTest.kt`·`HANDOFF.md`·`TEST-COVERAGE-MAP.md`, 미추적: drawable 4개·`day153-pencil-appearance/`·`day153-toolbar-layout/`). stage·commit·push·PR·병합은 미승인·미실행.
+- **다음:** 사용자 디자인 검토(D/E 선택 포함)와 실기기 설치 승인 → 실기기 QA → 1단계 Git 승인. 기존 미추적 보호 자료는 stage 대상이 아니야.
+
+---
+
+# HANDOFF — 2026-12-05 153일차 후속: D/E 디자인 비교 완료 · Android 작업 피코 인계
+
+> **정정(같은 날 피코, 이후 기록):** 이 항목의 "C2 최종 지정"은 뒤이은 사용자 정정으로 **C1 전체 도장형이 최종**이 됐어. 앱·기능바 목업의 실제 반영 상태는 맨 위 항목을 기준으로 봐. 이 항목은 당시 패코 기록으로 보존해.
+
+- **현재 지시·STOP:** 사용자가 후속 지시에서 P2 천연 목재 연필·C2 부분 도장 색연필을 다시 최종 지정했어(앞선 P2·C1 선택보다 최신). 앱 반영과 디자인 목업을 승인한 뒤 사용량을 고려해 Android 작업은 피코로 이관, 패코는 디자인 연구만 마감하도록 변경했어. 분담 변경 뒤 앱 추가 수정 없음. **최종 상태: 디자인 비교 목업 완료 및 사용자 선택 대기 — STOP.** 설치·기능바 실제 Compose·커밋/푸시/PR/병합·모바일 서버는 미승인·미실행이야.
+- **Git·보존된 앱 작업:** `feature/day153-pencil-art-toolbar-study`, HEAD `cf0d3430f70af48fd014afb9bba73dc3292a2ab0`(시작 시 GitHub main과 일치). 브랜치는 승인 뒤 생성. 기존 미커밋 HANDOFF·연구 자료와 미추적 자료를 보존했어. 분담 변경 전에 이미 `DoodleStationeryTray.kt`의 P2/C2 연결·임시 Canvas/TemporaryPencil/TemporaryColoredPencil·그리기 helper 제거, drawable 4개 복사, `DoodleStationeryTrayTest.kt`에 2검사 추가까지 완료했어. 이 6개 앱/테스트/자원 파일은 **미커밋 상태로 그대로 인계**해. 피코는 새로 덮어쓰기보다 현재 diff를 먼저 검토해야 해. 선택/모션/renderer/저장/Room/Pager/DetailScreen/EditorBottomTabBar는 수정하지 않았어.
+- **피코용 확정 자원:** `docs/ai/mockups/day153-pencil-appearance/assets/`의 `p2.webp`(35×640, 고정 목재·흑연), `c2.webp`(50×640, 기본 이미지), `c2-mask.png`(50×640, 색 띠+심 alpha), `c2-shade.png`(50×640, 재질 명암). `originals/p2.png`·`originals/c2.png`는 보존 원본이며 앱에 원본 대형 이미지를 직접 넣지 않아. 실제 프롬프트는 generation.json, 처리/6색 근거는 asset-report.json·asset-verification.json. 기본 PNG는 동일 폴더 p2.png/c2.png이고 lossless WebP와 보이는 RGB/alpha 동등 검증 완료야.
+- **현재 앱 복사 경로:** `app/src/main/res/drawable-nodpi/doodle_tool_pencil.webp`, `doodle_tool_colored_pencil.webp`, `doodle_tool_colored_pencil_mask.png`, `doodle_tool_colored_pencil_shade.png`. 위 4개는 연구 자원과 바이트 동일(신규 JVM 검사로 확인). P2는 `DoodleToolImageArt(base)`만, C2는 `DoodleToolImageArt(base, mask, shade)`를 `DoodleStationeryArt.Image`로 연결했어. 마스크/명암 크기 일치·inScaled=false·기존 compositeDoodleToolInk 경로 유지. C2 흰색을 더 진하게 하거나 띠를 수정하지 않았어.
+- **표시 수치·보호값:** 두 도구 높이 112dp, 이미지 비율 유지로 P2 폭 6.125dp/C2 폭 8.75dp. 본체 148dp·하단기준 17dp·앞판 30dp·상승 17dp·240ms·선택없음 초기/재터치 해제·기존 순서 유지. 0.7배는 기존 수치에 반영돼 있으므로 다시 곱하지 않아. 연필 C/농도 0.90/#3B3F45, 색연필 C/0.74, 질감 0.85·512 A8, 형광펜+18°/82%, schema 20·저장 형식·획 시작 속성 고정 무변경.
+- **이미 실행한 앱 검증(로컬 실행·성공):** 분담 변경 전에 시작한 Gradle 9.9.1/Zulu17의 `testDebugUnitTest assembleDebug assembleDebugAndroidTest --no-daemon --max-workers=1 --offline --console=plain`이 변경 후 정상 종료했어(BUILD SUCCESSFUL,80 tasks/22 executed). 전체 JVM XML **1439/1439·160 suites, 실패/오류/skip0**. Debug APK 빌드 성공, `compileDebugAndroidTestKotlin` 실제 실행·instrumentation 컴파일 성공. 기기 테스트 실행 아님. 신규 2검사는 4자원 바이트·리소스 연결, 실제 C2 마스크로 6색 심/띠 차이·마스크 밖 목재/아이보리 불변을 보호해. wrapper bat가 저장소에 없어 첫 호출은 도구환경 실패였고 설치돼 있던 같은 Gradle 9.9.1로 검증했어. 새 의존성·버전·빌드설정 변경 없음.
+- **피코가 이어 확인할 부분:** Android 추가 수정은 분담 변경 뒤 중단했으므로 `TEST-COVERAGE-MAP.md`의 153일차 갱신은 **아직 안 했어**(JVM 1437→1439·기존 테스트 파일 1개에 2검사 추가; 피코 마감 항목). 소스 @Test 1439/159파일, instrumentation 21/8파일. 설치는 별도 승인 뒤에만. C2 흰색 식별성·P2 가는 몸통·앞판 가림/선택/빠른교체·6색·실제 하드웨어 필터링/큰시스템글꼴·저장/공유 일치·기존엽서 회귀는 실기기 QA 미실행이야. 최초 로딩/메모리/프레임 성능, 구버전 재저장 도구 유실, 과거 연구 53개 해시 미확인 유지. CONDITIONAL/FORBIDDEN instrumentation은 격리 환경이 없어 실행 불가, emulator 미사용.
+- **디자인 산출물:** `docs/ai/mockups/day153-toolbar-layout/index.html`·study.css·study.js에 현재 하단 기준안/D 상단 직조/E 상단 주문서집게를 한 시안씩 크게 비교하도록 만들었어. 아이콘 유지/텍스트 중심 전환(D/E),7기능과 순서,7개 편집 패널·하위 선택·상태 유지·조준취소, 하단 P2/C2 6종 작업대·6색·17상승/재터치·240ms를 재현해. 기존 행동바 아래 상단 기능줄, 기존 행동바는 위치 유지·오작동 방지 비활성 표시야. 목업에는 저장·실제 낙서 renderer가 없으며 앱과 연결되지 않아. A/B/C와 글리터 연구는 제작하지 않았어.
+- **재사용·표현:** 기존 editor_cutout 7개를 앱과 같은 alpha>16 bbox로 crop하고 기존 종이 texture를 복사했어(asset-sources.json·prepare-assets.cjs). 필기구는 기존 153일차 P2/C2와 151일차 B 자원/색 합성 미리보기를 참조해. 신규 이미지 생성·중복 재질 조사 없음. D는 상단 봉제 띠/박음질/직조/천 끝·선택 4하강, E는 금속레일/소형집게/접힌 종이표·선택 5하강 구조, 흔들림 없음. 메인 선택 140ms·Reduced Motion/키보드 즉시, 작업대 240ms는 보호. 신규 Markdown 없음.
+- **디자인 검증(로컬 실행):** `verify.cjs`로 headless Chrome/file URL/서버 없이 **198검사 통과·런타임/리소스 오류 0·외부HTTP요청 0**, verification.json·measurements.json 저장. 360/390/412 폭×기준/D/E×아이콘/텍스트의 7탭,150/200% 글꼴, 키보드 좌우·Home·End 키, 선택정보·조준취소·탭왕복 도구/잉크 유지,6색·P2/C2 자원·17상승·Reduced Motion을 확인했어. 390폭 사진/낙서 화면 12장과 360폭 큰글꼴 3장, 아이콘/텍스트 비교 2장을 직접 시각 확인했어. Android dp·TalkBack 발화·실기기 QA로 확대하지 않아. fontconfig 캐시 권한 경고는 설정 변경 없이 보존했고 한국어 표시 확인했어.
+- **측정·판단:** 390×844/낙서/기본글꼴 모델에서 엽서는 모두 280×280. 기준안 상단 0+하단 238=238px(28.2%), D아이콘 72+176=248(29.4%), D텍스트 60+176=236(28.0%), E아이콘 84+176=260(30.8%), E텍스트 72+176=248(29.4%). 공통 행동바 56·상태줄 24·하단시스템 24는 합계에서 제외했고 화면전체 844를 분모로 썼어. 엽서 top은 기준 88→D아이콘 160/D텍스트 148/E아이콘 172/E텍스트 160. **상단 이동은 엽서를 60~84 아래로 밀며 공간 절약을 보장하지 않아.** D텍스트가 현재 가장 조용하고 부담이 적다는 제안, 사용자 선택 아님. E는 집게구조가 선명하나 더 무거워. 큰글꼴/740높이에서는 이름 줄바꿈과 편집영역 세로스크롤이 필요하며 고정엽서와 패널 접근성의 균형은 후속 판단이야(목업은 엽서를 줄이지 않고 스크롤 허용).
+- **종료 보호·범위:** SAFE 38/38·기존 보호 48/48·기존 생성원본 8/8·신규 생성원본 4/4 SHA256 일치, 기존 151/152연구 71개와 renderer/data/schema/DetailScreen/EditorBottomTabBar diff 없음. 기존 미추적 자료 보존,`git diff --check` 통과. 현재 새로 추가된 것은 앱 4리소스·연구폴더이며 추적 변경은 작업대/테스트/HANDOFF뿐이야. 설치·instrumentation 실행·새 CI·서버 없음, TCP 8150/8151 항목 없음. 자동 검증 성공은 사용자 QA·설치/Git 승인 아님.
+- **후속 메모만:** 젤리롤/글리터 펜·반짝이 잉크·제품 일러스트·저장 질감은 후보로만 남겨. 조사·생성·구현하지 않았어. 다음은 사용자 디자인 선택과 피코의 보존된 Android diff 인수야.
+
+---
+
+# HANDOFF — 2026-12-05 153일차 선택 변경: P2·C1 (STOP 3 앱 교체 승인 대기)
+
+- 사용자가 색연필을 C2에서 **C1 전체 도장형**으로 변경했어. 연필은 P2 유지. 아래 P2·C2 비교는 변경 전 이력이야.
+- 기존 `mockups/day153-pencil-appearance/tray-comparison.html`·JS와 검증 스크립트의 이미지 연결·표기·비율을 C1로 바꿨어. 높이112·기준선17·작업대148·앞판30·상승17·240ms·도구 순서와 선택 정책은 그대로야. C1 비율49/640으로 표시 폭은8.575(브라우저px, Android실측 아님). 기존 C1 6색 자원을 재사용하고 생성 원본은 변경하지 않았어.
+- 비교 PNG·검증 JSON을 최신 P2·C1로 갱신했고 브라우저35검사 통과·오류0을 확인했어. C1은 몸통 전체와 심이6색으로 연동돼 C2보다 색 식별 면적이 넓어. 실제 앱 교체 예상4자원은 이제 P2기본WebP+C1기본WebP/마스크PNG/명암PNG야. 앱·기능바·서버·Git 변경은 여전히 미승인.
+
+---
+
+# HANDOFF — 2026-12-05 153일차 추가: P2·C2 6종 작업대 비교 (STOP 3 앱 교체 승인 대기)
+
+- **승인·범위:** 사용자가 연필 P2·색연필 C2를 선택하고 STOP 3 비교 목업을 승인했어. 현재 확정 작업대·도구 순서·본체148/기준선17/앞판30/상승17/240ms는 유지, 표시 크기·기준선도 조정하지 않았어. 실제 앱 리소스 교체·기능바·모바일 서버·Git 변경은 미승인이고 수행하지 않았어.
+- **산출물:** 기존 `mockups/day153-pencil-appearance/`에 `tray-comparison.html`·CSS·JS, B 제품 3종×6색의 연구용 합성 자원18개와 준비 스크립트, 브라우저 검증 스크립트·JSON, 상태·6색·390폭 비교 PNG를 추가했어. 임시 외형은 현재 Compose의 도형·색·폭8 수치를 Canvas로 재현했고 P2/C2는 STOP 2 자원을 그대로 참조해. 새 Markdown·새 이미지 생성·기존 연구 원본 수정 없음.
+- **비교 동작:** 처음 선택 없음, 도구 한 개 선택·재터치 해제·교체, 외형 전환 시 선택/잉크/엽서 위치 유지. 기존 순서(펜/형광펜/점선/연필/색연필/지우개). 연필 선택 시 팔레트 비활성·흑연 고정, 색연필은 기존6색. 키보드 버튼 조작·선택 semantics·Reduced Motion 지원. 전체 앱·그리기·저장·메인 기능바를 구현한 목업이 아니라 작업대 발췌야.
+- **조사·판단:** 높이112·기준선17·앞판30이면 수납 상태에서 아래13이 가려져99가 보이고, 선택 시17 상승하여 몸체 전체와 앞판 사이4가 드러나. P2 표시 폭은112×35/640=6.125, C2는112×50/640=8.75(브라우저 px 재현 값이며 Android 실측 아님). P2는 임시8보다 가늘지만 천연 목재색과 심으로 구분돼. C2 색 띠·목재·심은 수납 상태에서도 노출되고 선택 시 아래 아이보리 몸통이 더 드러나. B4종의 정면·상단 조명·재질 표현과 함께 비교했으며 현재 크기·기준선 유지 권장. 흰색은 아이보리와 가까워 다른5색보다 색 구분이 약하지만 심·색 띠 경계·명암은 남아. 실기기 가독성은 미확인.
+- **로컬 자동검증(실행):** headless desktop Chrome에서 file URL로 열어35개 검사 통과, 런타임/리소스 오류0·HTTP 요청0. 360/390/412 브라우저 폭에서 본체148·앞판30·동일 엽서 위치·6칸48 이상·240ms·가로 넘침 없음, 두 외형의 연필/색연필17상승·재터치 해제·한 개 선택,6색 자원 전환, 모드 변경 상태 유지,40회 빠른 전환, 키보드,150/200% 도구 이름·Reduced Motion 확인. 최초 좌표 검사는 브라우저 자동 스크롤을 상승량에 섞어 실패했고 작업대 상대좌표로 고쳤어(test infrastructure). 초기 캡처의 페이지/뷰포트 좌표 혼동은 요소 캡처로 수정했고 최종 PNG를 직접 확인했어. Fontconfig 캐시 권한 경고는 설정 변경 없이 보존, 최종 한국어 표시 확인.
+- **보호·검증 구분:** SAFE38/38·기존 보호48/48·기존 생성 원본8/8·신규 생성 원본4/4 해시 일치, 앱·151/152일차 연구 경로 diff 없음. Room20·렌더러·저장형식·실제 도구 선택 정책 무변경. Android JVM/APK/instrumentation 컴파일은 앱 무변경이라 불필요·미실행, 실사용기기 instrumentation·감각QA 미실행, CONDITIONAL/FORBIDDEN은 격리환경 부재로 실행 불가. 신규CI 실행 없음. TCP8150/8151 항목 없음. 브라우저 px·글꼴확대·접근성 속성 검사를 Android dp·시스템 글꼴·TalkBack 실기기 통과로 확대하지 않아. 과거53해시·최초로딩/메모리/성능·구버전 호환성 미검증 유지.
+- **실제 교체 예상 범위(미승인):** drawable-nodpi에 P2 기본WebP, C2 기본WebP+마스크PNG+명암PNG 총4자원 복사, DoodleStationeryTray.kt의 두 도구를 기존 DoodleStationeryArt.Image/DoodleToolImageArt 경로에 연결. 높이112·비율유지·기준선17과 기존 합성기를 그대로 사용 가능할 것으로 판단해. renderer/Room/직렬화/Pager/선택정책 변경 불필요. 구현 승인 후 전체JVM·Debug APK·instrumentation 컴파일·보호자료 확인, 설치와 실기기QA는 별도승인. 현재 main cf0d343 유지, branch/stage/commit/push/PR/병합 없음.
+- **다음:** STOP 3 — 사용자가 수납·선택·6색 비교를 검토하고 실제 이미지 교체 여부를 승인하기 전 앱 변경하지 않아. 기능바 D/E는 기존 연구계획 상태 그대로야.
+
+---
+
+# HANDOFF — 2026-12-05 153일차: 연필·색연필 외형 4안 제작 (STOP 2 사용자 선택 대기)
+
+- **승인·범위:** 수동 표준 모드, 패코(Codex). STOP 1 조사 뒤 사용자가 P1·P2·C1·C2 생성·후처리 비교를 승인했어. 실제 작업대 적용 목업(STOP 3), 앱 구현·설치·서버·Git 변경은 미승인. 상단 기능바 D·E는 연구 계획만 추가하며 A·B·C를 폐기하지 않아.
+- **Git 기준:** `main` HEAD·로컬 origin/main·GitHub main `cf0d3430f70af48fd014afb9bba73dc3292a2ab0`. STOP 1 GitHub 읽기 조회에서 PR #47·#48·#49 병합, 열린 PR 없음, main Android CI #209 성공 확인(이 실행의 JVM·APK·instrumentation 컴파일 단계는 생략). 아래 152일차 PR 대기 표현은 당시 기록이야. 이번 브랜치·stage·commit·push·PR·병합 없음, 기존 미추적 보존.
+- **산출물:** `docs/ai/mockups/day153-pencil-appearance/`에 원본 PNG 4개, 실제 프롬프트·도구·원본 파일명을 담은 `generation.json`, 640px 높이 표시용 PNG·Lossless WebP, C1/C2 마스크·명암층·6색 합성 12개, 비교 PNG 4개, 재현 스크립트 2개·검증 JSON 2개를 보존했어. 신규 Markdown 없음. 원본·가공·검증은 재현 비용이 높은 승인된 연구 산출물이야.
+- **제작:** 내장 image_gen 실제 생성 4회 성공. P1 아이보리 육각+은색 띠+크림 지우개, P2 천연 나무 육각, C1 원형 전체 도장, C2 아이보리 육각+넓은 상단 색 띠. 모두 위쪽 촉·정투영·B 제품 일러스트·투명 배경. 원본은 무변경 복사 보존. 원본 주변 반투명 번짐은 기존 alpha 96..240 정리·최대 연결 실루엣+1px 가장자리 방식으로 제거했어. 비율 유지·하단 기준 정렬. 표시용 폭×높이는 P1 34×640, P2 35×640, C1 49×640, C2 50×640. 앱 높이·작업대 크기를 바꾸지 않았어.
+- **색상:** C1 몸통+심, C2 색 띠+심만 기존 6색(#252525/#B33A32/#30415F/#704E38/#365C4A/#FFFFFF)으로 합성. 기존 multiply/mask 합성 경로 재사용, 명암층은 신규 회색 재질의 밝기를 95백분위 기준으로 정규화하고 diffuse 0.55+0.45×비율로 완화해 재질의 면을 보존했어. 목재·고정 아이보리는 마스크 밖. 흑연 연필은 고정색. 실제 앱 합성기·renderer 변경 없음.
+- **검증:** 연구 스크립트 실행 통과 — 원본 보고 해시 4/4, 높이 640, PNG/WebP 보이는 RGB·alpha 차이 0(완전 투명 픽셀의 숨은 RGB 정규화 차이는 구분), 마스크 alpha 넘침 0, C1/C2 각각 6색 구분, 12색 합성 모두 마스크 밖 픽셀 변경 0. 아이보리·어두운 배경 6색, 확대·112px 축소, 기존 B 4종과 같은 기준선 비교 PNG를 직접 확인했어. 112px 브라우저 비교는 Android dp·실기기 검증이 아니야. Fontconfig 쓰기 불가 캐시 경고는 있었지만 비교 이미지 생성·한국어 표시를 확인했고 설정을 변경하지 않았어.
+- **제안·미확정:** P1+C2는 아이보리 계열 조화, P2+C1은 목재·전체 색상 식별성에 강점. 사용자 선택 전 최종 외형 확정 아님. P1 하단 금속·지우개가 앞판에 가려지는 정도, P1/P2가 임시 8dp보다 가늘게 보이는 점, C1 색 면적과 C2 흰색 띠 식별성은 STOP 3 작업대에서 재검토해야 해. 6종 작업대 적용 목업은 아직 제작하지 않았어.
+- **상단 기능바 연구 계획:** D 직조 라벨(직각 천·절제된 직조·봉제선·기능 이름), E 주문서 집게(얇은 레일/줄·작은 집게·개별 종이표)를 후보에 추가. 기존 상단 행동바를 보호하고 그 아래 별도 7기능 줄을 두는 구성을 우선 비교 제안하되 위치·형태 미확정. 아이콘 유지형/텍스트 중심형, 하단 기준안 대비 상단·하단 합계 높이와 엽서 크기·위치, 큰 글꼴·48dp 터치·TalkBack·Reduced Motion을 비교할 계획이야. 낙서 작업대·개별 편집 도구는 하단 유지, Pager/currentPage·기존 조준 취소·하위 상태 유지 정책 보호. 단순 상단 이동은 총 사용 가능 공간 증가를 보장하지 않아. 실제 수정 예상은 EditorBottomTabBar 시각·semantics, DetailScreen 배치·인셋·미리보기 상단 여백·하단 여백·알림 위치 검토이며 현재 수정 없음. 147일차 거부된 작업대 창은 재도입하지 않아.
+- **검증 구분·남은 위험:** 로컬 연구 자원 자동검증 실행, Android JVM·APK·instrumentation 컴파일은 앱 무변경이라 불필요·미실행. 실사용 기기 instrumentation·감각 QA 미실행, CONDITIONAL/FORBIDDEN은 격리 환경 부재로 실행 불가. 신규 GitHub Actions CI 실행 없음. 과거 연구 해시 53개, 이미지 첫 로딩·메모리·렌더 성능, 이전 버전 재저장 신규 도구 유실 문제는 미검증 그대로야. Room20·낙서 렌더러·저장 형식·기존 앱 리소스·사용자 데이터 변경 없음. 모바일 서버 실행 없음.
+- **종료 보호 확인:** SAFE38/38·기존 미추적 보호48/48·151일차 생성 원본8/8 기존 SHA-256 일치, 이전 연구 71개와 앱 경로 diff 없음. `git diff --check` 통과. 변경 범위는 신규 연구 폴더 37파일과 기존 HANDOFF 기록뿐이고 TCP8150/8151 항목 없음. 과거 해시53개 기준을 새로 만들지 않았어.
+- **다음:** STOP 2 — 사용자가 연필 P1/P2와 색연필 C1/C2를 선택하면 승인 범위의 다음 단계를 정해. D/E는 계획 제안 상태이며 상단 구조·모든 후보 제작·실제 Compose 변경 승인이 아니야. 패코 단독으로 진행 가능, 피코 분담 필수 아님.
+
+---
+
 # HANDOFF — 2026-12-04 152일차 추가: 낙서 문구류 작업대 UI 이식 (STOP 12 실기기 QA 통과 · PR 진행)
 
 - **진행:** 수동 표준 모드, 피코. 브랜치 `feature/day152-doodle-stationery-tray`(main `5b020fc`에서 생성). 실기기 QA 통과 뒤 사용자 승인으로 커밋·푸시·PR 진행.

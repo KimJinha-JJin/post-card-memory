@@ -1,0 +1,484 @@
+{
+  "pass": true,
+  "environment": "Headless desktop Chrome, file URL, no server. Browser px simulation only; no Android device/TalkBack verification.",
+  "checks": [
+    {
+      "name": "initial no selection",
+      "pass": true
+    },
+    {
+      "name": "fixed geometry 360",
+      "pass": true,
+      "detail": {
+        "card": {
+          "x": 52,
+          "y": 505.28125,
+          "w": 256,
+          "h": 256
+        },
+        "tray": {
+          "x": 6,
+          "y": 781.28125,
+          "w": 348,
+          "h": 148
+        },
+        "front": {
+          "x": 8,
+          "y": 899.28125,
+          "w": 344,
+          "h": 30
+        },
+        "slots": [
+          {
+            "id": "pen",
+            "x": 8,
+            "y": 781.28125,
+            "w": 57.328125,
+            "h": 148,
+            "art": {
+              "x": 33.25,
+              "y": 800.28125,
+              "w": 6.8125,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "highlighter",
+            "x": 65.328125,
+            "y": 781.28125,
+            "w": 57.34375,
+            "h": 148,
+            "art": {
+              "x": 84.90625,
+              "y": 814.28125,
+              "w": 18.1875,
+              "h": 98
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "dotted",
+            "x": 122.671875,
+            "y": 781.28125,
+            "w": 57.328125,
+            "h": 148,
+            "art": {
+              "x": 147.390625,
+              "y": 800.28125,
+              "w": 7.875,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "pencil",
+            "x": 180,
+            "y": 781.28125,
+            "w": 57.34375,
+            "h": 148,
+            "art": {
+              "x": 205.609375,
+              "y": 800.28125,
+              "w": 6.125,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "colored",
+            "x": 237.34375,
+            "y": 781.28125,
+            "w": 57.328125,
+            "h": 148,
+            "art": {
+              "x": 261.71875,
+              "y": 800.28125,
+              "w": 8.5625,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "eraser",
+            "x": 294.671875,
+            "y": 781.28125,
+            "w": 57.328125,
+            "h": 148,
+            "art": {
+              "x": 311.265625,
+              "y": 849.28125,
+              "w": 24.140625,
+              "h": 63
+            },
+            "motion": "0.24s"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no horizontal overflow 360",
+      "pass": true
+    },
+    {
+      "name": "same postcard and tray on comparison 360",
+      "pass": true
+    },
+    {
+      "name": "fixed geometry 390",
+      "pass": true,
+      "detail": {
+        "card": {
+          "x": 55,
+          "y": 505.28125,
+          "w": 280,
+          "h": 280
+        },
+        "tray": {
+          "x": 6,
+          "y": 805.28125,
+          "w": 378,
+          "h": 148
+        },
+        "front": {
+          "x": 8,
+          "y": 923.28125,
+          "w": 374,
+          "h": 30
+        },
+        "slots": [
+          {
+            "id": "pen",
+            "x": 8,
+            "y": 805.28125,
+            "w": 62.328125,
+            "h": 148,
+            "art": {
+              "x": 35.75,
+              "y": 824.28125,
+              "w": 6.8125,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "highlighter",
+            "x": 70.328125,
+            "y": 805.28125,
+            "w": 62.34375,
+            "h": 148,
+            "art": {
+              "x": 92.40625,
+              "y": 838.28125,
+              "w": 18.1875,
+              "h": 98
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "dotted",
+            "x": 132.671875,
+            "y": 805.28125,
+            "w": 62.328125,
+            "h": 148,
+            "art": {
+              "x": 159.890625,
+              "y": 824.28125,
+              "w": 7.875,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "pencil",
+            "x": 195,
+            "y": 805.28125,
+            "w": 62.34375,
+            "h": 148,
+            "art": {
+              "x": 223.109375,
+              "y": 824.28125,
+              "w": 6.125,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "colored",
+            "x": 257.34375,
+            "y": 805.28125,
+            "w": 62.328125,
+            "h": 148,
+            "art": {
+              "x": 284.21875,
+              "y": 824.28125,
+              "w": 8.5625,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "eraser",
+            "x": 319.671875,
+            "y": 805.28125,
+            "w": 62.328125,
+            "h": 148,
+            "art": {
+              "x": 338.765625,
+              "y": 873.28125,
+              "w": 24.140625,
+              "h": 63
+            },
+            "motion": "0.24s"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no horizontal overflow 390",
+      "pass": true
+    },
+    {
+      "name": "same postcard and tray on comparison 390",
+      "pass": true
+    },
+    {
+      "name": "fixed geometry 412",
+      "pass": true,
+      "detail": {
+        "card": {
+          "x": 57.203125,
+          "y": 505.28125,
+          "w": 297.59375,
+          "h": 297.59375
+        },
+        "tray": {
+          "x": 6,
+          "y": 822.875,
+          "w": 400,
+          "h": 148
+        },
+        "front": {
+          "x": 8,
+          "y": 940.875,
+          "w": 396,
+          "h": 30
+        },
+        "slots": [
+          {
+            "id": "pen",
+            "x": 8,
+            "y": 822.875,
+            "w": 66,
+            "h": 148,
+            "art": {
+              "x": 37.59375,
+              "y": 841.875,
+              "w": 6.8125,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "highlighter",
+            "x": 74,
+            "y": 822.875,
+            "w": 66,
+            "h": 148,
+            "art": {
+              "x": 97.90625,
+              "y": 855.875,
+              "w": 18.1875,
+              "h": 98
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "dotted",
+            "x": 140,
+            "y": 822.875,
+            "w": 66,
+            "h": 148,
+            "art": {
+              "x": 169.0625,
+              "y": 841.875,
+              "w": 7.875,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "pencil",
+            "x": 206,
+            "y": 822.875,
+            "w": 66,
+            "h": 148,
+            "art": {
+              "x": 235.9375,
+              "y": 841.875,
+              "w": 6.125,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "colored",
+            "x": 272,
+            "y": 822.875,
+            "w": 66,
+            "h": 148,
+            "art": {
+              "x": 300.71875,
+              "y": 841.875,
+              "w": 8.5625,
+              "h": 112
+            },
+            "motion": "0.24s"
+          },
+          {
+            "id": "eraser",
+            "x": 338,
+            "y": 822.875,
+            "w": 66,
+            "h": 148,
+            "art": {
+              "x": 358.9375,
+              "y": 890.875,
+              "w": 24.140625,
+              "h": 63
+            },
+            "motion": "0.24s"
+          }
+        ]
+      }
+    },
+    {
+      "name": "no horizontal overflow 412",
+      "pass": true
+    },
+    {
+      "name": "same postcard and tray on comparison 412",
+      "pass": true
+    },
+    {
+      "name": "temporary pencil rises 17 and single selection",
+      "pass": true,
+      "detail": {
+        "beforeRelativeY": 19,
+        "afterRelativeY": 2.00347900390625
+      }
+    },
+    {
+      "name": "temporary pencil second tap deselects",
+      "pass": true
+    },
+    {
+      "name": "temporary colored rises 17 and single selection",
+      "pass": true,
+      "detail": {
+        "beforeRelativeY": 19,
+        "afterRelativeY": 2.00396728515625
+      }
+    },
+    {
+      "name": "temporary colored second tap deselects",
+      "pass": true
+    },
+    {
+      "name": "product pencil rises 17 and single selection",
+      "pass": true,
+      "detail": {
+        "beforeRelativeY": 19,
+        "afterRelativeY": 2.00421142578125
+      }
+    },
+    {
+      "name": "product pencil second tap deselects",
+      "pass": true
+    },
+    {
+      "name": "product colored rises 17 and single selection",
+      "pass": true,
+      "detail": {
+        "beforeRelativeY": 19,
+        "afterRelativeY": 2.00360107421875
+      }
+    },
+    {
+      "name": "product colored second tap deselects",
+      "pass": true
+    },
+    {
+      "name": "colored pencil black",
+      "pass": true
+    },
+    {
+      "name": "colored pencil red",
+      "pass": true
+    },
+    {
+      "name": "colored pencil navy",
+      "pass": true
+    },
+    {
+      "name": "colored pencil sepia",
+      "pass": true
+    },
+    {
+      "name": "colored pencil green",
+      "pass": true
+    },
+    {
+      "name": "colored pencil white",
+      "pass": true
+    },
+    {
+      "name": "graphite pencil disables color changes",
+      "pass": true
+    },
+    {
+      "name": "mode preserves state",
+      "pass": true
+    },
+    {
+      "name": "rapid switching settles single selection",
+      "pass": true
+    },
+    {
+      "name": "keyboard deselects",
+      "pass": true
+    },
+    {
+      "name": "keyboard selects",
+      "pass": true
+    },
+    {
+      "name": "large labels no horizontal overflow 1.5",
+      "pass": true
+    },
+    {
+      "name": "large labels no horizontal overflow 2",
+      "pass": true
+    },
+    {
+      "name": "reduced motion no transition",
+      "pass": true
+    },
+    {
+      "name": "all images loaded",
+      "pass": true
+    },
+    {
+      "name": "no runtime or resource errors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "no network requests",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "external": []
+}

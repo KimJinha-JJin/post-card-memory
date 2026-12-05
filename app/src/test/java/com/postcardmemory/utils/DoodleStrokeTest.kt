@@ -199,12 +199,26 @@ class DoodleStrokeTest {
     }
 
     @Test
-    fun renderWidth_penAndDottedUseStoredWidthUnchanged() {
-        listOf(DoodleTool.PEN, DoodleTool.DOTTED).forEach { tool ->
-            DoodleStrokeWidth.entries.forEach { width ->
-                val stroke = sampleStroke().copy(tool = tool, width = width)
-                assertEquals(width.logicalWidth, stroke.renderWidth)
-            }
+    fun renderWidth_penUsesStoredWidth_dottedIsThinnerPenDash() {
+        DoodleStrokeWidth.entries.forEach { width ->
+            assertEquals(width.logicalWidth, sampleStroke().copy(tool = DoodleTool.PEN, width = width).renderWidth)
+            // 153일차: 점선은 펜의 0.6배 굵기(저장값은 그대로, 렌더·지우개 판정만).
+            assertEquals(
+                width.logicalWidth * 0.6f,
+                sampleStroke().copy(tool = DoodleTool.DOTTED, width = width).renderWidth,
+                0.001f
+            )
+        }
+    }
+
+    @Test
+    fun dottedDash_isShortPenDash_notRoundDot() {
+        // Paint는 Cap.ROUND라 조각 양끝이 굵기/2씩 늘어난다 → 보이는 조각 = on + w, 보이는 간격 = off - w.
+        listOf(9.6f, 18f, 30f).forEach { w ->
+            val (on, off) = PostcardRenderSpec.dottedDashIntervals(w).let { it[0] to it[1] }
+            assertEquals("보이는 조각 = 굵기×3", w * 3f, on + w, 0.001f)
+            assertEquals("보이는 간격 = 굵기×1.5", w * 1.5f, off - w, 0.001f)
+            assertTrue("동그란 점이 아니라 길쭉한 조각", on + w > 2f * w)
         }
     }
 

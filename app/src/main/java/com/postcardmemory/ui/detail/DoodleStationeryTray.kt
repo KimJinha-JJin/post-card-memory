@@ -8,7 +8,6 @@ import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -23,7 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -37,11 +35,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -50,22 +44,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.postcardmemory.R
 import com.postcardmemory.ui.gallery.rememberSystemReducedMotion
 import com.postcardmemory.utils.DoodleStrokeWidth
 import com.postcardmemory.utils.DoodleTool
-import com.postcardmemory.utils.PENCIL_GRAPHITE_ARGB
 import com.postcardmemory.utils.doodleStrokeColorFor
 
 /*
  * 152일차: 낙서 도구 선택 = 문구류 작업대(151·152일차 연구 목업 storage-depth "수정 구조" +
  * B 제품 일러스트). 목업 px 값을 0.7배로 줄여 옮겼다(작업대 210→148, 펜 160→112, 상승 24→17).
- * 작업대 크기는 실기기 QA 뒤 확정한다. 연필·색연필 외형은 임시 벡터 그림이고, 최종 이미지가
- * 오면 [DoodleStationeryArt.Image]로 바꾸면 된다.
+ * 작업대 크기는 152일차 실기기 QA에서 확정했다. 153일차 연필 P2·색연필 C1도 같은
+ * [DoodleStationeryArt.Image] 경로로 표시하며 작업대 수치와 선택 정책은 유지한다.
  */
 
 /** 이미지형 필기구 자원. 마스크가 있으면 그 부분이 현재 잉크 색으로 칠해진다(명암층 곱하기). */
@@ -77,9 +68,6 @@ internal data class DoodleToolImageArt(
 
 internal sealed interface DoodleStationeryArt {
     data class Image(val art: DoodleToolImageArt) : DoodleStationeryArt
-    /** 최종 이미지 전 임시 벡터 외형. */
-    data object TemporaryPencil : DoodleStationeryArt
-    data object TemporaryColoredPencil : DoodleStationeryArt
 }
 
 internal data class DoodleStationeryTool(
@@ -114,8 +102,20 @@ internal val DOODLE_STATIONERY_TOOLS: List<DoodleStationeryTool> = listOf(
             DoodleToolImageArt(R.drawable.doodle_tool_dotted, R.drawable.doodle_tool_dotted_mask, R.drawable.doodle_tool_dotted_shade)
         )
     ),
-    DoodleStationeryTool(DoodleTool.PENCIL, "연필", 112.dp, DoodleStationeryArt.TemporaryPencil),
-    DoodleStationeryTool(DoodleTool.COLORED_PENCIL, "색연필", 112.dp, DoodleStationeryArt.TemporaryColoredPencil),
+    DoodleStationeryTool(
+        DoodleTool.PENCIL, "연필", 112.dp,
+        DoodleStationeryArt.Image(DoodleToolImageArt(R.drawable.doodle_tool_pencil))
+    ),
+    DoodleStationeryTool(
+        DoodleTool.COLORED_PENCIL, "색연필", 112.dp,
+        DoodleStationeryArt.Image(
+            DoodleToolImageArt(
+                R.drawable.doodle_tool_colored_pencil,
+                R.drawable.doodle_tool_colored_pencil_mask,
+                R.drawable.doodle_tool_colored_pencil_shade
+            )
+        )
+    ),
     // 지우개는 마스크가 없어 고정색이다.
     DoodleStationeryTool(
         DoodleTool.ERASER, "지우개", 63.dp,
@@ -228,7 +228,7 @@ internal fun DoodleStationeryTray(
                     .padding(top = TrayInteriorTop, start = TraySideInset, end = TraySideInset)
                     .background(Brush.linearGradient(listOf(Color(0xFFF3ECDF), Color(0xFFE6DAC4))))
                     .drawBehind {
-                        drawRect(Color(0xFFD5C6AD), style = Stroke(width = 1.dp.toPx()))
+                        // 153일차 QA: 뒷판 외곽선은 "선으로 둘러싼 상자"처럼 보여 제거했다.
                         val inner = 5.dp.toPx()
                         drawRect(
                             Brush.verticalGradient(
@@ -275,18 +275,7 @@ internal fun DoodleStationeryTray(
                     }
             )
         }
-        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
-            DOODLE_STATIONERY_TOOLS.forEach { item ->
-                Text(
-                    text = item.name,
-                    modifier = Modifier.weight(1f),
-                    textAlign = TextAlign.Center,
-                    fontSize = 10.sp,
-                    lineHeight = 12.sp,
-                    color = if (item.tool == selectedTool) Color(0xFF4F3E29) else Color(0xFF8D7A60)
-                )
-            }
-        }
+        // 153일차 QA: 작업대 아래 도구명 글자는 제거했다. 이름은 접근성 설명(contentDescription)으로만 남는다.
     }
 }
 
@@ -368,53 +357,5 @@ private fun DoodleStationeryArtView(item: DoodleStationeryTool, inkColorArgb: Lo
                 )
             }
         }
-        DoodleStationeryArt.TemporaryPencil,
-        DoodleStationeryArt.TemporaryColoredPencil -> {
-            val colored = art == DoodleStationeryArt.TemporaryColoredPencil
-            val ink = Color(if (colored) inkColorArgb else PENCIL_GRAPHITE_ARGB)
-            Canvas(modifier = Modifier.size(TemporaryPencilWidth, item.height)) {
-                translate(left = shadowX.toPx(), top = shadowY.toPx()) { drawTemporaryPencil(ink, colored, shadow = shadowColor) }
-                drawTemporaryPencil(ink, colored, shadow = null)
-            }
-        }
-    }
-}
-
-private val TemporaryPencilWidth = 8.dp
-
-/**
- * 임시 연필·색연필(심이 위). 연필은 나무 육각 몸통 + 흑연 심, 색연필은 아이보리 몸통에
- * 잉크 색 띠와 심. shadow가 있으면 같은 실루엣을 그림자 색 하나로 칠한다.
- */
-private fun DrawScope.drawTemporaryPencil(ink: Color, colored: Boolean, shadow: Color?) {
-    val w = size.width
-    val h = size.height
-    val coneBottom = h * 0.15f
-    val tipBottom = h * 0.055f
-    fun c(color: Color) = shadow ?: color
-    val cone = Path().apply {
-        moveTo(w / 2f, 0f); lineTo(w, coneBottom); lineTo(0f, coneBottom); close()
-    }
-    drawPath(cone, c(Color(0xFFDDBF94)))
-    val tip = Path().apply {
-        moveTo(w / 2f, 0f); lineTo(w / 2f + w / 2f * tipBottom / coneBottom, tipBottom)
-        lineTo(w / 2f - w / 2f * tipBottom / coneBottom, tipBottom); close()
-    }
-    drawPath(tip, c(ink))
-    val bodyTop = coneBottom
-    val bodyHeight = h - bodyTop
-    if (colored) {
-        drawRect(c(Color(0xFFE9E1D2)), topLeft = Offset(0f, bodyTop), size = Size(w, bodyHeight))
-        drawRect(c(Color(0xFFD5CBB8)), topLeft = Offset(w * 0.7f, bodyTop), size = Size(w * 0.3f, bodyHeight))
-        val band = h * 0.07f
-        drawRect(c(ink), topLeft = Offset(0f, bodyTop + h * 0.03f), size = Size(w, band))
-        if (shadow == null) {
-            drawRect(Color(0x33473A28), topLeft = Offset(0f, bodyTop + h * 0.03f), size = Size(w, band), style = Stroke(0.6f.dp.toPx()))
-        }
-    } else {
-        // 육각 몸통의 세 면: 왼쪽 어두움, 가운데 밝음, 오른쪽 중간.
-        drawRect(c(Color(0xFFC9A26E)), topLeft = Offset(0f, bodyTop), size = Size(w, bodyHeight))
-        drawRect(c(Color(0xFFD9B98A)), topLeft = Offset(w * 0.33f, bodyTop), size = Size(w * 0.34f, bodyHeight))
-        drawRect(c(Color(0xFFB48C5A)), topLeft = Offset(0f, bodyTop), size = Size(w * 0.18f, bodyHeight))
     }
 }

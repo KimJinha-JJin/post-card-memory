@@ -1,0 +1,26 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>153일차 · 상단 기능바 비교</title><link rel="stylesheet" href="study.css">
+<main>
+ <header class="intro"><p class="eyebrow">153일차 · 편집 공간 연구</p><h1>고르는 곳과, 꾸미는 곳</h1><p>같은 엽서를 두고 메인 기능줄의 위치와 재질만 비교해 봐.</p></header>
+ <section class="study-controls" aria-label="디자인 비교 설정">
+  <div class="variants" role="group" aria-label="배치 후보"><button data-variant="baseline" aria-pressed="true">기준안 · 하단</button><button data-variant="woven" aria-pressed="false">D · 직조 라벨</button><button data-variant="rail" aria-pressed="false">E · 주문서 집게</button></div>
+  <div class="options"><label>표현 <select id="presentation"><option value="icons">기존 아이콘 유지</option><option value="text">텍스트 중심</option></select></label><label>화면 폭 <select id="width"><option>360</option><option selected>390</option><option>412</option></select></label><label>화면 높이 <select id="height"><option>740</option><option selected>844</option></select></label><label>글꼴 <select id="font"><option value="1">기본</option><option value="1.5">150%</option><option value="2">200%</option></select></label></div>
+  <p id="variant-description">현재 하단 메인 기능바를 기준으로 비교해.</p>
+ </section>
+ <div class="stage">
+  <section id="phone" class="phone" data-variant="baseline" data-presentation="icons" aria-label="엽서 꾸미기 비교 화면">
+   <div class="status-bar" aria-hidden="true"><span>10:08</span><span class="status-marks"></span></div>
+   <div class="action-bar" aria-label="기존 상단 행동바"><button aria-label="뒤로" disabled><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><span class="action-gap"></span><button aria-label="앞뒤 뒤집기" disabled><svg viewBox="0 0 24 24"><path d="M5 5h14v14H5zM9 3l6 18"/></svg></button><button aria-label="꾸미기 완료 저장" disabled><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 4v6h8V4M8 20v-6h8v6"/></svg></button><button aria-label="공유" disabled><svg viewBox="0 0 24 24"><path d="M8 12l9-6M8 12l9 6"/><circle cx="6" cy="12" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="18" cy="19" r="2"/></svg></button><button aria-label="이미지 내보내기" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-5-5l5 5 5-5M5 17v4h14v-4"/></svg></button></div>
+   <div id="top-menu" class="top-menu"></div>
+   <div class="workspace">
+    <div class="preview-space"><div id="postcard" class="postcard"><div class="card-print"><svg viewBox="0 0 240 180" aria-hidden="true"><rect width="240" height="180" fill="#dce2d6"/><circle cx="181" cy="45" r="19" fill="#d7bc89"/><path d="M0 145L65 58l72 87 46-49 57 63v21H0" fill="#8a9b89"/><path d="M0 166l79-55 59 41 56-22 46 37v13H0" fill="#5b7569"/><path d="M102 180l39-34 8 1-18 33" fill="#e0d1ad"/></svg></div><p class="card-date">2026. 12. 05</p><p id="card-quote">조용히 쌓이는<br>작은 순간들</p><span class="card-tape" aria-hidden="true"></span><span id="card-sticker" class="card-sticker" hidden>기억</span><span id="aim-marker" hidden aria-hidden="true"></span></div></div>
+    <section id="panel" class="edit-panel" role="tabpanel" aria-label="사진 편집 도구"></section>
+   </div>
+   <div id="dock" class="dock"><div id="subtools"></div><div id="bottom-menu"></div></div>
+   <div class="system-bottom" aria-hidden="true"><span></span></div>
+  </section>
+ </div>
+ <section class="measurements" aria-label="화면 비교 수치"><p id="metrics"></p><p id="position"></p></section>
+ <p class="footnote">한 시안씩 같은 폭·높이로 보여. 수치는 브라우저 px이며 Android dp와 같다고 볼 수 없어. 상태줄·시스템 하단은 각각 24px로 가정했어. 기준안도 현재 코드의 구성·치수를 재현한 목업이며 실기기 캡처는 아니야.</p>
+ <p class="footnote">7개 기능의 전환·선택·하단 도구·조준 취소 흐름을 재현했어. 저장·실제 획 렌더러는 앱에 연결하지 않았고, 기존 상단 행동은 실수로 실행하지 않게 비활성으로 표시했어.</p>
+</main><script src="study.js"></script></html>

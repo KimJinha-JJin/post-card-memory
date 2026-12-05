@@ -1,0 +1,4042 @@
+{
+  "pass": true,
+  "environment": "Desktop headless Chrome, file URLs, no server. Browser px model, not Android dp or actual TalkBack.",
+  "checks": [
+    {
+      "name": "initial photo and no doodle tool",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "360/baseline/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/baseline/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          },
+          {
+            "width": 47.3125,
+            "height": 56
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "360/woven/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "360/woven/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/woven/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 48,
+            "height": 60
+          },
+          {
+            "width": 48,
+            "height": 60
+          },
+          {
+            "width": 48,
+            "height": 60
+          },
+          {
+            "width": 48,
+            "height": 60
+          },
+          {
+            "width": 48,
+            "height": 60
+          },
+          {
+            "width": 48,
+            "height": 60
+          },
+          {
+            "width": 48,
+            "height": 60
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "360/rail/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 48,
+            "height": 84
+          },
+          {
+            "width": 48,
+            "height": 84
+          },
+          {
+            "width": 48,
+            "height": 84
+          },
+          {
+            "width": 48,
+            "height": 84
+          },
+          {
+            "width": 48,
+            "height": 84
+          },
+          {
+            "width": 48,
+            "height": 84
+          },
+          {
+            "width": 48,
+            "height": 84
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "360/rail/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "360/rail/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          },
+          {
+            "width": 48,
+            "height": 72
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "390/baseline/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 51.25,
+            "height": 56
+          },
+          {
+            "width": 51.265625,
+            "height": 56
+          },
+          {
+            "width": 51.25,
+            "height": 56
+          },
+          {
+            "width": 51.265625,
+            "height": 56
+          },
+          {
+            "width": 51.25,
+            "height": 56
+          },
+          {
+            "width": 51.265625,
+            "height": 56
+          },
+          {
+            "width": 51.25,
+            "height": 56
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "390/baseline/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/baseline/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 51.25,
+            "height": 56
+          },
+          {
+            "width": 51.265625,
+            "height": 56
+          },
+          {
+            "width": 51.25,
+            "height": 56
+          },
+          {
+            "width": 51.265625,
+            "height": 56
+          },
+          {
+            "width": 51.25,
+            "height": 56
+          },
+          {
+            "width": 51.265625,
+            "height": 56
+          },
+          {
+            "width": 51.25,
+            "height": 56
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "390/woven/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 52.28125,
+            "height": 72
+          },
+          {
+            "width": 52.296875,
+            "height": 72
+          },
+          {
+            "width": 52.28125,
+            "height": 72
+          },
+          {
+            "width": 52.296875,
+            "height": 72
+          },
+          {
+            "width": 52.28125,
+            "height": 72
+          },
+          {
+            "width": 52.28125,
+            "height": 72
+          },
+          {
+            "width": 52.28125,
+            "height": 72
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "390/woven/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/woven/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 52.28125,
+            "height": 60
+          },
+          {
+            "width": 52.296875,
+            "height": 60
+          },
+          {
+            "width": 52.28125,
+            "height": 60
+          },
+          {
+            "width": 52.296875,
+            "height": 60
+          },
+          {
+            "width": 52.28125,
+            "height": 60
+          },
+          {
+            "width": 52.28125,
+            "height": 60
+          },
+          {
+            "width": 52.28125,
+            "height": 60
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "390/rail/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 52.28125,
+            "height": 84
+          },
+          {
+            "width": 52.296875,
+            "height": 84
+          },
+          {
+            "width": 52.28125,
+            "height": 84
+          },
+          {
+            "width": 52.296875,
+            "height": 84
+          },
+          {
+            "width": 52.28125,
+            "height": 84
+          },
+          {
+            "width": 52.28125,
+            "height": 84
+          },
+          {
+            "width": 52.28125,
+            "height": 84
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "390/rail/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "390/rail/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 52.28125,
+            "height": 72
+          },
+          {
+            "width": 52.296875,
+            "height": 72
+          },
+          {
+            "width": 52.28125,
+            "height": 72
+          },
+          {
+            "width": 52.296875,
+            "height": 72
+          },
+          {
+            "width": 52.28125,
+            "height": 72
+          },
+          {
+            "width": 52.28125,
+            "height": 72
+          },
+          {
+            "width": 52.28125,
+            "height": 72
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "412/baseline/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 54.140625,
+            "height": 56
+          },
+          {
+            "width": 54.15625,
+            "height": 56
+          },
+          {
+            "width": 54.140625,
+            "height": 56
+          },
+          {
+            "width": 54.15625,
+            "height": 56
+          },
+          {
+            "width": 54.140625,
+            "height": 56
+          },
+          {
+            "width": 54.15625,
+            "height": 56
+          },
+          {
+            "width": 54.140625,
+            "height": 56
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "412/baseline/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/baseline/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 54.140625,
+            "height": 56
+          },
+          {
+            "width": 54.15625,
+            "height": 56
+          },
+          {
+            "width": 54.140625,
+            "height": 56
+          },
+          {
+            "width": 54.15625,
+            "height": 56
+          },
+          {
+            "width": 54.140625,
+            "height": 56
+          },
+          {
+            "width": 54.15625,
+            "height": 56
+          },
+          {
+            "width": 54.140625,
+            "height": 56
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "412/woven/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 55.421875,
+            "height": 72
+          },
+          {
+            "width": 55.4375,
+            "height": 72
+          },
+          {
+            "width": 55.421875,
+            "height": 72
+          },
+          {
+            "width": 55.4375,
+            "height": 72
+          },
+          {
+            "width": 55.421875,
+            "height": 72
+          },
+          {
+            "width": 55.4375,
+            "height": 72
+          },
+          {
+            "width": 55.421875,
+            "height": 72
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "412/woven/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/woven/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 55.421875,
+            "height": 60
+          },
+          {
+            "width": 55.4375,
+            "height": 60
+          },
+          {
+            "width": 55.421875,
+            "height": 60
+          },
+          {
+            "width": 55.4375,
+            "height": 60
+          },
+          {
+            "width": 55.421875,
+            "height": 60
+          },
+          {
+            "width": 55.4375,
+            "height": 60
+          },
+          {
+            "width": 55.421875,
+            "height": 60
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "412/rail/icons/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/icons/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/icons/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/icons/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/icons/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/icons/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/icons/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/icons layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 55.421875,
+            "height": 84
+          },
+          {
+            "width": 55.4375,
+            "height": 84
+          },
+          {
+            "width": 55.421875,
+            "height": 84
+          },
+          {
+            "width": 55.4375,
+            "height": 84
+          },
+          {
+            "width": 55.421875,
+            "height": 84
+          },
+          {
+            "width": 55.4375,
+            "height": 84
+          },
+          {
+            "width": 55.421875,
+            "height": 84
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "412/rail/text/photo panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/text/background panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/text/text panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/text/sticker panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/text/tape panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/text/stamp panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/text/doodle panel and single selected tab",
+      "pass": true
+    },
+    {
+      "name": "412/rail/text layout",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "nav": [
+          {
+            "width": 55.421875,
+            "height": 72
+          },
+          {
+            "width": 55.4375,
+            "height": 72
+          },
+          {
+            "width": 55.421875,
+            "height": 72
+          },
+          {
+            "width": 55.4375,
+            "height": 72
+          },
+          {
+            "width": 55.421875,
+            "height": 72
+          },
+          {
+            "width": 55.4375,
+            "height": 72
+          },
+          {
+            "width": 55.421875,
+            "height": 72
+          }
+        ],
+        "tray": 148,
+        "source": "../day153-pencil-appearance/assets/c1-black.png",
+        "pencil": "../day153-pencil-appearance/assets/p2.webp"
+      }
+    },
+    {
+      "name": "six-color C1 black",
+      "pass": true
+    },
+    {
+      "name": "six-color C1 red",
+      "pass": true
+    },
+    {
+      "name": "six-color C1 navy",
+      "pass": true
+    },
+    {
+      "name": "six-color C1 sepia",
+      "pass": true
+    },
+    {
+      "name": "six-color C1 green",
+      "pass": true
+    },
+    {
+      "name": "six-color C1 white",
+      "pass": true
+    },
+    {
+      "name": "tool node retained and 17px lift",
+      "pass": true
+    },
+    {
+      "name": "tab round trip retains tool and ink",
+      "pass": true
+    },
+    {
+      "name": "aim starts",
+      "pass": true
+    },
+    {
+      "name": "leaving cancels aim",
+      "pass": true
+    },
+    {
+      "name": "arrow selects next tab",
+      "pass": true
+    },
+    {
+      "name": "End selects doodle",
+      "pass": true
+    },
+    {
+      "name": "Home selects photo",
+      "pass": true
+    },
+    {
+      "name": "font 360/1.5/baseline/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 274,
+          "combined": 274,
+          "percent": 32.46445497630332,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 88
+          },
+          "panelHeight": 188,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/1.5/baseline/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 47,
+            "sw": 47,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 274,
+          "combined": 274,
+          "percent": 32.46445497630332,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 88
+          },
+          "panelHeight": 188,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/1.5/woven/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 102,
+          "bottomTools": 182,
+          "combined": 284,
+          "percent": 33.649289099526065,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 190
+          },
+          "panelHeight": 178,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/1.5/woven/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 90,
+          "bottomTools": 182,
+          "combined": 272,
+          "percent": 32.22748815165877,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 178
+          },
+          "panelHeight": 190,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/1.5/rail/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 114,
+          "bottomTools": 182,
+          "combined": 296,
+          "percent": 35.07109004739337,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 202
+          },
+          "panelHeight": 166,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/1.5/rail/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 44,
+            "sw": 44,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 102,
+          "bottomTools": 182,
+          "combined": 284,
+          "percent": 33.649289099526065,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 190
+          },
+          "panelHeight": 178,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/2/baseline/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 319,
+          "combined": 319,
+          "percent": 37.796208530805686,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 88
+          },
+          "panelHeight": 143,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/2/baseline/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 47,
+            "sw": 47,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 319,
+          "combined": 319,
+          "percent": 37.796208530805686,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 88
+          },
+          "panelHeight": 143,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/2/woven/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 117,
+          "bottomTools": 212,
+          "combined": 329,
+          "percent": 38.981042654028435,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 205
+          },
+          "panelHeight": 133,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/2/woven/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 105,
+          "bottomTools": 212,
+          "combined": 317,
+          "percent": 37.55924170616114,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 193
+          },
+          "panelHeight": 145,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/2/rail/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 129,
+          "bottomTools": 212,
+          "combined": 341,
+          "percent": 40.40284360189573,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 217
+          },
+          "panelHeight": 121,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 360/2/rail/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 44,
+            "sw": 44,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 360,
+          "height": 844,
+          "topMenu": 117,
+          "bottomTools": 212,
+          "combined": 329,
+          "percent": 38.981042654028435,
+          "card": {
+            "width": 256,
+            "height": 256,
+            "top": 205
+          },
+          "panelHeight": 133,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/1.5/baseline/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 274,
+          "combined": 274,
+          "percent": 32.46445497630332,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 88
+          },
+          "panelHeight": 164,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/1.5/baseline/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 274,
+          "combined": 274,
+          "percent": 32.46445497630332,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 88
+          },
+          "panelHeight": 164,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/1.5/woven/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 102,
+          "bottomTools": 182,
+          "combined": 284,
+          "percent": 33.649289099526065,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 190
+          },
+          "panelHeight": 154,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/1.5/woven/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 90,
+          "bottomTools": 182,
+          "combined": 272,
+          "percent": 32.22748815165877,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 178
+          },
+          "panelHeight": 166,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/1.5/rail/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 114,
+          "bottomTools": 182,
+          "combined": 296,
+          "percent": 35.07109004739337,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 202
+          },
+          "panelHeight": 142,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/1.5/rail/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 48,
+            "sw": 48,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 102,
+          "bottomTools": 182,
+          "combined": 284,
+          "percent": 33.649289099526065,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 190
+          },
+          "panelHeight": 154,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/2/baseline/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 295,
+          "combined": 295,
+          "percent": 34.952606635071085,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 88
+          },
+          "panelHeight": 143,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/2/baseline/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 295,
+          "combined": 295,
+          "percent": 34.952606635071085,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 88
+          },
+          "panelHeight": 143,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/2/woven/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 117,
+          "bottomTools": 188,
+          "combined": 305,
+          "percent": 36.137440758293835,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 205
+          },
+          "panelHeight": 133,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/2/woven/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 105,
+          "bottomTools": 188,
+          "combined": 293,
+          "percent": 34.71563981042654,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 193
+          },
+          "panelHeight": 145,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/2/rail/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 129,
+          "bottomTools": 188,
+          "combined": 317,
+          "percent": 37.55924170616114,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 217
+          },
+          "panelHeight": 121,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 390/2/rail/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 48,
+            "sw": 48,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 390,
+          "height": 844,
+          "topMenu": 117,
+          "bottomTools": 188,
+          "combined": 305,
+          "percent": 36.137440758293835,
+          "card": {
+            "width": 280,
+            "height": 280,
+            "top": 205
+          },
+          "panelHeight": 133,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/1.5/baseline/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 274,
+          "combined": 274,
+          "percent": 32.46445497630332,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 88
+          },
+          "panelHeight": 146,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/1.5/baseline/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 54,
+            "sw": 54,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 274,
+          "combined": 274,
+          "percent": 32.46445497630332,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 88
+          },
+          "panelHeight": 146,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/1.5/woven/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 102,
+          "bottomTools": 182,
+          "combined": 284,
+          "percent": 33.649289099526065,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 190
+          },
+          "panelHeight": 136,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/1.5/woven/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 90,
+          "bottomTools": 182,
+          "combined": 272,
+          "percent": 32.22748815165877,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 178
+          },
+          "panelHeight": 148,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/1.5/rail/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 114,
+          "bottomTools": 182,
+          "combined": 296,
+          "percent": 35.07109004739337,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 202
+          },
+          "panelHeight": 124,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/1.5/rail/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 45,
+            "sh": 45
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 102,
+          "bottomTools": 182,
+          "combined": 284,
+          "percent": 33.649289099526065,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 190
+          },
+          "panelHeight": 136,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/2/baseline/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 295,
+          "combined": 295,
+          "percent": 34.952606635071085,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 88
+          },
+          "panelHeight": 125,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/2/baseline/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 54,
+            "sw": 54,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "baseline",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 0,
+          "bottomTools": 295,
+          "combined": 295,
+          "percent": 34.952606635071085,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 88
+          },
+          "panelHeight": 125,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/2/woven/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 117,
+          "bottomTools": 188,
+          "combined": 305,
+          "percent": 36.137440758293835,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 205
+          },
+          "panelHeight": 115,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/2/woven/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "woven",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 105,
+          "bottomTools": 188,
+          "combined": 293,
+          "percent": 34.71563981042654,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 193
+          },
+          "panelHeight": 127,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/2/rail/icons names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "icons",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 129,
+          "bottomTools": 188,
+          "combined": 317,
+          "percent": 37.55924170616114,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 217
+          },
+          "panelHeight": 103,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "font 412/2/rail/text names visible",
+      "pass": true,
+      "detail": {
+        "overflow": false,
+        "labels": [
+          {
+            "text": "사진",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "배경",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "글귀",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "스티커",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "테이프",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "도장",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          },
+          {
+            "text": "낙서",
+            "w": 51,
+            "sw": 51,
+            "h": 60,
+            "sh": 60
+          }
+        ],
+        "m": {
+          "variant": "rail",
+          "presentation": "text",
+          "tab": "doodle",
+          "width": 412,
+          "height": 844,
+          "topMenu": 117,
+          "bottomTools": 188,
+          "combined": 305,
+          "percent": 36.137440758293835,
+          "card": {
+            "width": 297.59375,
+            "height": 297.59375,
+            "top": 205
+          },
+          "panelHeight": 115,
+          "workspaceScrollable": false
+        }
+      }
+    },
+    {
+      "name": "short viewport exposes scroll instead of shrinking postcard",
+      "pass": true
+    },
+    {
+      "name": "reduced motion",
+      "pass": true
+    },
+    {
+      "name": "no runtime/resource errors",
+      "pass": true,
+      "detail": []
+    },
+    {
+      "name": "local files only",
+      "pass": true,
+      "detail": []
+    }
+  ],
+  "errors": [],
+  "external": []
+}
