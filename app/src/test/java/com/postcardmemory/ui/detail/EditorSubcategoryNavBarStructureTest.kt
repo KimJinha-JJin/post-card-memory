@@ -126,11 +126,13 @@ class EditorSubcategoryNavBarStructureTest {
             )
         )
 
-        val afterDoodle = detailScreenText.substring(doodleCallIndex)
+        val topCallIndex = detailScreenText.indexOf("EditorTopTabBar(")
+        val dockIndex = detailScreenText.indexOf("var editorDockOffsetInRoot")
         assertTrue(
-            "낙서 작업대 호출 직후 EditorBottomTabBar 호출이 이어져야 함(같은 고정 영역)",
-            afterDoodle.substringBefore("EditorBottomTabBar(").length < 600
+            "상단 기능바와 하단 도구는 분리되고 작업대는 하단 도크에 남아야 함",
+            topCallIndex in 0 until dockIndex && dockIndex < photoCallIndex && maskingTapeCallIndex < doodleCallIndex
         )
+        assertFalse("하단 도크에 메인 기능바를 중복 표시하지 않음", detailScreenText.substring(dockIndex).contains("EditorTopTabBar("))
     }
 
     private val paperLabelText: String by lazy {
