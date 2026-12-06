@@ -1774,18 +1774,6 @@ fun DetailScreen(
     val customizationPageLabels = remember {
         listOf("사진", "배경", "글귀", "스티커", "테이프", "도장", "낙서")
     }
-    // 102일차: 기능마다 잡지에서 오려낸 인쇄 삽화(drawable-nodpi/editor_cutout_*.png).
-    val customizationPageIcons = remember {
-        listOf(
-            R.drawable.editor_cutout_photo,
-            R.drawable.editor_cutout_background,
-            R.drawable.editor_cutout_text,
-            R.drawable.editor_cutout_sticker,
-            R.drawable.editor_cutout_tape,
-            R.drawable.editor_cutout_stamp,
-            R.drawable.editor_cutout_doodle
-        )
-    }
 
     /**
      * "사진" 탭 안의 레이아웃 선택과 사진 편집(크기·블러)을 하위 선택으로
@@ -2502,6 +2490,7 @@ fun DetailScreen(
     val stickerStashSnackbarHostState =
         remember { SnackbarHostState() }
     var editorDockHeightPx by remember { mutableIntStateOf(0) }
+    var editorTopHeightPx by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(Unit) {
         viewModel.stickerStashMessages.collect { message ->
@@ -2575,10 +2564,9 @@ fun DetailScreen(
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 125일차: 상단바 56dp + 구분선 1dp 아래에 기존과 같은 7dp 간격을 두도록
-            // 바가 8dp 얇아진 만큼 엽서도 72dp → 64dp로 함께 올린다.
+            // 행동바+구분선+기능줄의 실제 높이 아래에 기존 7dp 간격을 둔다.
             Spacer(
-                modifier = Modifier.height(64.dp)
+                modifier = Modifier.height(with(LocalDensity.current) { editorTopHeightPx.toDp() } + 7.dp)
             )
 
             postcard?.let { pc ->
@@ -6277,25 +6265,16 @@ fun DetailScreen(
 
                 Spacer(
                     modifier = Modifier.height(
-                        if (
-                            customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX ||
-                            customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX ||
-                            customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX
-                        ) {
-                            // 스티커·마스킹테이프·낙서 탭에서만 고정 영역에
-                            // EditorSubcategoryNavBar가 한 줄 더 얹히므로
-                            // 그만큼 스크롤 하단 여백을 더 확보한다.
-                            152.dp
-                        } else {
-                            96.dp
-                        }
+                        with(LocalDensity.current) { editorDockHeightPx.toDp() }
                     )
                 )
             }
             }
         }
 
-        Column {
+        Column(
+            modifier = Modifier.onGloballyPositioned { editorTopHeightPx = it.size.height }
+        ) {
             // 125일차: 화면에 보이는 제목은 없앴지만 접근성 서비스가 이 화면의 목적을
             // 알 수 있게 상단바에 같은 이름을 paneTitle로 남긴다.
             // 높이 56dp = 버튼 터치 칸 48dp + 위아래 4dp(실기기 비교 후 64dp에서 축소).
@@ -6528,6 +6507,18 @@ fun DetailScreen(
             }
 
             HorizontalDivider(color = SurfaceGray, thickness = 1.dp)
+            if (postcard != null) {
+                EditorTopTabBar(
+                    selectedPage = customizationPagerState.currentPage,
+                    labels = customizationPageLabels,
+                    enabled = controlsEnabled,
+                    onTabSelected = { pageIndex ->
+                        customizationPagerScope.launch {
+                            customizationPagerState.animateScrollToPage(pageIndex)
+                        }
+                    }
+                )
+            }
         }
     }
 
@@ -6993,8 +6984,6 @@ fun DetailScreen(
                             onOptionSelected = { photoSubTabIndex = it },
                             enabled = controlsEnabled
                         )
-
-                        Spacer(modifier = Modifier.height(6.dp))
                     } else if (customizationPagerState.currentPage == BACKGROUND_TAB_PAGE_INDEX) {
                         EditorSubcategoryNavBar(
                             options = listOf("색상", "패턴"),
@@ -7002,8 +6991,6 @@ fun DetailScreen(
                             onOptionSelected = { backgroundSubTabIndex = it },
                             enabled = controlsEnabled
                         )
-
-                        Spacer(modifier = Modifier.height(6.dp))
                     } else if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {
                         EditorSubcategoryNavBar(
                             options = listOf("사진", "텍스트", "라벨", "스티커 통"),
@@ -7011,8 +6998,6 @@ fun DetailScreen(
                             onOptionSelected = { stickerSubTabIndex = it },
                             enabled = controlsEnabled
                         )
-
-                        Spacer(modifier = Modifier.height(6.dp))
                     } else if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {
                         EditorSubcategoryNavBar(
                             options = listOf("기본 디자인", "커스텀", "사진"),
@@ -7020,8 +7005,6 @@ fun DetailScreen(
                             onOptionSelected = { maskingTapeCreationTabIndex = it },
                             enabled = controlsEnabled
                         )
-
-                        Spacer(modifier = Modifier.height(6.dp))
                     } else if (customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX) {
                         DoodleStationeryTray(
                             selectedTool = doodleTool,
@@ -7031,33 +7014,18 @@ fun DetailScreen(
                             },
                             enabled = controlsEnabled
                         )
-
-                        Spacer(modifier = Modifier.height(6.dp))
                     }
-
-                    EditorBottomTabBar(
-                        selectedPage = customizationPagerState.currentPage,
-                        labels = customizationPageLabels,
-                        icons = customizationPageIcons,
-                        enabled = controlsEnabled,
-                        onTabSelected = { pageIndex ->
-                            customizationPagerScope.launch {
-                                customizationPagerState
-                                    .animateScrollToPage(pageIndex)
-                            }
-                        }
-                    )
                 }
             }
         }
 
-        // 101일차: 하단 편집 메뉴를 가리지 않도록 상단 바(125일차부터 높이 56dp) 바로 아래에 띄운다.
+        // 행동바와 기능줄을 가리지 않도록 실측한 상단 전체 영역 아래에 띄운다.
         // 알림창 색(종이 배경·잉크 글자·금갈색 버튼)은 테마의 inverse 색이 정한다.
         SnackbarHost(
             hostState = detailSnackbarHostState,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(top = 56.dp)
+                .padding(top = with(LocalDensity.current) { editorTopHeightPx.toDp() })
         )
 
         SnackbarHost(
