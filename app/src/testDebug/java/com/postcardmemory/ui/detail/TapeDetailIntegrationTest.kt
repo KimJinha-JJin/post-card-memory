@@ -174,7 +174,11 @@ class TapeDetailIntegrationTest {
         val mine=nodes().first {description(it).startsWith("나만의 테이프, 2개")}.boundsInRoot
         val lx=mine.left+47f;val ly=mine.top+38f;val t0=SystemClock.uptimeMillis()
         fun touch(action:Int,x:Float){val e=MotionEvent.obtain(t0,SystemClock.uptimeMillis(),action,x,ly,0);root.dispatchTouchEvent(e);e.recycle();tick()}
-        touch(MotionEvent.ACTION_DOWN,lx);repeat(8){tick()}
+        // 길게 누르기 판정 타이머는 Compose 포인터 입력이 기본 지연(실제 시간)으로 재므로,
+        // 가짜 시계 tick 횟수가 아니라 실제 시간이 기준보다 충분히 지날 때까지 화면을 갱신하며 기다린다.
+        touch(MotionEvent.ACTION_DOWN,lx)
+        val pressedUntil=System.nanoTime()+(android.view.ViewConfiguration.getLongPressTimeout()+400)*1_000_000L
+        var pressTicks=0;while(pressTicks<8 || System.nanoTime()<pressedUntil){tick();pressTicks++;Thread.sleep(5)}
         touch(MotionEvent.ACTION_MOVE,lx+30f);touch(MotionEvent.ACTION_MOVE,lx+60f);touch(MotionEvent.ACTION_MOVE,lx+70f)
         Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also {b->root.draw(Canvas(b));File(if(File("src/main").exists())"build" else "app/build","reports/masking-tape-final/actual-detail-lift.png").outputStream().use {b.compress(Bitmap.CompressFormat.PNG,100,it)}}
         assertEquals("손을 떼기 전에는 저장하지 않음",before,MaskingTapeStashStorage.read(files).entries.map {it.id})
