@@ -1697,6 +1697,8 @@ fun DetailScreen(
     var textStickerAimSize by remember { mutableStateOf(IntSize.Zero) }
     // 마스킹테이프 붙이기(조준 + 쓸어 붙이는 손) 연출 상태. 스티커와 같은 문법이다.
     val maskingTapePlaceSession = remember { MaskingTapePlaceSession() }
+    val tapeWorkspace = remember { TapeWorkspaceInteraction() }
+    val maskingTapeLiftStates = remember { HashMap<String, DecorationLiftState>() }
     val stickerPlaceDensity = LocalDensity.current
     var postcardPositionInRoot by remember { mutableStateOf(Offset.Zero) }
     var detailRootPositionInRoot by remember { mutableStateOf(Offset.Zero) }
@@ -1801,16 +1803,6 @@ fun DetailScreen(
      * 기본값은 기존 최상단이던 사진 스티커(0)를 유지한다.
      */
     var stickerSubTabIndex by rememberSaveable {
-        mutableStateOf(0)
-    }
-
-    /**
-     * 마스킹테이프 탭의 생성 방식(기본 디자인/커스텀/사진) 선택. 54일차부터
-     * stickerSubTabIndex와 같은 방식(고정 하단 EditorSubcategoryNavBar가
-     * 값을 바꾸고, MaskingTapePickerPanel은 결과만 받아 콘텐츠를 나눔)으로
-     * 다룬다 — 화면 로컬 상태라 Room·ViewModel로 확장하지 않는다.
-     */
-    var maskingTapeCreationTabIndex by rememberSaveable {
         mutableStateOf(0)
     }
 
@@ -2165,15 +2157,15 @@ fun DetailScreen(
         )
     }
 
-    // 새 테이프는 바로 붙이지 않고 조준부터 한다. 조준할 수 없는 상태(엽서 크기를 아직
-    // 모르거나, 사진을 복사하는 사이 탭·화면이 바뀜)면 예전처럼 가운데에 바로 붙인다.
+    // 새 테이프는 조준부터 한다. 늦은 복사 결과는 화면/엽서가 맞지 않으면 부착하지 않는다.
     fun startMaskingTapeAim(draft: MaskingTapeItem) {
         val canAim =
             postcardPreviewSize != IntSize.Zero &&
+                    viewModel.postcard.value?.id == postcardId &&
                     customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX &&
                     !isBackFace
         if (!canAim) {
-            viewModel.addPlacedMaskingTape(draft)
+            discardMaskingTapeAimDraft(draft)
             return
         }
         viewModel.setSelectedMaskingTapeId(null)
@@ -2195,6 +2187,7 @@ fun DetailScreen(
             customizationPagerState.currentPage != MASKING_TAPE_TAB_PAGE_INDEX ||
             isBackFace
         ) {
+            tapeWorkspace.invalidate()
             maskingTapePlaceSession.cancelAiming()
                 .forEach(::discardMaskingTapeAimDraft)
         }
@@ -2212,6 +2205,7 @@ fun DetailScreen(
         onDispose {
             photoStickerPlaceSession.abandon()
                 .forEach(::discardPhotoStickerAimOriginal)
+            tapeWorkspace.invalidate()
             maskingTapePlaceSession.abandon()
                 .forEach(::discardMaskingTapeAimDraft)
         }
@@ -2880,6 +2874,16 @@ fun DetailScreen(
                             // 131일차: 붙은 테이프를 잡으면 낮게 들리고 놓으면 밀착(그리기 전용).
                             val tapeLift =
                                 rememberDecorationLiftState(tape.id, MaskingTapeLiftSpec)
+                            // 155일차: 붙인 테이프 입력은 TapePlacedSelectionLayer가 모두 받으므로
+                            // 들림 상태를 그 층에 넘긴다(닿음·이동·뗌 시점은 131일차와 같다).
+                            DisposableEffect(tape.id, tapeLift) {
+                                maskingTapeLiftStates[tape.id] = tapeLift
+                                onDispose {
+                                    if (maskingTapeLiftStates[tape.id] === tapeLift) {
+                                        maskingTapeLiftStates.remove(tape.id)
+                                    }
+                                }
+                            }
 
                             Box(
                                 modifier = maskingTapePositionModifier
@@ -2894,115 +2898,6 @@ fun DetailScreen(
                                     .onSizeChanged { size ->
                                         maskingTapeSizes += (tape.id to size)
                                     }
-                                    .then(
-                                        if (
-                                            latestCustomizationPage ==
-                                            MASKING_TAPE_TAB_PAGE_INDEX
-                                        ) {
-                                            Modifier.pointerInput(
-                                        tape.id,
-                                        postcardPreviewSize,
-                                        tapeLift
-                                    ) {
-                                        var maskingTapeGestureSnapshotPending = true
-
-                                        coroutineScope {
-                                            launch {
-                                                // 131일차: 닿음·이동·뗌만 지켜본다(소비 없음).
-                                                trackDecorationLift(tapeLift) { localDelta ->
-                                                    val current =
-                                                        latestPhotoMaskingTapes.find {
-                                                            it.id == tape.id
-                                                        } ?: tape
-                                                    localStickerDeltaToParent(
-                                                        localDelta = localDelta,
-                                                        rotationDegrees = current.rotationDegrees,
-                                                        flipHorizontal = false,
-                                                        flipVertical = false
-                                                    ).x
-                                                }
-                                            }
-                                            launch {
-                                                awaitEachGesture {
-                                                    awaitFirstDown(
-                                                        requireUnconsumed = false
-                                                    )
-                                                    maskingTapeGestureSnapshotPending = true
-                                                }
-                                            }
-                                            launch {
-                                                detectTapGestures(
-                                                    onTap = {
-                                                        viewModel.setSelectedMaskingTapeId(
-                                                            if (selectedMaskingTapeId == tape.id) {
-                                                                null
-                                                            } else {
-                                                                tape.id
-                                                            }
-                                                        )
-                                                    }
-                                                )
-                                            }
-                                            launch {
-                                                // 마스킹테이프는 캔버스에서 한 손가락 이동만
-                                                // 담당한다 — 크기(scale)/회전은 편집 패널
-                                                // slider로 옮겨졌다(45일차). zoom/rotationChange는
-                                                // 더 이상 반영하지 않는다.
-                                                detectTransformGestures { _, pan, _, _ ->
-                                                    val currentTape =
-                                                        latestPhotoMaskingTapes.find {
-                                                            it.id == tape.id
-                                                        } ?: return@detectTransformGestures
-
-                                                    if (maskingTapeGestureSnapshotPending) {
-                                                        viewModel.recordMaskingTapeSnapshotForUndo()
-                                                        maskingTapeGestureSnapshotPending = false
-                                                    }
-
-                                                    val currentSize =
-                                                        maskingTapeSizes[tape.id]
-                                                            ?: IntSize.Zero
-
-                                                    val oldOffset =
-                                                        currentTape.offset
-                                                            ?: centeredStickerOffset(
-                                                                postcardSize = postcardPreviewSize,
-                                                                stickerSize = currentSize
-                                                            )
-
-                                                    val parentDelta =
-                                                        localStickerDeltaToParent(
-                                                            localDelta = pan,
-                                                            rotationDegrees = currentTape.rotationDegrees,
-                                                            flipHorizontal = false,
-                                                            flipVertical = false
-                                                        )
-
-                                                    val newOffset =
-                                                        clampStickerOffset(
-                                                            offset = oldOffset + parentDelta,
-                                                            postcardSize = postcardPreviewSize,
-                                                            stickerSize = currentSize
-                                                        )
-
-                                                    viewModel.setSelectedMaskingTapeId(tape.id)
-                                                    viewModel.setPhotoMaskingTapes(
-                                                        latestPhotoMaskingTapes.map {
-                                                            if (it.id == tape.id) {
-                                                                it.copy(offset = newOffset)
-                                                            } else {
-                                                                it
-                                                            }
-                                                        }
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
                                     .then(
                                         if (isMaskingTapeVisuallySelected) {
                                             Modifier.border(
@@ -4950,6 +4845,21 @@ fun DetailScreen(
                             )
                         }
 
+                        if(latestCustomizationPage==MASKING_TAPE_TAB_PAGE_INDEX && !maskingTapePlaceSession.isAiming && !maskingTapePlaceSession.isPlacing) {
+                            TapePlacedSelectionLayer(photoMaskingTapes,maskingTapeSizes,postcardPreviewSize,selectedMaskingTapeId,
+                                onSelect={viewModel.setSelectedMaskingTapeId(it)},
+                                onDragStart={viewModel.recordMaskingTapeSnapshotForUndo()},
+                                onMove={id,delta->
+                                    val tape=viewModel.photoMaskingTapes.value.find {it.id==id}
+                                    if(tape!=null){
+                                        val size=maskingTapeSizes[id]?:maskingTapeSizePx(tape,stickerPlaceDensity)
+                                        val old=tape.offset?:centeredStickerOffset(postcardPreviewSize,size)
+                                        val offset=clampStickerOffset(old+delta,postcardPreviewSize,size)
+                                        viewModel.setPhotoMaskingTapes(viewModel.photoMaskingTapes.value.map {if(it.id==id)it.copy(offset=offset) else it})
+                                    }
+                                },
+                                liftFor={maskingTapeLiftStates[it]})
+                        }
                         // 테이프 조준: 스티커 조준과 같은 규칙(조준 중 조작, 손이 오는 동안 표시만).
                         val tapePlacePhase = maskingTapePlaceSession.phase
                         val tapeAim =
@@ -5046,7 +4956,8 @@ fun DetailScreen(
                     .fillMaxWidth()
                     .weight(1f)
                     .verticalScroll(
-                        rememberScrollState()
+                        rememberScrollState(),
+                        enabled = !(customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX && tapeWorkspace.pull != null)
                     )
                     .imePadding(),
                 horizontalAlignment = Alignment.CenterHorizontally
@@ -5869,7 +5780,8 @@ fun DetailScreen(
                                 MaskingTapePickerPanel(
                                     photoMaskingTapes = photoMaskingTapes,
                                     selectedMaskingTapeId = selectedMaskingTapeId,
-                                    creationTabIndex = maskingTapeCreationTabIndex,
+                                    workspace = tapeWorkspace,
+                                    active = customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX && !isBackFace,
                                     onSelectMaskingTape = { id ->
                                         viewModel.setSelectedMaskingTapeId(
                                             if (selectedMaskingTapeId == id) {
@@ -5881,32 +5793,8 @@ fun DetailScreen(
                                     },
                                     // 세 생성 방식 모두 바로 붙이지 않고 조준부터 — 실제 테이프는
                                     // 손가락이 종이에 닿는 순간 undo 한 건으로 만들어진다.
-                                    onAddMaskingTape = { style ->
-                                        startMaskingTapeAim(MaskingTapeItem(style = style))
-                                    },
-                                    onAddCustomMaskingTape = { baseColorArgb, patternColorArgb, patternKind ->
-                                        startMaskingTapeAim(
-                                            MaskingTapeItem(
-                                                style = MaskingTapeStyle.CUSTOM,
-                                                customBaseColorArgb = baseColorArgb,
-                                                customPatternColorArgb = patternColorArgb,
-                                                customPatternKind = patternKind
-                                            )
-                                        )
-                                    },
-                                    onAddPhotoMaskingTape = { uri ->
-                                        viewModel.importMaskingTapePhoto(
-                                            postcardId = postcardId,
-                                            sourceUri = uri
-                                        ) { photoUri ->
-                                            startMaskingTapeAim(
-                                                MaskingTapeItem(
-                                                    style = MaskingTapeStyle.PHOTO,
-                                                    photoUri = photoUri
-                                                )
-                                            )
-                                        }
-                                    },
+                                    postcardId = postcardId,
+                                    onUseDraft = { draft -> startMaskingTapeAim(draft) },
                                     onDeleteMaskingTape = { id ->
                                         val tape =
                                             photoMaskingTapes.find {
@@ -6999,12 +6887,7 @@ fun DetailScreen(
                             enabled = controlsEnabled
                         )
                     } else if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {
-                        EditorSubcategoryNavBar(
-                            options = listOf("기본 디자인", "커스텀", "사진"),
-                            selectedIndex = maskingTapeCreationTabIndex,
-                            onOptionSelected = { maskingTapeCreationTabIndex = it },
-                            enabled = controlsEnabled
-                        )
+                        TapeWorkspaceDock(tapeWorkspace,controlsEnabled && !maskingTapePlaceSession.isAiming && !maskingTapePlaceSession.isPlacing)
                     } else if (customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX) {
                         DoodleStationeryTray(
                             selectedTool = doodleTool,
@@ -7035,6 +6918,8 @@ fun DetailScreen(
                 .padding(bottom = with(LocalDensity.current) { editorDockHeightPx.toDp() })
         )
 
+        TapePullOverlay(tapeWorkspace,detailRootPositionInRoot,Modifier.navigationBarsPadding())
+        BackHandler(enabled=tapeWorkspace.pull!=null) {tapeWorkspace.invalidate()}
         // 신문지 손은 엽서 밖(화면 아래)에서 올라와야 하므로 엽서 clip 바깥,
         // 화면 전체 위에 그린다. 엽서 콘텐츠가 아니라 저장·export와 무관하다.
         val stamping = sealStampSession.phase as? SealStampPhase.Stamping

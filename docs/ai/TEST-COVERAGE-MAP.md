@@ -1,4 +1,30 @@
-# 테스트 보호지도 — 최신 실행 결과는 맨 위 154일차 절
+# 테스트 보호지도 — 최신 실행 결과는 맨 위 155일차 절
+
+## 155일차 STOP 5 — 길게 눌러 띄우는 테이프 재정렬 (2026-12-08)
+
+- 최종 JVM XML **1501/1501**, **171 suites**, 실패·오류 0. source @Test **1501** = src/test **1498/168파일** + src/testDebug **3/2파일**. 직전 대비 +3. instrumentation **21건/8파일 무변경·미실행(컴파일만)**, Room **20 유지**.
+- `TapeWorkspaceInteractionTest` 10→13(JVM 순수): 띄운 롤 위치→칸 계산(칸 간격·스크롤·범위 고정), 칸 경계 hysteresis(반 칸 살짝 넘으면 유지·여유 넘으면 이동·되돌아갈 때 같은 여유·여러 칸 한 번에), 띄운 동안 다른 동작 잠금·세션 무효화 시 해제.
+- `TapeDetailIntegrationTest`(src/testDebug, 건수 동일·내용 확장): 실제 MotionEvent로 나만의 테이프 롤 길게 누름→오른쪽으로 끌기→손 떼기 전 미저장·뗀 뒤 보관 순서 즉시 저장·편집창/부착 미발생, 길게 누르기 전 아래로 움직이면 재정렬 안 됨(기존 당기기 유지).
+- 보호 범위 한계: 햅틱·떠오름·비켜주기 spring의 체감과 떨림 없음은 자동 보호 밖(실기기 감각 QA로 확인).
+
+## 155일차 후속 — 마스킹테이프 상자 A2·C·B+C 통합 (2026-12-07, 패코 구현 + 피코 인계·보완)
+
+- 최종 JVM XML **1498/1498**, **171 suites**, 실패·오류·skip 0(`--rerun-tasks`). source @Test **1498** = src/test **1495/168파일** + src/testDebug **3/2파일**. A1 대비 +31. instrumentation **21건/8파일 무변경·미실행(컴파일만)**, Room **20 유지**.
+- 신규 `utils/MaskingTapeStashStorageTest` 11건(JVM 순수): 중복 디자인·이름 독립 보관과 맨 뒤 추가, 재정렬·이름 변경·삭제 뒤 상대 순서, 쓰기 실패 시 목록·순서 바이트 보존, 손상/미지원 목록 읽기전용(빈 목록으로 덮지 않음), 동시 14건 보관에도 10개 한도, 재정렬 ID 중복·누락·낡은 기준 거부, 사진 독립 소유권(원본·다른 엽서 사본 보존), 사진 복사/검증 실패 무흔적, 취소 예외 전달, UUID 충돌·경로 ID 차단, 사진 누락 자료 보존.
+- 신규 `ui/detail/TapeWorkspaceInteractionTest` 10건(JVM): 60dp 놓기 판정(미만·동일·초과·취소 우선·되돌려 놓기), 재정렬 한 칸 이동(ID 보존·범위 고정·없는 ID 무시), 복귀 시간 299/420ms·정착 140ms·상한 560ms, 정착식 양끝 연속, touch slop 방향 판정(롤 위 아래만 당김), 렌더 역순·회전 반영 선택 후보, 같은 자리 반복 터치 순환·내용 변화 초기화, 세션 무효화, Reduced Motion 1회 실행, 취소·애니메이션 도중 무효화 시 미실행.
+- 신규 `ui/detail/TapeWorkspacePhotosTest` 4건(Robolectric NATIVE): 사용 시 엽서 전용 새 사본·원본 보존, 세션 무효화 뒤 늦은 복사 완료는 사용 안 함+새 사본만 정리, 복사 후 취소 예외 전달·원본 보존, 제작 세션 cache 정리 범위. 신규 `TapeNamePolicyTest` 2건: 한글·결합 문자·이모지·국기 1자 계산, trim·빈 값 유지·12자 경계.
+- `MaskingTapeBoxDrawingTest` 8→10: 롤 이미지 풀 재사용(재정렬 시 재생성 없음·제거 디자인 정리·재사용 결과 픽셀 동일) 등.
+- src/testDebug `TapeDetailIntegrationTest` 2건(실제 DetailScreen + 실제 DetailViewModel, DAO만 메모리 Fake, temp filesDir): ① 실제 MotionEvent 당기기 → 복귀 뒤 편집창, 최초 취소=상자 복귀·엽서 데이터 무변경, ACTION_CANCEL은 기준 초과여도 미실행, TalkBack 롤 선택+도크 쓰기, 재진입 편집 Back=조준 유지, 조준 Back=상자, 직접 디자인 2회 보관·TalkBack 앞으로 이동·완료 순서 저장 ② 조준→붙이기→손 부착 완료·Undo/Redo 1건, 관리 줄 부재, TalkBack 대체 선택(이미 선택돼도 해제 안 됨)·복제·삭제. 산출물은 app/build/reports/masking-tape-final/만.
+- 구조테스트 갱신: `MaskingTapeCreationGrammarStructureTest` 6건(세부 탭→두 상자·통합 제작 진입, 썸네일 관리 줄 부재, 커스텀 무늬 6종·두 색 대상 유지, 완성 뒤 이번에만/상자에 담기·최초 취소 조준 해제, 편집·복제·삭제 평면 액션), `EditorSubcategoryNavBarStructureTest`·`DoodleStationeryWiringStructureTest`(공용 선택줄 3곳+테이프 도크 1곳), `DecorationLiftStructureTest`(테이프 들림은 직접 선택층의 닿음/이동/뗌·취소 finally 연결로 검사).
+- 보호 범위 한계: 엽서 직접 터치의 실제 포인터 경로·들림 체감, 가로 fling·Pager 미전환의 실제 Compose 터치, 큰 글꼴·3버튼 내비의 실제 DetailScreen 배치, TalkBack 실제 읽기, 기기 GPU/성능은 자동 보호 밖(실기기 QA 대상). 화면 테스트 fixture는 종료 뒤 메인 루퍼를 비워 같은 JVM의 다음 Compose 화면과 독립.
+
+## 155일차 — 마스킹테이프 상자 A1 정적 UI (2026-12-07)
+
+- 신규 ui/detail/MaskingTapeBoxDrawingTest 8건(Robolectric NATIVE): 프리셋7종 값, 투영/립 좌표, 기존 JPG 5무늬 픽셀 대조(PLAIN 롤 결만 길이 전체), 고정 seed·합판·앞판/꼬리 가림·심/구멍·찢김, 감긴/풀린 alpha·caller 사진 보존, 3폭·100/200% 글꼴·빈/10개·스크롤끝·이름표, Compose DrawScope raster 동일성.
+- 신규 src/testDebug의 MaskingTapeBoxComposeTest 1건: 실제 debug Compose 견본을360×740/390×844/412×915 × 내비 여백24/48dp 및360·3버튼·200%에서 렌더. 엽서 크기 유지, 스크롤로 상자96dp 전체 접근·도크 비가림·60dp 여유 검사. 현재 Gradle 링크 리소스 사용, 연구 폴더·PC 절대경로·기존 APK 의존 없음. 산출물은 app/build/reports/masking-tape-a1/만 사용.
+- 최종 JVM XML **1467/1467**, **166 suites**, 실패·오류·skip0. source @Test **1467** / test파일 **165**(src/test1466/164 + src/testDebug1/1). 기존1458 + 신규9. assembleDebug 성공, compileDebugAndroidTestKotlin 실제 실행·성공(컴파일만). instrumentation **21건/8파일 무변경·미실행**, Room **20 유지**. 기존 CreationGrammarStructureTest6건은 UI가 유지되므로 수정하지 않았어.
+- 최초 전체 실행은 새 배치 검사1건 실패(나머지1466통과). Snapshot 전달/실제 draw 및 접근 가능한 스크롤 위치로 fixture를 보완했고96dp 전체노출·비가림·60dp 조건 유지. 리소스 미로딩·오프라인 플러그인 실패는 production 실패와 구분해 HANDOFF에 기록했어.
+- 한계: 사용자 엽서는 placeholder, 내비는 여백 모사. 앱 전체 DetailScreen·당기기·복귀·보관·재정렬·실제 TalkBack/시스템 제스처·기기 GPU/성능·저장 공유 실기기 QA는 이번 검사 밖이야. 기존 앱 진입점/부착 renderer/저장 형식 무변경.
 
 확인일: 2026-10-02 (원본 79일차 확인일 2026-09-20) / 기준 브랜치: `feature/photo-sticker` / 기준: `3b01f18` 위 91일차 작업트리. 2026-10-03(92일차 선행 안전정비): 테스트 수 변화 없이 로컬 emulator 폐기와 instrumentation 실사용 기기 안전 등급만 추가했어.
 

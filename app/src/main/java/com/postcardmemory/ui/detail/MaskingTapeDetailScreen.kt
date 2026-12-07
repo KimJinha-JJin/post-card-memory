@@ -1,5 +1,18 @@
 package com.postcardmemory.ui.detail
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.key
+import androidx.compose.material3.TextField
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import com.postcardmemory.utils.*
+import kotlinx.coroutines.*
+
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -78,15 +91,11 @@ import kotlin.math.roundToInt
 internal fun MaskingTapePickerPanel(
     photoMaskingTapes: List<MaskingTapeItem>,
     selectedMaskingTapeId: String?,
-    creationTabIndex: Int,
+    workspace: TapeWorkspaceInteraction,
+    active: Boolean,
     onSelectMaskingTape: (String) -> Unit,
-    onAddMaskingTape: (MaskingTapeStyle) -> Unit,
-    onAddCustomMaskingTape: (
-        baseColorArgb: Long,
-        patternColorArgb: Long,
-        patternKind: MaskingTapePatternKind
-    ) -> Unit,
-    onAddPhotoMaskingTape: (Uri) -> Unit,
+    postcardId: Long,
+    onUseDraft: (MaskingTapeItem) -> Unit,
     onDeleteMaskingTape: (String) -> Unit,
     onDuplicateMaskingTape: (String) -> Unit,
     onEditMaskingTapeProperties: (
@@ -114,247 +123,161 @@ internal fun MaskingTapePickerPanel(
         rotationDegrees: Float
     ) -> Unit = { _, _, _, _ -> }
 ) {
-    val context = LocalContext.current
-    val selectedTape =
-        photoMaskingTapes.find { it.id == selectedMaskingTapeId }
-
-    var showEditDialog by remember { mutableStateOf(false) }
-    var showPresetCreateDialog by remember { mutableStateOf(false) }
-    var showCustomCreateDialog by remember { mutableStateOf(false) }
-    var showPlaceAimEditDialog by remember { mutableStateOf(false) }
-
-    // 새 테이프 조준이 시작되면 세부 편집창을 바로 띄운다. 조준이 끝나면 닫는다.
-    LaunchedEffect(placeAimTape?.id) {
-        showPlaceAimEditDialog = placeAimTape != null
+    val context=LocalContext.current
+    val scope=rememberCoroutineScope()
+    val currentActive by rememberUpdatedState(active && enabled)
+    val currentUse by rememberUpdatedState(onUseDraft)
+    val currentPostcardId by rememberUpdatedState(postcardId)
+    val creation=remember(postcardId){TapePhotoCreation(context.applicationContext)}
+    var snapshot by remember {mutableStateOf(TapeStashSnapshot(emptyList(),true))}
+    var dialog by remember {mutableStateOf<String?>(null)}
+    var draft by remember {mutableStateOf<MaskingTapeItem?>(null)}
+    var nameValue by remember {mutableStateOf(TextFieldValue())}
+    var namePrevious by remember {mutableStateOf("")}
+    var aimEditOrigin by remember {mutableStateOf<String?>(null)}
+    var error by remember {mutableStateOf<String?>(null)}
+    var arrangeOriginal by remember {mutableStateOf(emptyList<String>())}
+    var arrangeOrder by remember {mutableStateOf(emptyList<String>())}
+    // 길게 눌러 옮긴 순서를 저장하는 동안에도 그 순서를 보여준다(저장 전 원래 순서로 깜빡이지 않게).
+    var liftOrderSaving by remember {mutableStateOf(false)}
+    val selectedTape=photoMaskingTapes.find {it.id==selectedMaskingTapeId}
+    val selectedStored=snapshot.entries.find {it.id==workspace.selectedKey}
+    val paper=remember(context){android.graphics.BitmapFactory.decodeResource(context.resources,com.postcardmemory.R.drawable.gallery_paper_tile)}
+    val presets=remember {presetMaskingTapeStyles.map {TapeRollDesign.from(MaskingTapeItem(style=it))}}
+    val ordered=if(workspace.arranging || workspace.lift!=null || liftOrderSaving)arrangeOrder.mapNotNull {id->snapshot.entries.find {it.id==id}} else snapshot.entries
+    val mineDesigns=ordered.map {entry->key(entry.id){rememberTapeRoll(entry.asTape(context.filesDir),entry.name)}}
+    fun abandon(){creation.clear();draft=null;dialog=null}
+    fun operation(block:suspend ()->Unit){
+        if(workspace.busy)return
+        workspace.busy=true
+        scope.launch {try{block()}catch(e:CancellationException){throw e}catch(_:Exception){error="저장하지 못했어. 기존 내용은 그대로야."}finally{workspace.busy=false}}
     }
-
-    val photoPicker =
-        rememberLauncherForActivityResult(
-            contract = ActivityResultContracts.PickVisualMedia()
-        ) { uri ->
-            if (uri != null) {
-                runCatching {
-                    context.contentResolver
-                        .takePersistableUriPermission(
-                            uri,
-                            Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
+    fun use(tape:MaskingTapeItem){
+        val token=workspace.generation
+        operation {
+            if(useTapeWithIndependentPhoto(context,postcardId,tape,{currentActive && currentPostcardId==postcardId && token==workspace.generation},currentUse)){
+                abandon();workspace.clearSelection()
+            }
+        }
+    }
+    /** 평소 상자에서 길게 눌러 띄우기 시작. 저장 중·읽기 전용·다른 모드면 띄우지 않는다. */
+    fun startLift(key:String):Boolean {
+        if(workspace.busy || workspace.arranging || liftOrderSaving || !snapshot.writable || snapshot.entries.none {it.id==key})return false
+        arrangeOriginal=snapshot.entries.map {it.id};arrangeOrder=arrangeOriginal;workspace.clearSelection()
+        return true
+    }
+    /** 손을 떼면 바뀐 순서를 바로 원자 저장. 실패·취소면 원래 순서로 돌아간다. */
+    fun endLift(commit:Boolean){
+        if(!commit || arrangeOrder==arrangeOriginal){arrangeOrder=emptyList();return}
+        if(workspace.busy){arrangeOrder=emptyList();error="순서를 저장하지 못했어. 기존 순서를 유지했어.";return}
+        liftOrderSaving=true
+        val expected=arrangeOriginal;val order=arrangeOrder
+        operation {
+            try {
+                val ok=withContext(Dispatchers.IO){MaskingTapeStashStorage.reorder(context.filesDir,expected,order)}
+                snapshot=withContext(Dispatchers.IO){MaskingTapeStashStorage.read(context.filesDir)}
+                if(!ok)error="순서를 저장하지 못했어. 기존 순서를 유지했어."
+            } finally {liftOrderSaving=false;arrangeOrder=emptyList()}
+        }
+    }
+    fun openName(previous:String,mode:String){namePrevious=previous;nameValue=TextFieldValue(previous);dialog=mode}
+    LaunchedEffect(placeAimTape?.id){aimEditOrigin=if(placeAimTape!=null)"initial" else null}
+    LaunchedEffect(active){if(active) snapshot=withContext(Dispatchers.IO){MaskingTapeStashStorage.read(context.filesDir)} else {workspace.invalidate();abandon();aimEditOrigin=null}}
+    DisposableEffect(creation){onDispose{creation.clear();workspace.invalidate()}}
+    BackHandler(enabled=workspace.arranging && !workspace.busy){workspace.arranging=false;arrangeOrder=emptyList()}
+    LaunchedEffect(workspace.command){
+        val command=workspace.command;workspace.command=null
+        when(command){
+            "create"-> {creation.clear();draft=null;dialog="create"}
+            "use"-> if(workspace.selectedBox==0){presetMaskingTapeStyles.find {it.name==workspace.selectedKey}?.let {use(MaskingTapeItem(style=it))}}else selectedStored?.let {use(it.asTape(context.filesDir))}
+            "rename"->selectedStored?.let {openName(it.name,"rename")}
+            "delete"->if(selectedStored!=null)dialog="delete"
+            "arrange"->{arrangeOriginal=snapshot.entries.map {it.id};arrangeOrder=arrangeOriginal;workspace.arranging=true}
+            "arrange-cancel"->{workspace.arranging=false;arrangeOrder=emptyList()}
+            "arrange-save"->operation {
+                val ok=withContext(Dispatchers.IO){MaskingTapeStashStorage.reorder(context.filesDir,arrangeOriginal,arrangeOrder)}
+                snapshot=withContext(Dispatchers.IO){MaskingTapeStashStorage.read(context.filesDir)}
+                workspace.arranging=false;arrangeOrder=emptyList()
+                if(!ok)error="순서를 저장하지 못했어. 기존 순서를 유지했어."
+            }
+        }
+    }
+    val pickerToken=remember {longArrayOf(0L)}
+    val photoPicker=rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()){uri->
+        workspace.pickingPhoto=false
+        if(uri!=null && currentActive && pickerToken[0]==workspace.generation.toLong()){
+            val token=workspace.generation
+            operation {val made=creation.import(uri);if(currentActive && token==workspace.generation){draft=made;dialog="done"}else creation.clear()}
+        }
+    }
+    val selectModifier=Modifier.semantics {customActions=listOf(CustomAccessibilityAction("붙인 테이프 선택"){dialog="placed-list";true})}
+    Column(modifier.then(selectModifier)) {
+        EditorUndoRedoButtons(canUndoMaskingTape,canRedoMaskingTape,onUndoMaskingTape,onRedoMaskingTape,enabled && !isPlaceAiming,"실행 취소","다시 실행")
+        if(error!=null){EditorQuietHint(error!!);TextButton(onClick={error=null}){Text("닫기")}}
+        if(!snapshot.writable)EditorQuietHint("보관 목록을 읽지 못했어. 기존 자료를 보호하려고 변경을 멈췄어.")
+        Spacer(Modifier.height(10.dp))
+        if(isPlaceAiming){
+            EditorQuietHint("엽서를 눌러 자리를 고르고, 길이·각도는 편집에서 바꿔봐.")
+            Row {EditorTextAction("취소",onCancelPlaceAim,enabled);EditorActionDivider();EditorTextAction("편집",{aimEditOrigin="reopened"},enabled);EditorActionDivider();EditorTextAction("붙이기",onPlaceMaskingTape,enabled)}
+        } else {
+            EditorQuietHint(if(workspace.arranging)"옮겨서 순서를 바꾸고 완료를 눌러줘" else "좌우로 고르고, 아래로 당겨 써봐")
+            if(selectedTape!=null)Row {
+                EditorTextAction("편집",{dialog="placed-edit"},enabled);EditorActionDivider();EditorTextAction("복제",{onDuplicateMaskingTape(selectedTape.id)},enabled);EditorActionDivider();EditorTextAction("삭제",{onDeleteMaskingTape(selectedTape.id)},enabled,contentColor=GalleryDangerRed)
+            }
+            Spacer(Modifier.height(10.dp))
+            InteractiveTapeBox(0,presets,presetMaskingTapeStyles.map {it.name},workspace,enabled && active && !workspace.arranging,paper,{i->use(MaskingTapeItem(style=presetMaskingTapeStyles[i]))})
+            Spacer(Modifier.height(10.dp))
+            InteractiveTapeBox(1,mineDesigns,ordered.map {it.id},workspace,enabled && active && snapshot.writable,paper,{i->ordered.getOrNull(i)?.let {use(it.asTape(context.filesDir))}},
+                onReorder={id,to->arrangeOrder=movedTapeOrder(arrangeOrder,id,to)},
+                onLiftStart={key->startLift(key)},onLiftEnd={commit->endLift(commit)})
+            Spacer(Modifier.height(80.dp))
+        }
+    }
+    fun dismiss(){if(!workspace.busy){if(dialog=="stash-name")dialog="done" else if(dialog in listOf("create","custom","done","full"))abandon() else dialog=null}}
+    if(dialog=="custom")MaskingTapeCustomCreateDialog(!workspace.busy,{dismiss()}){base,pattern,kind->draft=MaskingTapeItem(style=MaskingTapeStyle.CUSTOM,customBaseColorArgb=base,customPatternColorArgb=pattern,customPatternKind=kind);dialog="done"}
+    if(dialog=="placed-edit" && selectedTape!=null)MaskingTapeEditDialog(selectedTape,enabled,{dialog=null}){edge,len,thick,rot->onEditMaskingTapeProperties(selectedTape.id,edge,len,thick,rot);dialog=null}
+    if(aimEditOrigin!=null && placeAimTape!=null){val initial=aimEditOrigin=="initial"
+        MaskingTapeEditDialog(placeAimTape,enabled,{aimEditOrigin=null;if(initial)onCancelPlaceAim()}){edge,len,thick,rot->onEditPlaceAim(edge,len,thick,rot);aimEditOrigin=null}
+    }
+    if(dialog in listOf("create","done","full","stash-name","rename","delete","placed-list")){
+        val kind=dialog
+        AlertDialog(onDismissRequest={dismiss()},shape=RectangleShape,containerColor=PaperSurface,
+            title={Text(when(kind){"create"->"테이프 만들기";"done"->"테이프 완성";"full"->"상자가 가득 찼어";"stash-name"->"테이프 이름 짓기";"rename"->"이름 바꾸기";"delete"->"이 테이프를 상자에서 뺄까?";else->"붙인 테이프"})},
+            text={Column(Modifier.verticalScroll(rememberScrollState())){
+                val preview=if(kind in listOf("delete","rename"))selectedStored?.asTape(context.filesDir) else draft
+                if(preview!=null)MaskingTapeContent(preview,Modifier.size(220.dp,40.dp))
+                when(kind){
+                    "create"->{TextButton(onClick={dialog="custom"},enabled=!workspace.busy){Text("직접 디자인")};TextButton(onClick={dialog=null;workspace.pickingPhoto=true;pickerToken[0]=workspace.generation.toLong();photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))},enabled=!workspace.busy){Text("사진으로 제작")}}
+                    "done","full"->{if(kind=="full")Text("10개까지 담을 수 있어. 이번에만 쓸 수 있어.")
+                        TextButton(onClick={draft?.let(::use)},enabled=!workspace.busy){Text("이번에만 쓰기")}
+                        if(kind=="done")TextButton(onClick={if(snapshot.entries.size>=10)dialog="full" else openName("나만의 테이프","stash-name")},enabled=!workspace.busy && snapshot.writable){Text("상자에 담기")}}
+                    "stash-name","rename"->{TextField(value=nameValue,onValueChange={nameValue=it},singleLine=true,shape=RectangleShape,label={Text("테이프 이름")});Text("${TapeNamePolicy.count(nameValue.text)} / 12")}
+                    "delete"->{Text(selectedStored?.name.orEmpty());Text("엽서에 붙인 테이프는 그대로 남아 있어.")}
+                    "placed-list"->photoMaskingTapes.asReversed().forEachIndexed {i,t->TextButton(onClick={if(selectedMaskingTapeId!=t.id)onSelectMaskingTape(t.id);dialog=null}){Text("${i+1}. ${t.style.label}")}}
                 }
-                onAddPhotoMaskingTape(uri)
-            }
-        }
-
-    Column(
-        modifier = modifier
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            EditorUndoRedoButtons(
-                canUndo = canUndoMaskingTape,
-                canRedo = canRedoMaskingTape,
-                onUndo = onUndoMaskingTape,
-                onRedo = onRedoMaskingTape,
-                enabled = enabled && !isPlaceAiming,
-                undoContentDescription = "실행 취소",
-                redoContentDescription = "다시 실행"
-            )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // 새 테이프를 엽서 위 +로 자리 잡는 동안에는 목록 대신 안내 한 줄과
-        // `취소 | 편집 | 붙이기`만 둔다(사진 스티커 조준의 `취소 | 배경제거 | 붙이기`와
-        // 같은 문법). `편집`은 붙인 테이프와 같은 세부 편집창을 다시 연다.
-        if (isPlaceAiming) {
-            EditorQuietHint(
-                text = "엽서를 눌러 자리를 고르고, 길이·각도는 편집에서 바꿔봐."
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EditorTextAction(
-                    text = "취소",
-                    onClick = onCancelPlaceAim,
-                    enabled = enabled
-                )
-
-                EditorActionDivider()
-
-                EditorTextAction(
-                    text = "편집",
-                    onClick = { showPlaceAimEditDialog = true },
-                    enabled = enabled && placeAimTape != null
-                )
-
-                EditorActionDivider()
-
-                EditorTextAction(
-                    text = "붙이기",
-                    onClick = onPlaceMaskingTape,
-                    enabled = enabled
-                )
-            }
-            return@Column
-        }
-
-        // 붙인 테이프 목록과 `+ 추가`를 한 줄에 둔다(라벨 스티커 패널과 같은
-        // 문법). 목록이 비어 있어도 이 줄과 `+ 추가`의 자리는 그대로라서
-        // "아직 없다"는 별도 안내 상자 없이도 무엇을 눌러야 할지 드러난다.
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            photoMaskingTapes.forEach { tape ->
-                val isSelected = tape.id == selectedMaskingTapeId
-
-                DecorationPresetTile(
-                    onClick = { onSelectMaskingTape(tape.id) },
-                    enabled = enabled,
-                    backgroundColor = Color.Transparent,
-                    selected = isSelected
-                ) {
-                    MaskingTapeContent(
-                        tape = tape,
-                        modifier = Modifier.size(width = 56.dp, height = 24.dp)
-                    )
+                if(error!=null)Text(error!!,color=GalleryDangerRed)
+            }},
+            dismissButton={TextButton(onClick={dismiss()},enabled=!workspace.busy){Text("취소")}},
+            confirmButton={if(kind in listOf("stash-name","rename","delete"))TextButton(enabled=!workspace.busy && (kind=="delete" || (TapeNamePolicy.saved(nameValue.text,namePrevious)!=null)),onClick={
+                nameValue=nameValue.copy(composition=null)
+                val name=TapeNamePolicy.saved(nameValue.text,namePrevious)
+                operation {
+                    val result=withContext(Dispatchers.IO){when(kind){
+                        "rename"->selectedStored?.let {MaskingTapeStashStorage.rename(context.filesDir,it.id,name!!)}==true
+                        "delete"->selectedStored?.let {MaskingTapeStashStorage.remove(context.filesDir,it.id)}==true
+                        else->{val d=draft!!;val design=StashedTape("",name!!,d.style,d.effectiveBaseColorArgb(),d.effectivePatternColorArgb(),d.effectivePatternKind(),d.style.alpha)
+                            val photo=d.photoUri
+                            when(MaskingTapeStashStorage.stash(context.filesDir,design,openPhoto=photo?.let {uri->{context.contentResolver.openInputStream(uri)}},readable=::isDecodableStashImage)){
+                                is TapeStashResult.Saved->true
+                                TapeStashResult.Full->false
+                                TapeStashResult.Failed->false
+                            }
+                        }
+                    }}
+                    if(result){snapshot=withContext(Dispatchers.IO){MaskingTapeStashStorage.read(context.filesDir)};if(kind=="delete")workspace.clearSelection();if(kind=="stash-name")abandon() else dialog=null}
+                    else error="저장하지 못했어. 입력과 기존 내용은 그대로야."
                 }
-            }
-
-            // 세 생성 방식(기본 디자인/커스텀/사진)은 모두 "새 마스킹테이프를
-            // 추가한다"는 같은 역할이므로 진입점도 같은 자리·같은 문법을 쓴다.
-            // 어떤 방식인지는 고정 하단 EditorSubcategoryNavBar가 정하고,
-            // 여기서는 creationTabIndex에 따라 목적지만 달라진다 — 탭을 바꿔도
-            // 이 타일의 위치는 움직이지 않는다. 세 목적지 모두 modal이라 패널
-            // 높이도 고정이다.
-            EditorFlatPresetTile(
-                onClick = {
-                    when (creationTabIndex) {
-                        0 -> showPresetCreateDialog = true
-                        1 -> showCustomCreateDialog = true
-                        2 -> photoPicker.launch(
-                            PickVisualMediaRequest(
-                                ActivityResultContracts.PickVisualMedia.ImageOnly
-                            )
-                        )
-                    }
-                },
-                enabled = enabled,
-                previewModifier = Modifier.size(56.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = GraphiteAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "추가",
-                        color = BrutalBlack,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        if (selectedTape != null) {
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EditorTextAction(
-                    text = "편집",
-                    onClick = { showEditDialog = true },
-                    enabled = enabled
-                )
-
-                EditorActionDivider()
-
-                EditorTextAction(
-                    text = "복제",
-                    onClick = { onDuplicateMaskingTape(selectedTape.id) },
-                    enabled = enabled
-                )
-
-                EditorActionDivider()
-
-                EditorTextAction(
-                    text = "삭제",
-                    onClick = { onDeleteMaskingTape(selectedTape.id) },
-                    enabled = enabled,
-                    contentColor = GalleryDangerRed
-                )
-            }
-        } else if (photoMaskingTapes.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-
-            EditorQuietHint(
-                text = "편집할 마스킹테이프를 선택해."
-            )
-        }
-    }
-
-    if (showEditDialog && selectedTape != null) {
-        MaskingTapeEditDialog(
-            tape = selectedTape,
-            enabled = enabled,
-            onDismiss = { showEditDialog = false },
-            onConfirm = { edgeStyle, lengthScale, thicknessScale, rotationDegrees ->
-                onEditMaskingTapeProperties(
-                    selectedTape.id,
-                    edgeStyle,
-                    lengthScale,
-                    thicknessScale,
-                    rotationDegrees
-                )
-                showEditDialog = false
-            }
-        )
-    }
-
-    if (showPlaceAimEditDialog && placeAimTape != null) {
-        // 붙인 테이프 `편집`과 같은 창. `저장`하면 엽서 위 조준 미리보기에 반영되고,
-        // `취소`는 값만 버린다(조준은 그대로 — 추가 자체의 취소는 하단 `취소`).
-        MaskingTapeEditDialog(
-            tape = placeAimTape,
-            enabled = enabled,
-            onDismiss = { showPlaceAimEditDialog = false },
-            onConfirm = { edgeStyle, lengthScale, thicknessScale, rotationDegrees ->
-                onEditPlaceAim(edgeStyle, lengthScale, thicknessScale, rotationDegrees)
-                showPlaceAimEditDialog = false
-            }
-        )
-    }
-
-    if (showPresetCreateDialog) {
-        MaskingTapePresetCreateDialog(
-            enabled = enabled,
-            onDismiss = { showPresetCreateDialog = false },
-            onConfirm = { style ->
-                onAddMaskingTape(style)
-                showPresetCreateDialog = false
-            }
-        )
-    }
-
-    if (showCustomCreateDialog) {
-        MaskingTapeCustomCreateDialog(
-            enabled = enabled,
-            onDismiss = { showCustomCreateDialog = false },
-            onConfirm = { base, pattern, kind ->
-                onAddCustomMaskingTape(base, pattern, kind)
-                showCustomCreateDialog = false
-            }
-        )
+            }){Text(if(kind=="delete")"삭제" else if(kind=="stash-name")"담기" else "저장")}})
     }
 }
 
