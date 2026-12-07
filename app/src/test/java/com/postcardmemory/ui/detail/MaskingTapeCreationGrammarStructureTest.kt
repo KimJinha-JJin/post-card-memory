@@ -32,115 +32,40 @@ class MaskingTapeCreationGrammarStructureTest {
         file.readText()
     }
 
-    @Test
-    fun addEntryPoint_isRenderedOnceAndSharedByAllThreeCreationTabs() {
-        assertEquals(
-            "`+ 추가` 진입점(EditorFlatPresetTile)은 패널에 정확히 1곳만 있어야 함 — 탭마다 따로 두지 않는다",
-            1,
-            Regex("""EditorFlatPresetTile\(""").findAll(panelText).count()
-        )
-
-        // 탭 분기는 타일을 "그릴지 말지"가 아니라 "눌렀을 때 어디로 갈지"에만
-        // 쓰여야 한다. 그래야 탭을 바꿔도 `+ 추가`의 위치가 움직이지 않는다.
-        val tileIndex = panelText.indexOf("EditorFlatPresetTile(")
-        val afterTile = panelText.substring(tileIndex)
-        val onClickBody = afterTile.substringAfter("onClick = {").substringBefore("enabled =")
-        assertTrue(
-            "creationTabIndex 분기는 `+ 추가`의 onClick 안에 있어야 함",
-            onClickBody.contains("when (creationTabIndex)")
-        )
-        assertTrue(
-            "기본 디자인 탭은 프리셋 생성 Dialog를 열어야 함",
-            onClickBody.contains("0 -> showPresetCreateDialog = true")
-        )
-        assertTrue(
-            "커스텀 탭은 커스텀 생성 Dialog를 열어야 함",
-            onClickBody.contains("1 -> showCustomCreateDialog = true")
-        )
-        assertTrue(
-            "사진 탭은 시스템 사진 피커를 열어야 함",
-            onClickBody.contains("photoPicker.launch(")
-        )
+    @Test fun unifiedEntryAndTwoBoxesReplaceCreationTabs() {
+        assertFalse(panelText.contains("when (creationTabIndex)"))
+        assertTrue(panelText.contains("InteractiveTapeBox(0,"))
+        assertTrue(panelText.contains("InteractiveTapeBox(1,"))
+        assertTrue(panelText.contains("직접 디자인"))
+        assertTrue(panelText.contains("사진으로 제작"))
     }
-
-    @Test
-    fun creationTabIndex_doesNotGateWhichContentIsRendered() {
-        // creationTabIndex를 읽는 곳은 `+ 추가`의 onClick 하나뿐이어야 한다.
-        // (파라미터 선언과 KDoc 언급은 제외하고 본문 사용처만 센다.)
-        val bodyUsages =
-            Regex("""when \(creationTabIndex\)""").findAll(panelText).count()
-        assertEquals(
-            "creationTabIndex로 패널 콘텐츠 자체를 갈아끼우면 안 됨(서랍형 부활 방지)",
-            1,
-            bodyUsages
-        )
+    @Test fun presetSelectionDoesNotUsePlacedThumbnailRow() {
+        val body=panelText.substringBefore("private fun MaskingTapePresetCreateDialog(")
+        assertFalse(body.contains("DecorationPresetTile("))
+        assertTrue(body.contains("presetMaskingTapeStyles.map"))
+        assertTrue(body.contains("use(MaskingTapeItem(style=presetMaskingTapeStyles[i]))"))
     }
-
-    @Test
-    fun emptyStateHasNoHintBox_becauseAddTileAlwaysShowsInTheList() {
-        // `+ 추가`가 썸네일 줄 안에 항상 있으므로, 비어 있을 때만 뜨던
-        // 흰 안내 상자는 같은 말을 두 번 하는 셈이라 두지 않는다.
-        assertFalse(
-            "빈 상태 안내 상자(EditorEmptyHint)는 쓰지 않는다",
-            panelText.contains("EditorEmptyHint")
-        )
+    @Test fun emptyBoxIsStillRenderedWithoutInventedAddTile() {
+        assertTrue(panelText.contains("InteractiveTapeBox(1,mineDesigns"))
+        assertFalse(panelText.contains("EditorEmptyHint("))
+        assertFalse(panelText.substringBefore("private fun MaskingTapePresetCreateDialog(").contains("EditorFlatPresetTile("))
     }
-
-    @Test
-    fun inlineCustomEditorIsGone() {
-        assertFalse(
-            "인라인 커스텀 편집기는 제거되고 생성 Dialog로 옮겨져야 함",
-            panelText.contains("MaskingTapeCustomEditor")
-        )
-        assertFalse(
-            "인라인 편집기 전용 높이 제한 상수도 남아 있으면 안 됨",
-            panelText.contains("MASKING_TAPE_CUSTOM_EDITOR_CONTROLS_MAX_HEIGHT")
-        )
+    @Test fun customEditorStillHasAllPatternsAndBothColorTargets() {
+        assertTrue(panelText.contains("private fun MaskingTapeCustomCreateDialog("))
+        assertTrue(panelText.contains("MaskingTapePatternKind.entries"))
+        assertTrue(panelText.contains("MaskingTapeCustomColorTarget.BASE"))
+        assertTrue(panelText.contains("MaskingTapeCustomColorTarget.PATTERN"))
+        assertTrue(panelText.contains("PostcardCustomColorPicker("))
     }
-
-    @Test
-    fun createDialogsCommitOnlyOnConfirm() {
-        listOf(
-            "MaskingTapePresetCreateDialog",
-            "MaskingTapeCustomCreateDialog"
-        ).forEach { dialogName ->
-            assertTrue(
-                "$dialogName 선언이 있어야 함",
-                panelText.contains("private fun $dialogName(")
-            )
-        }
-
-        // 생성 콜백은 각 Dialog의 onConfirm 안에서만 호출돼야 한다 —
-        // 프리셋을 탭하거나 색을 바꾸는 것만으로 테이프가 생기면 안 된다.
-        assertEquals(
-            "onAddMaskingTape 호출은 프리셋 Dialog의 onConfirm 1곳뿐이어야 함",
-            1,
-            Regex("""onAddMaskingTape\(""").findAll(panelText).count()
-        )
-        assertEquals(
-            "onAddCustomMaskingTape 호출은 커스텀 Dialog의 onConfirm 1곳뿐이어야 함",
-            1,
-            Regex("""onAddCustomMaskingTape\(""").findAll(panelText).count()
-        )
-
-        val presetTileBlock =
-            panelText.substringAfter("private fun MaskingTapePresetCreateDialog(")
-        assertTrue(
-            "프리셋을 탭하면 생성이 아니라 local draft(selectedStyleDraft)만 바뀌어야 함",
-            presetTileBlock.contains("onClick = { selectedStyleDraft = style }")
-        )
+    @Test fun completedDraftIsExplicitlyUsedOrStashedAndInitialCancelAbandonsAim() {
+        assertTrue(panelText.contains("dialog=\"done\""))
+        assertTrue(panelText.contains("이번에만 쓰기"))
+        assertTrue(panelText.contains("상자에 담기"))
+        assertTrue(panelText.contains("useTapeWithIndependentPhoto("))
+        assertTrue(panelText.contains("if(initial)onCancelPlaceAim()"))
+        assertTrue(panelText.contains("MaskingTapeStashStorage.stash("))
     }
-
-    @Test
-    fun selectedTapeActionsStayFlatTextActions() {
-        // 53~54일차에 확정된 평면 contextual action을 되돌리지 않는다.
-        // (예전 외곽선 버튼 EditorOutlineButton은 78일차에 컴포저블 자체가
-        // 삭제돼, 그 이름의 부재 단언은 98일차에 걷어냈다.)
-        listOf("\"편집\"", "\"복제\"", "\"삭제\"").forEach { label ->
-            assertTrue(
-                "$label 액션이 있어야 함",
-                panelText.contains(label)
-            )
-        }
+    @Test fun selectedTapeActionsStayFlatTextActions() {
+        listOf("편집","복제","삭제").forEach {assertTrue(panelText.contains("EditorTextAction(\""+it+"\""))}
     }
 }

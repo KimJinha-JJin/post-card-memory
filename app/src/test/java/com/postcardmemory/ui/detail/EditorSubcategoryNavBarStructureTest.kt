@@ -49,8 +49,8 @@ class EditorSubcategoryNavBarStructureTest {
     @Test
     fun detailScreen_callsEditorSubcategoryNavBarForFourTabs_andDoodleUsesStationeryTray() {
         assertEquals(
-            "EditorSubcategoryNavBar 호출은 DetailScreen.kt에 정확히 4곳(사진, 배경, 스티커, 마스킹테이프)이어야 함",
-            4,
+            "EditorSubcategoryNavBar 호출은 DetailScreen.kt에 정확히 3곳(사진, 배경, 스티커)이어야 함 — 마스킹테이프는 155일차부터 TapeWorkspaceDock",
+            3,
             Regex("""EditorSubcategoryNavBar\(""")
                 .findAll(detailScreenText)
                 .count()
@@ -94,9 +94,9 @@ class EditorSubcategoryNavBarStructureTest {
         )
 
         val maskingTapeCallIndex =
-            detailScreenText.indexOf("EditorSubcategoryNavBar(", stickerCallIndex + 1)
+            detailScreenText.indexOf("TapeWorkspaceDock(", stickerCallIndex + 1)
         assertTrue(
-            "네 번째 EditorSubcategoryNavBar 호출을 찾지 못함",
+            "스티커 다음 TapeWorkspaceDock 호출을 찾지 못함",
             maskingTapeCallIndex > stickerCallIndex
         )
         val beforeMaskingTape = detailScreenText.substring(0, maskingTapeCallIndex)

@@ -100,7 +100,18 @@ class DecorationLiftStructureTest {
         )
         for ((state, spec, position) in cases) {
             assertTrue(detail.contains("rememberDecorationLiftState(") && detail.contains(spec))
-            assertTrue("$state 추적기 연결", detail.contains("trackDecorationLift($state)"))
+            if (state == "tapeLift") {
+                // 155일차: 붙인 테이프 입력은 엽서 직접 선택층이 모두 받으므로 들림 상태를 그 층으로 넘긴다.
+                assertTrue("$state 선택층 등록", detail.contains("maskingTapeLiftStates[tape.id] = tapeLift"))
+                assertTrue("$state 선택층 연결", detail.contains("liftFor={maskingTapeLiftStates[it]}"))
+                val layer = read("ui/detail/TapePlacedSelectionLayer.kt")
+                assertTrue("닿으면 들림", layer.contains("liftState?.onPress()"))
+                assertTrue("이동하면 기울기", layer.contains("liftState?.onDrag("))
+                val release = layer.substringAfter("finally {")
+                assertTrue("떼거나 취소되면 항상 내려앉음", release.contains("liftState?.onRelease()"))
+            } else {
+                assertTrue("$state 추적기 연결", detail.contains("trackDecorationLift($state)"))
+            }
             assertTrue("$state 그림자 연결", Regex("""decorationLiftShadow\(\s*$state,""").containsMatchIn(detail))
             // 들림 변환은 같은 Box의 회전 graphicsLayer보다 앞(바깥)에 있어야 화면 기준으로 들린다.
             val boxStart = detail.indexOf("modifier = $position")
