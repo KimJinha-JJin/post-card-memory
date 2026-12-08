@@ -2558,9 +2558,10 @@ fun DetailScreen(
             verticalArrangement = Arrangement.Top,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            // 행동바+구분선+기능줄의 실제 높이 아래에 기존 7dp 간격을 둔다.
+            // 행동바+구분선+기능줄의 실제 높이 아래에 4dp 간격을 둔다(156일차: 7→4).
+            // 선택 라벨이 4dp 내려오고 접촉 그림자가 최대 약 2.1dp라 엽서와 닿지 않는 최소값이다.
             Spacer(
-                modifier = Modifier.height(with(LocalDensity.current) { editorTopHeightPx.toDp() } + 7.dp)
+                modifier = Modifier.height(with(LocalDensity.current) { editorTopHeightPx.toDp() } + 4.dp)
             )
 
             postcard?.let { pc ->
@@ -4978,8 +4979,9 @@ fun DetailScreen(
                 val canMoveSelectedStickerBackward =
                     selectedStickerIndex > 0
 
+                // 156일차: 엽서 아래 첫 줄까지 14→6dp. 모든 꾸미기 탭에 공통으로 적용된다.
                 Spacer(
-                    modifier = Modifier.height(14.dp)
+                    modifier = Modifier.height(6.dp)
                 )
 
                 HorizontalPager(

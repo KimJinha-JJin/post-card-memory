@@ -65,7 +65,9 @@ class EditorBottomTabBarStructureTest {
     fun layout_usesMeasuredChromeAndKeepsPostcardSizeAndSystemInsets() {
         assertTrue(detailScreenText.contains("editorTopHeightPx = it.size.height"))
         assertTrue(detailScreenText.contains("editorDockHeightPx = it.size.height"))
-        assertTrue(detailScreenText.contains("editorTopHeightPx.toDp() } + 7.dp"))
+        // 156일차: 기능바 아래 간격 7→4dp(선택 라벨 하강 4dp + 그림자 약 2.1dp를 피하는 최소값).
+        assertTrue(detailScreenText.contains("editorTopHeightPx.toDp() } + 4.dp"))
+        assertFalse(detailScreenText.contains("editorTopHeightPx.toDp() } + 7.dp"))
         assertTrue(detailScreenText.contains(".padding(top = with(LocalDensity.current) { editorTopHeightPx.toDp() })"))
         assertTrue(detailScreenText.contains("val postcardPreviewWidthFraction = 0.8f"))
         assertTrue(detailScreenText.contains("horizontal = 20.dp"))
