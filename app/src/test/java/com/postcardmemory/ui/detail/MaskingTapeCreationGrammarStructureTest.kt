@@ -68,4 +68,18 @@ class MaskingTapeCreationGrammarStructureTest {
     @Test fun selectedTapeActionsStayFlatTextActions() {
         listOf("편집","복제","삭제").forEach {assertTrue(panelText.contains("EditorTextAction(\""+it+"\""))}
     }
+
+    /** 156일차 A3+나: 안내문이 실행취소 줄 왼쪽에 들어가고, 상자 위·사이 간격만 6dp가 된다. */
+    @Test fun hintSharesUndoRow_andBoxGapsAreSix() {
+        val row = panelText.substringAfter("Column(modifier.then(selectModifier)) {").substringBefore("if(error!=null)")
+        assertTrue("안내문과 실행취소가 같은 Row", row.contains("Row(") && row.contains("EditorQuietHint(") && row.contains("EditorUndoRedoButtons("))
+        assertTrue("안내문이 남은 폭을 차지", row.contains("modifier = Modifier.weight(1f)"))
+        assertTrue("세 안내문 모두 같은 자리", listOf("좌우로 고르고, 아래로 당겨 써봐", "옮겨서 순서를 바꾸고 완료를 눌러줘", "엽서를 눌러 자리를 고르고").all { row.contains(it) })
+        assertTrue(row.indexOf("EditorQuietHint(") < row.indexOf("EditorUndoRedoButtons("))
+        val boxes = panelText.substringAfter("if(selectedTape!=null)Row {").substringBefore("InteractiveTapeBox(1,")
+        assertEquals(2, Regex("""Spacer\(Modifier\.height\(6\.dp\)\)""").findAll(boxes).count())
+        assertFalse(boxes.contains("Spacer(Modifier.height(10.dp))"))
+        val aim = panelText.substringAfter("if(isPlaceAiming){").substringBefore("} else {")
+        assertTrue("조준 중 동작 줄 위 간격 8dp", aim.contains("Spacer(Modifier.height(8.dp))"))
+    }
 }

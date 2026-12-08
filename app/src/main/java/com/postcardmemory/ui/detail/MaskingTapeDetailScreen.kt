@@ -212,21 +212,36 @@ internal fun MaskingTapePickerPanel(
     }
     val selectModifier=Modifier.semantics {customActions=listOf(CustomAccessibilityAction("붙인 테이프 선택"){dialog="placed-list";true})}
     Column(modifier.then(selectModifier)) {
-        EditorUndoRedoButtons(canUndoMaskingTape,canRedoMaskingTape,onUndoMaskingTape,onRedoMaskingTape,enabled && !isPlaceAiming,"실행 취소","다시 실행")
+        // 156일차 A3: 안내문을 실행취소 줄 왼쪽에 둔다(낙서 탭 DoodlePanel과 같은 문법). 줄 높이는
+        // 실행취소 터치 칸 48dp 그대로이고, 안내문이 길거나 글꼴이 크면 줄바꿈되며 줄이 늘어난다.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            EditorQuietHint(
+                text = when {
+                    isPlaceAiming -> "엽서를 눌러 자리를 고르고, 길이·각도는 편집에서 바꿔봐."
+                    workspace.arranging -> "옮겨서 순서를 바꾸고 완료를 눌러줘"
+                    else -> "좌우로 고르고, 아래로 당겨 써봐"
+                },
+                modifier = Modifier.weight(1f)
+            )
+            EditorUndoRedoButtons(canUndoMaskingTape,canRedoMaskingTape,onUndoMaskingTape,onRedoMaskingTape,enabled && !isPlaceAiming,"실행 취소","다시 실행")
+        }
         if(error!=null){EditorQuietHint(error!!);TextButton(onClick={error=null}){Text("닫기")}}
         if(!snapshot.writable)EditorQuietHint("보관 목록을 읽지 못했어. 기존 자료를 보호하려고 변경을 멈췄어.")
-        Spacer(Modifier.height(10.dp))
         if(isPlaceAiming){
-            EditorQuietHint("엽서를 눌러 자리를 고르고, 길이·각도는 편집에서 바꿔봐.")
+            Spacer(Modifier.height(8.dp))
             Row {EditorTextAction("취소",onCancelPlaceAim,enabled);EditorActionDivider();EditorTextAction("편집",{aimEditOrigin="reopened"},enabled);EditorActionDivider();EditorTextAction("붙이기",onPlaceMaskingTape,enabled)}
         } else {
-            EditorQuietHint(if(workspace.arranging)"옮겨서 순서를 바꾸고 완료를 눌러줘" else "좌우로 고르고, 아래로 당겨 써봐")
             if(selectedTape!=null)Row {
                 EditorTextAction("편집",{dialog="placed-edit"},enabled);EditorActionDivider();EditorTextAction("복제",{onDuplicateMaskingTape(selectedTape.id)},enabled);EditorActionDivider();EditorTextAction("삭제",{onDeleteMaskingTape(selectedTape.id)},enabled,contentColor=GalleryDangerRed)
             }
-            Spacer(Modifier.height(10.dp))
+            // 156일차: 상자 위·사이 간격 10→6dp(이 두 곳에만 적용).
+            Spacer(Modifier.height(6.dp))
             InteractiveTapeBox(0,presets,presetMaskingTapeStyles.map {it.name},workspace,enabled && active && !workspace.arranging,paper,{i->use(MaskingTapeItem(style=presetMaskingTapeStyles[i]))})
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
             InteractiveTapeBox(1,mineDesigns,ordered.map {it.id},workspace,enabled && active && snapshot.writable,paper,{i->ordered.getOrNull(i)?.let {use(it.asTape(context.filesDir))}},
                 onReorder={id,to->arrangeOrder=movedTapeOrder(arrangeOrder,id,to)},
                 onLiftStart={key->startLift(key)},onLiftEnd={commit->endLift(commit)})
