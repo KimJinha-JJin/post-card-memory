@@ -114,8 +114,9 @@ class EditorPercentSliderStructureTest {
             .toList()
 
         assertEquals(
-            "DetailScreen.kt의 EditorPercentSlider 호출은 정확히 5곳이어야 함",
-            5,
+            // 156일차: 배경 무늬 세기 슬라이더는 BackgroundWorkspacePanel로 옮겨 DetailScreen 호출은 4곳.
+            "DetailScreen.kt의 EditorPercentSlider 호출은 정확히 4곳이어야 함",
+            4,
             callStarts.size
         )
 

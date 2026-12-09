@@ -49,8 +49,8 @@ class EditorSubcategoryNavBarStructureTest {
     @Test
     fun detailScreen_callsEditorSubcategoryNavBarForFourTabs_andDoodleUsesStationeryTray() {
         assertEquals(
-            "EditorSubcategoryNavBar 호출은 DetailScreen.kt에 정확히 3곳(사진, 배경, 스티커)이어야 함 — 마스킹테이프는 155일차부터 TapeWorkspaceDock",
-            3,
+            "EditorSubcategoryNavBar 호출은 DetailScreen.kt에 정확히 2곳(사진, 스티커)이어야 함 — 마스킹테이프는 155일차부터 TapeWorkspaceDock, 배경은 156일차부터 도크 없음",
+            2,
             Regex("""EditorSubcategoryNavBar\(""")
                 .findAll(detailScreenText)
                 .count()
@@ -65,29 +65,20 @@ class EditorSubcategoryNavBarStructureTest {
             )
         )
 
-        val backgroundCallIndex =
-            detailScreenText.indexOf("EditorSubcategoryNavBar(", photoCallIndex + 1)
-        assertTrue(
-            "두 번째 EditorSubcategoryNavBar 호출을 찾지 못함",
-            backgroundCallIndex > photoCallIndex
-        )
-        val beforeBackground = detailScreenText.substring(0, backgroundCallIndex)
-        assertTrue(
-            "두 번째 EditorSubcategoryNavBar 호출은 BACKGROUND_TAB_PAGE_INDEX 조건 안에 있어야 함",
-            beforeBackground.trimEnd().endsWith(
-                "} else if (customizationPagerState.currentPage == BACKGROUND_TAB_PAGE_INDEX) {"
-            )
+        assertFalse(
+            "156일차: 배경 탭은 색상/패턴 세부 탭 도크가 없어야 함",
+            detailScreenText.contains("} else if (customizationPagerState.currentPage == BACKGROUND_TAB_PAGE_INDEX) {")
         )
 
         val stickerCallIndex =
-            detailScreenText.indexOf("EditorSubcategoryNavBar(", backgroundCallIndex + 1)
+            detailScreenText.indexOf("EditorSubcategoryNavBar(", photoCallIndex + 1)
         assertTrue(
-            "세 번째 EditorSubcategoryNavBar 호출을 찾지 못함",
-            stickerCallIndex > backgroundCallIndex
+            "두 번째 EditorSubcategoryNavBar(스티커) 호출을 찾지 못함",
+            stickerCallIndex > photoCallIndex
         )
         val beforeSticker = detailScreenText.substring(0, stickerCallIndex)
         assertTrue(
-            "세 번째 EditorSubcategoryNavBar 호출은 STICKER_TAB_PAGE_INDEX 조건 안에 있어야 함",
+            "두 번째 EditorSubcategoryNavBar 호출은 STICKER_TAB_PAGE_INDEX 조건 안에 있어야 함",
             beforeSticker.trimEnd().endsWith(
                 "} else if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {"
             )

@@ -1025,7 +1025,8 @@ object PostcardRenderSpec {
         )
     }
 
-    private fun drawBackgroundPattern(
+    // 156일차: 배경 탭 무늬 견본이 엽서와 같은 무늬 코드를 쓰도록 접근 범위만 internal로 열었다(계산·시드·색 그대로).
+    internal fun drawBackgroundPattern(
         canvas: Canvas,
         backgroundPattern: String,
         backgroundColorArgb: Long,

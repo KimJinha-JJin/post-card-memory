@@ -35,59 +35,61 @@ class BackgroundPatternFlatBoxRemovalStructureTest {
         )
     }
 
+    private val panelText: String by lazy {
+        readStructureTestSource(
+            listOf(
+                "src/main/java/com/postcardmemory/ui/detail/BackgroundWorkspacePanel.kt",
+                "app/src/main/java/com/postcardmemory/ui/detail/BackgroundWorkspacePanel.kt"
+            )
+        )
+    }
+
+    // 156일차 배경 리뉴얼: 기호·이름 타일(EditorFlatPresetTile)은 실제 무늬 견본 띠로 바뀌었다.
+    // 둥근 상자(DecorationPresetTile)로 되돌아가지 않는다는 56일차 보호는 유지한다.
     @Test
-    fun backgroundPatternPicker_noLongerCallsDecorationPresetTile() {
+    fun backgroundPatternSamples_doNotUseRoundedPresetTiles() {
         assertFalse(
-            "PostcardBackgroundPicker.kt는 더 이상 DecorationPresetTile을 호출하면 안 됨(EditorFlatPresetTile로 대체) " +
-                "— 과거 참고용 주석에서 이름을 언급하는 것은 허용하므로 실제 호출 형태(여는 괄호 포함)만 검사한다",
-            backgroundPickerText.contains("DecorationPresetTile(")
+            "배경 무늬 선택이 둥근 DecorationPresetTile로 되돌아가면 안 됨",
+            backgroundPickerText.contains("DecorationPresetTile(") || panelText.contains("DecorationPresetTile(")
         )
         assertTrue(
-            "배경 패턴 선택에 EditorFlatPresetTile을 써야 함",
-            backgroundPickerText.contains("EditorFlatPresetTile(")
+            "무늬 견본은 실제 엽서 무늬 렌더러로 그려야 함",
+            panelText.contains("PostcardRenderSpec.drawBackgroundPattern(")
         )
     }
 
     @Test
-    fun backgroundPatternPicker_stillShowsAllNinePatternsWithLabel() {
+    fun backgroundPatternSamples_showAllNinePatternsWithAccessibleName() {
         assertTrue(
             "패턴 9종(없음 포함) enum이 그대로 있어야 함",
             Regex("""NONE\([^)]*\),\s*DOTS\([^)]*\),\s*CHECKER\([^)]*\)""")
                 .containsMatchIn(backgroundPickerText)
         )
-        val declarationStart =
-            backgroundPickerText.indexOf("fun PostcardBackgroundPatternPicker(")
+        val stripStart = panelText.indexOf("private fun BackgroundPatternSampleStrip(")
+        assertTrue("무늬 견본 띠를 찾지 못함", stripStart >= 0)
+        val body = panelText.substring(stripStart)
+        assertTrue("9종 전체를 순회해야 함", body.contains("PostcardBackgroundPattern.entries"))
         assertTrue(
-            "PostcardBackgroundPatternPicker 선언을 찾지 못함",
-            declarationStart >= 0
+            "글자 대신 접근성 이름(label)을 붙여야 함",
+            body.contains("contentDescription = pattern.label")
         )
-        val body = backgroundPickerText.substring(declarationStart)
-        assertTrue(
-            "패턴 이름(label)을 EditorFlatPresetTile에 전달해야 함(기호 아래 이름 표시)",
-            body.contains("label = pattern.label")
-        )
+        assertFalse("견본에 기호 글자를 다시 그리면 안 됨", body.contains("pattern.symbol"))
     }
 
     @Test
-    fun colorTab_noLongerInlinesCustomColorPickerWithAnimatedVisibility() {
-        val colorPickerCallIndex =
-            detailScreenText.indexOf("PostcardBackgroundColorPicker(")
-        val patternPickerCallIndex =
-            detailScreenText.indexOf("PostcardBackgroundPatternPicker(")
-        assertTrue(
-            "배경 색상/패턴 호출부를 모두 찾지 못함",
-            colorPickerCallIndex >= 0 && patternPickerCallIndex > colorPickerCallIndex
-        )
-        val colorPanelText =
-            detailScreenText.substring(colorPickerCallIndex, patternPickerCallIndex)
-
+    fun backgroundPage_noLongerInlinesCustomColorPickerOrSubTabs() {
+        val pageStart = detailScreenText.indexOf("BackgroundWorkspacePanel(")
+        assertTrue("배경 작업 영역 호출부를 찾지 못함", pageStart >= 0)
+        val pageEnd = detailScreenText.indexOf("modifier = Modifier.fillMaxWidth()", pageStart)
+        val pageText = detailScreenText.substring(pageStart, pageEnd)
         assertFalse(
-            "색상 탭 본문에서 PostcardCustomColorPicker를 직접 펼치면 안 됨(Dialog로 이동)",
-            colorPanelText.contains("PostcardCustomColorPicker(")
+            "배경 탭 본문에서 PostcardCustomColorPicker를 직접 펼치면 안 됨(Dialog로 이동)",
+            pageText.contains("PostcardCustomColorPicker(") || panelText.contains("PostcardCustomColorPicker(")
         )
         assertFalse(
-            "색상 탭 본문에 더 이상 AnimatedVisibility 인라인 펼침이 없어야 함",
-            colorPanelText.contains("AnimatedVisibility")
+            "색상/패턴 세부 탭과 그 하단 도크는 없어야 함",
+            detailScreenText.contains("backgroundSubTabIndex") ||
+                detailScreenText.contains("listOf(\"색상\", \"패턴\")")
         )
     }
 

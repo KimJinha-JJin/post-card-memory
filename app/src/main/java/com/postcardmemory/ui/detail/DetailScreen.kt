@@ -167,17 +167,14 @@ import kotlinx.coroutines.launch
 import com.postcardmemory.R
 import com.postcardmemory.ui.bookmark.MemoryBookmarkStudio
 import com.postcardmemory.ui.bookmark.MemoryBookmarkViewModel
-import com.postcardmemory.ui.components.BackgroundColorSwatch
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.components.LABEL_STICKER_BASE_FONT_SIZE_SP
 import com.postcardmemory.ui.components.LabelStickerContent
-import com.postcardmemory.ui.components.PostcardBackgroundColorPicker
 import com.postcardmemory.ui.components.PostcardBackgroundPattern
 import com.postcardmemory.ui.components.PostcardBackFaceContent
 import com.postcardmemory.ui.components.PostcardBackExportCapture
 import com.postcardmemory.data.Postcard
 import androidx.compose.ui.platform.LocalFocusManager
-import com.postcardmemory.ui.components.PostcardBackgroundPatternPicker
 import com.postcardmemory.ui.components.PostcardCustomColorPicker
 import com.postcardmemory.ui.components.PostcardDateFormat
 import com.postcardmemory.ui.components.PostcardLayoutPicker
@@ -1477,6 +1474,10 @@ fun DetailScreen(
     val backgroundUpdateState by viewModel.backgroundUpdateState.collectAsState()
     val layoutUpdateState by viewModel.layoutUpdateState.collectAsState()
     val photoColorExtractionState by viewModel.photoColorExtractionState.collectAsState()
+    // 156일차: 색 바·세기 슬라이더를 끄는 동안의 임시 배경. 엽서 미리보기에만 보이고 저장·내보내기에는 안 쓴다.
+    val backgroundPreview by viewModel.backgroundPreview.collectAsState()
+    val canUndoBackground by viewModel.canUndoBackground.collectAsState()
+    val canRedoBackground by viewModel.canRedoBackground.collectAsState()
     val stickerBackgroundRemovalState by
         viewModel.stickerBackgroundRemovalState.collectAsState()
 
@@ -1769,6 +1770,16 @@ fun DetailScreen(
     val customizationPagerState = rememberPagerState(
         pageCount = { 7 }
     )
+
+    // 156일차: 배경 탭을 떠나거나 화면을 벗어나면 확정하지 않은 배경 임시 값을 버린다.
+    LaunchedEffect(customizationPagerState.currentPage) {
+        if (customizationPagerState.currentPage != BACKGROUND_TAB_PAGE_INDEX) {
+            viewModel.cancelBackgroundPreview()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { viewModel.cancelBackgroundPreview() }
+    }
     val latestCustomizationPage by rememberUpdatedState(
         customizationPagerState.currentPage
     )
@@ -1783,16 +1794,6 @@ fun DetailScreen(
      * 값이라 Room·ViewModel로 확장하지 않고 화면 로컬 상태로 둔다.
      */
     var photoSubTabIndex by rememberSaveable {
-        mutableStateOf(0)
-    }
-
-    /**
-     * "배경" 탭 안의 색상 선택(프리셋/기타 색상/사진에서 가져오기)과 패턴
-     * 선택(종류/세기)을 하위 선택으로 나눈다. 엽서 데이터가 아니라 지금
-     * 어떤 패널을 보여줄지만 나타내는 값이라 Room·ViewModel로 확장하지
-     * 않고 화면 로컬 상태로 둔다.
-     */
-    var backgroundSubTabIndex by rememberSaveable {
         mutableStateOf(0)
     }
 
@@ -1849,12 +1850,6 @@ fun DetailScreen(
     val messageTextScalePercent =
         ((postcard?.messageTextScale ?: 1f) * 100f)
             .roundToInt()
-
-    val backgroundPatternDensityPercent =
-        (
-            (postcard?.backgroundPatternDensity ?: 1f) *
-                    100f
-            ).roundToInt()
 
     val stampPhotoScalePercent =
         ((postcard?.stampPhotoScale ?: 1f) * 100f)
@@ -2619,7 +2614,7 @@ fun DetailScreen(
                             .clip(RectangleShape)
                             .background(
                                 color = Color(
-                                    pc.backgroundColorArgb
+                                    backgroundPreview?.colorArgb ?: pc.backgroundColorArgb
                                 ),
                                 shape = RectangleShape
                             )
@@ -2798,7 +2793,7 @@ fun DetailScreen(
                             imagePath = pc.imagePath,
                             message = pc.message,
                             backgroundColorArgb =
-                                pc.backgroundColorArgb,
+                                backgroundPreview?.colorArgb ?: pc.backgroundColorArgb,
                             backgroundPattern =
                                 selectedPattern.name,
                             messageFont = selectedFont.name,
@@ -2811,7 +2806,7 @@ fun DetailScreen(
                             dateTextScale =
                                 pc.dateTextScale,
                             backgroundPatternDensity =
-                                pc.backgroundPatternDensity,
+                                backgroundPreview?.density ?: pc.backgroundPatternDensity,
                             stampPhotoScale =
                                 pc.stampPhotoScale,
                             polaroidPhotoScale =
@@ -5160,163 +5155,36 @@ fun DetailScreen(
                                 modifier =
                                     Modifier.fillMaxWidth(0.92f)
                             ) {
-                    if (backgroundSubTabIndex == 0) {
-                    PostcardBackgroundColorPicker(
-                        selectedColorArgb =
-                            pc.backgroundColorArgb,
-                        enabled = controlsEnabled,
-                        onColorSelected = { colorArgb ->
-                            viewModel.updateBackgroundColor(
-                                colorArgb
-                            )
-                        },
-                        modifier =
-                            Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(
-                        modifier = Modifier.height(8.dp)
-                    )
-
-                    TextButton(
-                        onClick = {
-                            showCustomColorDialog = true
-                        },
-                        enabled = controlsEnabled,
-                        colors = ButtonDefaults.textButtonColors(
-                            contentColor = BrutalBlack
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Palette,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-
-                        Spacer(
-                            modifier = Modifier.size(6.dp)
-                        )
-
-                        Text(
-                            text = "직접 고르기",
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-
-                    Spacer(
-                        modifier = Modifier.height(14.dp)
-                    )
-
-                    EditorSecondaryButton(
-                        text =
-                            if (
-                                photoColorExtractionState is
-                                        PhotoColorExtractionState.Extracting
-                            ) {
-                                "색 추출 중..."
-                            } else {
-                                "사진에서 색 가져오기"
-                            },
-                        icon = Icons.Default.Palette,
-                        enabled =
-                            controlsEnabled &&
-                                    photoColorExtractionState !is
-                                            PhotoColorExtractionState.Extracting,
-                        onClick = {
-                            viewModel
-                                .extractBackgroundColorsFromPhoto()
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    (
-                            photoColorExtractionState as?
-                                    PhotoColorExtractionState.Success
-                            )?.let { successState ->
-                        Spacer(
-                            modifier = Modifier.height(14.dp)
-                        )
-
-                        Row(
-                            horizontalArrangement =
-                                Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.Top
-                        ) {
-                            successState.colors.forEach { extractedColor ->
-                                BackgroundColorSwatch(
-                                    colorArgb = extractedColor.colorArgb,
-                                    selected =
-                                        pc.backgroundColorArgb ==
-                                                extractedColor.colorArgb,
-                                    enabled = controlsEnabled,
-                                    onClick = {
-                                        viewModel
-                                            .updateBackgroundColor(
-                                                extractedColor
-                                                    .colorArgb
-                                            )
-                                    }
-                                )
-                            }
-                        }
-                    }
-
-                    (
-                            photoColorExtractionState as?
-                                    PhotoColorExtractionState.Error
-                            )?.let { errorState ->
-                        Spacer(
-                            modifier = Modifier.height(10.dp)
-                        )
-
-                        Text(
-                            text = errorState.message,
-                            color = GalleryDangerRed,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                    } else {
-                    PostcardBackgroundPatternPicker(
+                    BackgroundWorkspacePanel(
+                        displayColorArgb =
+                            backgroundPreview?.colorArgb ?: pc.backgroundColorArgb,
+                        confirmedColorArgb = pc.backgroundColorArgb,
                         selectedPattern = selectedPattern,
+                        displayDensity =
+                            backgroundPreview?.density ?: pc.backgroundPatternDensity,
+                        postcardPreviewWidthPx = postcardPreviewSize.width,
+                        photoColorExtractionState = photoColorExtractionState,
+                        canUndo = canUndoBackground,
+                        canRedo = canRedoBackground,
                         enabled = controlsEnabled,
-                        onPatternSelected = { pattern ->
-                            viewModel
-                                .updateBackgroundPattern(
-                                    pattern.name
-                                )
+                        onPreviewColor = viewModel::previewBackgroundColor,
+                        onCommitColor = viewModel::commitBackgroundColor,
+                        onCancelPreview = viewModel::cancelBackgroundPreview,
+                        onOpenColorDialog = { showCustomColorDialog = true },
+                        onExtractPhotoColors = viewModel::extractBackgroundColorsFromPhoto,
+                        onUndo = viewModel::undoBackgroundChange,
+                        onRedo = viewModel::redoBackgroundChange,
+                        onSelectPattern = { pattern ->
+                            viewModel.updateBackgroundPattern(pattern.name)
                         },
-                        modifier =
-                            Modifier.fillMaxWidth()
-                    )
-
-                    Spacer(
-                        modifier = Modifier.height(14.dp)
-                    )
-
-                    EditorPercentSlider(
-                        label = "패턴 세기",
-                        percent =
-                            backgroundPatternDensityPercent,
-                        minPercent = 70,
-                        maxPercent = 150,
-                        enabled = controlsEnabled,
-                        onPreviewPercentChanged = { percent ->
-                            viewModel
-                                .setBackgroundPatternDensityPreview(
-                                    percent / 100f
-                                )
+                        onPreviewDensityPercent = { percent ->
+                            viewModel.previewBackgroundPatternDensity(percent / 100f)
                         },
-                        onPercentConfirmed = { percent ->
-                            viewModel
-                                .saveBackgroundPatternDensity(
-                                    percent / 100f
-                                )
+                        onCommitDensityPercent = { percent ->
+                            viewModel.commitBackgroundPatternDensity(percent / 100f)
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
-                    }
                             }
                             }
                         }
@@ -6574,6 +6442,11 @@ fun DetailScreen(
     }
 
     if (showCustomColorDialog) {
+        // 156일차: 창을 한 번 열었다 닫는 동안의 색 변경은 배경 되돌리기 기록 하나로 묶는다.
+        DisposableEffect(Unit) {
+            viewModel.beginBackgroundColorDialog()
+            onDispose { viewModel.endBackgroundColorDialog() }
+        }
         postcard?.let { pc ->
             AlertDialog(
                 onDismissRequest = {
@@ -6872,13 +6745,6 @@ fun DetailScreen(
                             options = listOf("레이아웃", "사진 편집"),
                             selectedIndex = photoSubTabIndex,
                             onOptionSelected = { photoSubTabIndex = it },
-                            enabled = controlsEnabled
-                        )
-                    } else if (customizationPagerState.currentPage == BACKGROUND_TAB_PAGE_INDEX) {
-                        EditorSubcategoryNavBar(
-                            options = listOf("색상", "패턴"),
-                            selectedIndex = backgroundSubTabIndex,
-                            onOptionSelected = { backgroundSubTabIndex = it },
                             enabled = controlsEnabled
                         )
                     } else if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {
