@@ -410,7 +410,6 @@ class DetailViewModel @Inject constructor(
 
     private var messageTextScaleSaveJob: Job? = null
 
-    private var backgroundPatternDensitySaveJob: Job? = null
 
     private var stampPhotoScaleSaveJob: Job? = null
 
@@ -430,9 +429,27 @@ class DetailViewModel @Inject constructor(
 
     private var tapedFilmPhotoZoomSaveJob: Job? = null
 
+    // 156일차: 배경 세 값(색·무늬·세기)을 함께 쓰는 유일한 배경 저장 Job(launchBackgroundSave).
     private var backgroundColorSaveJob: Job? = null
+    private val backgroundHistory = BackgroundEditHistory()
+    private var backgroundColorDialogSession: BackgroundColorDialogSession? = null
+    private class BackgroundColorDialogSession(var recorded: Boolean = false)
+    private var backgroundSaveGeneration = 0L
+    /**
+     * Room에 실제로 있다고 확인된 배경 값과 그 엽서 id. 불러올 때와 값 하나를 쓸 때마다 갱신한다(저장 실패 복원 기준).
+     * 157일차: 엽서 id를 함께 둬서, 엽서를 바꾼 뒤 끝난 이전 엽서의 저장이 새 엽서의 기준값을 덮지 못하게 한다.
+     */
+    private class PersistedBackground(val postcardId: Long, val state: BackgroundState)
+    private val persistedBackgroundLock = Any()
+    @Volatile
+    private var persistedBackground: PersistedBackground? = null
+    private val _backgroundPreview = MutableStateFlow<BackgroundPreview?>(null)
+    internal val backgroundPreview: StateFlow<BackgroundPreview?> = _backgroundPreview
+    private val _canUndoBackground = MutableStateFlow(false)
+    val canUndoBackground: StateFlow<Boolean> = _canUndoBackground
+    private val _canRedoBackground = MutableStateFlow(false)
+    val canRedoBackground: StateFlow<Boolean> = _canRedoBackground
 
-    private var backgroundPatternSaveJob: Job? = null
 
     private var layoutStyleSaveJob: Job? = null
 
@@ -2327,6 +2344,8 @@ class DetailViewModel @Inject constructor(
         // Activity recreation must not replace in-flight text with an older Room read.
         if (_postcard.value?.id == postcardId) return
         clearPhotoTransformHistory()
+        clearBackgroundEditing()
+        synchronized(persistedBackgroundLock) { persistedBackground = null }
 
         viewModelScope.launch {
             val loadedPostcard =
@@ -2336,6 +2355,15 @@ class DetailViewModel @Inject constructor(
                     )
                 }
 
+            synchronized(persistedBackgroundLock) {
+                persistedBackground =
+                    loadedPostcard?.let {
+                        PersistedBackground(
+                            it.id,
+                            BackgroundState(it.backgroundColorArgb, it.backgroundPattern, it.backgroundPatternDensity)
+                        )
+                    }
+            }
             _postcard.value =
                 loadedPostcard
         }
@@ -2870,78 +2898,26 @@ class DetailViewModel @Inject constructor(
             }
     }
 
-    fun setBackgroundPatternDensityPreview(
+    /** 156일차: 세기 슬라이더를 움직이는 동안 화면에만 보여 준다(엽서 상태·Room·내보내기에는 안 섞임). */
+    fun previewBackgroundPatternDensity(
         density: Float
     ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-
-        _postcard.value =
-            currentPostcard.copy(
-                backgroundPatternDensity =
-                    density.coerceIn(0.7f, 1.5f)
-            )
+        if (_postcard.value == null) return
+        _backgroundPreview.value =
+            (_backgroundPreview.value ?: BackgroundPreview())
+                .copy(density = density.coerceIn(0.7f, 1.5f))
     }
 
-    fun saveBackgroundPatternDensity(
+    /** 세기 슬라이더에서 손을 뗐을 때 한 번 확정한다(드래그 한 번 = 되돌리기 기록 하나). */
+    fun commitBackgroundPatternDensity(
         density: Float
     ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousDensity =
-            currentPostcard.backgroundPatternDensity
-        val normalizedDensity =
-            density.coerceIn(0.7f, 1.5f)
-
-        _postcard.value =
-            currentPostcard.copy(
-                backgroundPatternDensity = normalizedDensity
-            )
-
-        backgroundPatternDensitySaveJob?.cancel()
-        backgroundPatternDensitySaveJob =
-            viewModelScope.launch {
-                try {
-                    val writtenDensity =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latestDensity =
-                                    _postcard.value?.backgroundPatternDensity
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardBackgroundPatternDensity(
-                                        id = currentPostcard.id,
-                                        backgroundPatternDensity =
-                                            latestDensity
-                                    )
-                                latestDensity
-                            }
-                        }
-
-                    if (writtenDensity != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                backgroundPatternDensity =
-                                    writtenDensity
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (_postcard.value?.backgroundPatternDensity == normalizedDensity) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                backgroundPatternDensity =
-                                    previousDensity
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "무늬 세기를 저장하지 못했어."
-                    )
-                }
-            }
+        val current = currentBackgroundState() ?: return
+        _backgroundPreview.value = _backgroundPreview.value?.copy(density = null)?.takeUnless { it.colorArgb == null }
+        commitBackgroundState(
+            current.copy(density = density.coerceIn(0.7f, 1.5f)),
+            "무늬 세기를 저장하지 못했어."
+        )
     }
 
     fun setStampPhotoScalePreview(
@@ -3622,79 +3598,243 @@ class DetailViewModel @Inject constructor(
             }
     }
 
+    /**
+     * 직접 고르기(HSV) 창의 실시간 저장. 기존처럼 바꿀 때마다 저장하고, 창을 한 번 열었다 닫는
+     * 동안의 변경은 되돌리기 기록 하나로 묶는다([beginBackgroundColorDialog]~[endBackgroundColorDialog]).
+     * 창 밖에서 불리면 한 번 = 기록 하나다.
+     */
     fun updateBackgroundColor(
         backgroundColorArgb: Long
     ) {
         val currentPostcard =
             _postcard.value
                 ?: return
-
-        val previousBackgroundColorArgb =
-            currentPostcard.backgroundColorArgb
-
+        val current = currentBackgroundState() ?: return
+        if (backgroundColorArgb == current.colorArgb) return
+        _backgroundPreview.value = null
+        val session = backgroundColorDialogSession
+        val checkpoint: BackgroundEditHistory.Checkpoint?
+        if (session != null) {
+            checkpoint = null
+            if (!session.recorded) {
+                backgroundHistory.record(current)
+                session.recorded = true
+            }
+        } else {
+            checkpoint = backgroundHistory.checkpoint()
+            backgroundHistory.record(current)
+        }
         _postcard.value =
             currentPostcard.copy(
                 backgroundColorArgb = backgroundColorArgb
             )
+        updateBackgroundHistoryAvailability()
+        launchBackgroundSave(
+            postcardId = currentPostcard.id,
+            rollback = checkpoint,
+            errorMessage = "배경색을 저장하지 못했어."
+        )
+    }
 
+    /** 직접 고르기 창을 열 때. 이번 창에서 바뀐 색은 기록 하나로 묶인다. */
+    fun beginBackgroundColorDialog() {
+        _backgroundPreview.value = null
+        backgroundColorDialogSession = BackgroundColorDialogSession()
+    }
+
+    /** 직접 고르기 창을 닫을 때. 결국 처음 색으로 돌아왔다면 빈 기록을 남기지 않는다. */
+    fun endBackgroundColorDialog() {
+        val session = backgroundColorDialogSession ?: return
+        backgroundColorDialogSession = null
+        if (session.recorded) {
+            currentBackgroundState()?.let { backgroundHistory.dropTopIfEquals(it) }
+            updateBackgroundHistoryAvailability()
+        }
+    }
+
+    /** 색 바를 끄는 동안 화면에만 보여 준다. Room·되돌리기 기록·내보내기에는 아무것도 남기지 않는다. */
+    fun previewBackgroundColor(
+        backgroundColorArgb: Long
+    ) {
+        if (_postcard.value == null) return
+        _backgroundPreview.value =
+            (_backgroundPreview.value ?: BackgroundPreview())
+                .copy(colorArgb = backgroundColorArgb)
+    }
+
+    /**
+     * 색 바에서 손을 뗐거나(드래그 한 번) 눌렀을 때, 사진 색을 골랐을 때 한 번 확정한다.
+     * 확정값과 같으면 저장도 기록도 하지 않는다.
+     */
+    fun commitBackgroundColor(
+        backgroundColorArgb: Long
+    ) {
+        val current = currentBackgroundState() ?: return
+        _backgroundPreview.value = _backgroundPreview.value?.copy(colorArgb = null)?.takeUnless { it.density == null }
+        commitBackgroundState(
+            current.copy(colorArgb = backgroundColorArgb),
+            "배경색을 저장하지 못했어."
+        )
+    }
+
+    /** 제스처 취소·탭 이동·화면 이탈 때 임시 값을 버린다. 확정값은 처음부터 바뀌지 않았다. */
+    fun cancelBackgroundPreview() {
+        _backgroundPreview.value = null
+    }
+
+    fun undoBackgroundChange() {
+        val currentPostcard = _postcard.value ?: return
+        val current = currentBackgroundState() ?: return
+        _backgroundPreview.value = null
+        val checkpoint = backgroundHistory.checkpoint()
+        val previous = backgroundHistory.undo(current) ?: return
+        applyBackgroundState(previous)
+        updateBackgroundHistoryAvailability()
+        launchBackgroundSave(currentPostcard.id, checkpoint, "배경을 되돌리지 못했어.")
+    }
+
+    fun redoBackgroundChange() {
+        val currentPostcard = _postcard.value ?: return
+        val current = currentBackgroundState() ?: return
+        _backgroundPreview.value = null
+        val checkpoint = backgroundHistory.checkpoint()
+        val next = backgroundHistory.redo(current) ?: return
+        applyBackgroundState(next)
+        updateBackgroundHistoryAvailability()
+        launchBackgroundSave(currentPostcard.id, checkpoint, "배경을 다시 적용하지 못했어.")
+    }
+
+    private fun persistedBackgroundFor(postcardId: Long): BackgroundState? =
+        persistedBackground?.takeIf { it.postcardId == postcardId }?.state
+
+    /** 같은 엽서의 기준값일 때만 갱신한다(엽서가 바뀐 뒤 늦게 끝난 이전 엽서 저장은 무시). */
+    private fun markBackgroundPersisted(postcardId: Long, state: BackgroundState) {
+        synchronized(persistedBackgroundLock) {
+            if (persistedBackground?.postcardId == postcardId) {
+                persistedBackground = PersistedBackground(postcardId, state)
+            }
+        }
+    }
+
+    private fun currentBackgroundState(): BackgroundState? =
+        _postcard.value?.let {
+            BackgroundState(
+                colorArgb = it.backgroundColorArgb,
+                pattern = it.backgroundPattern,
+                density = it.backgroundPatternDensity
+            )
+        }
+
+    private fun applyBackgroundState(state: BackgroundState) {
+        _postcard.value =
+            _postcard.value?.copy(
+                backgroundColorArgb = state.colorArgb,
+                backgroundPattern = state.pattern,
+                backgroundPatternDensity = state.density
+            )
+    }
+
+    private fun updateBackgroundHistoryAvailability() {
+        _canUndoBackground.value = backgroundHistory.canUndo
+        _canRedoBackground.value = backgroundHistory.canRedo
+    }
+
+    private fun clearBackgroundEditing() {
+        backgroundHistory.clear()
+        backgroundColorDialogSession = null
+        _backgroundPreview.value = null
+        backgroundSaveGeneration++
+        updateBackgroundHistoryAvailability()
+    }
+
+    /** 확정 한 번: 변경이 있을 때만 기록 하나를 남기고 저장한다. 실패하면 기록도 작업 전으로 돌아간다. */
+    private fun commitBackgroundState(
+        target: BackgroundState,
+        errorMessage: String
+    ) {
+        val currentPostcard = _postcard.value ?: return
+        val current = currentBackgroundState() ?: return
+        if (target == current) return
+        val checkpoint = backgroundHistory.checkpoint()
+        backgroundHistory.record(current)
+        applyBackgroundState(target)
+        updateBackgroundHistoryAvailability()
+        launchBackgroundSave(currentPostcard.id, checkpoint, errorMessage)
+    }
+
+    /**
+     * 배경 세 값(색·무늬·세기)의 유일한 저장 경로. 이전 저장 Job을 취소하고, 공유 styleWriteMutex
+     * 안에서 그 순간의 확정 상태를 다시 읽어 세 값을 모두 쓴다 — 취소된 저장이 무엇을 썼든 마지막
+     * 저장이 화면의 최종 확정 상태로 덮으므로 오래된 저장이 최신 값을 이기지 못한다.
+     *
+     * 값 하나를 쓸 때마다 [persistedBackground]를 갱신해 "Room에 실제로 있는 값"을 안다. 실패하면
+     * (그 사이 더 새 저장이 없을 때만) 화면을 그 값으로 되돌리고, 확정 한 번에 해당하는 기록은
+     * [rollback] 시점으로 되돌린다. 직접 고르기 창처럼 rollback이 없는 저장은 빈 기록만 정리한다.
+     * updatePostcardBackground는 색과 이미지 경로를 한 쿼리로 함께 UPDATE하므로 경로도 이 순간의
+     * 값을 그대로 되쓴다(경로를 고정값으로 넘기면 더 최신 경로를 지울 수 있다).
+     */
+    private fun launchBackgroundSave(
+        postcardId: Long,
+        rollback: BackgroundEditHistory.Checkpoint?,
+        errorMessage: String
+    ) {
+        val generation = ++backgroundSaveGeneration
         _backgroundUpdateState.value =
             BackgroundUpdateState.Saving
-
         backgroundColorSaveJob?.cancel()
         backgroundColorSaveJob = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     styleWriteMutex.withLock {
-                        // updatePostcardBackground는 색과 이미지 경로를 한
-                        // 쿼리로 함께 UPDATE하므로, 이 저장이 바꾸려는 값이
-                        // 색뿐이더라도 경로까지 이 순간의 _postcard.value에서
-                        // 다시 읽어 그대로 되써야 한다. 호출 당시 캡처한 값이나
-                        // 고정값(null)을 쓰면 그 사이에 반영된 더 최신 경로를
-                        // 오래된 저장이 덮어쓰게 된다.
                         val latest =
                             _postcard.value
+                                ?.takeIf { it.id == postcardId }
                                 ?: return@withLock
+                        val known = persistedBackgroundFor(postcardId)
+                            ?: BackgroundState(latest.backgroundColorArgb, latest.backgroundPattern, latest.backgroundPatternDensity)
                         repository.updatePostcardBackground(
-                            id = currentPostcard.id,
-                            backgroundColorArgb =
-                                latest.backgroundColorArgb,
-                            backgroundImagePath =
-                                latest.backgroundImagePath
+                            id = postcardId,
+                            backgroundColorArgb = latest.backgroundColorArgb,
+                            backgroundImagePath = latest.backgroundImagePath
                         )
+                        var written = known.copy(colorArgb = latest.backgroundColorArgb)
+                        markBackgroundPersisted(postcardId, written)
+                        repository.updatePostcardBackgroundPattern(
+                            id = postcardId,
+                            backgroundPattern = latest.backgroundPattern
+                        )
+                        written = written.copy(pattern = latest.backgroundPattern)
+                        markBackgroundPersisted(postcardId, written)
+                        repository.updatePostcardBackgroundPatternDensity(
+                            id = postcardId,
+                            backgroundPatternDensity = latest.backgroundPatternDensity
+                        )
+                        markBackgroundPersisted(postcardId, written.copy(density = latest.backgroundPatternDensity))
                     }
                 }
-
-                // 커밋한 값은 정의상 커밋 시점의 화면 값이라 여기서 화면에
-                // 되쓸 것이 없다. 그 사이 화면이 달라졌다면 그건 더 최신
-                // 조작이므로 오래된 저장이 되돌리면 안 된다.
-                //
-                // 배경 이미지 파일은 이 함수가 삭제하지 않는다 — 배경색 변경은
-                // 이미지 파일의 수명주기를 소유하지 않으며, 호출 당시 캡처한
-                // 경로만 보고 지우면 그 사이 다시 참조된 파일을 지울 수 있다.
-                _backgroundUpdateState.value =
-                    BackgroundUpdateState.Success
+                if (generation == backgroundSaveGeneration) {
+                    _backgroundUpdateState.value =
+                        BackgroundUpdateState.Success
+                }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                // 실패한 저장이 되돌릴 수 있는 건 자기가 낙관적으로 쓴 배경색뿐이다.
-                // 이미 더 최신 배경색 조작이 반영됐다면 그 상태는 건드리지 않고,
-                // backgroundImagePath도 이 저장의 소관이 아니므로 손대지 않는다.
-                if (
-                    _postcard.value?.backgroundColorArgb ==
-                    backgroundColorArgb
-                ) {
-                    _postcard.value =
-                        _postcard.value?.copy(
-                            backgroundColorArgb =
-                                previousBackgroundColorArgb
+                // 더 새 배경 저장이 이미 시작됐다면 그 저장이 최신 확정 상태를 쓰므로 여기서는 건드리지 않는다.
+                if (generation == backgroundSaveGeneration && _postcard.value?.id == postcardId) {
+                    persistedBackgroundFor(postcardId)?.let { applyBackgroundState(it) }
+                    rollback?.let { backgroundHistory.restore(it) }
+                    currentBackgroundState()?.let { state ->
+                        if (backgroundHistory.dropTopIfEquals(state)) {
+                            backgroundColorDialogSession?.recorded = false
+                        }
+                    }
+                    updateBackgroundHistoryAvailability()
+                    _backgroundUpdateState.value =
+                        BackgroundUpdateState.Error(
+                            exception.message
+                                ?: errorMessage
                         )
                 }
-
-                _backgroundUpdateState.value =
-                    BackgroundUpdateState.Error(
-                        exception.message
-                            ?: "배경색을 저장하지 못했어."
-                    )
             }
         }
     }
@@ -3735,78 +3875,15 @@ class DetailViewModel @Inject constructor(
         }
     }
 
+    /** 무늬 선택·해제. 세기 값은 건드리지 않아 "없음"에서도 이전 세기가 그대로 남는다. */
     fun updateBackgroundPattern(
         backgroundPattern: String
     ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-
-        val normalizedPattern =
-            normalizeBackgroundPattern(
-                backgroundPattern
-            )
-
-        if (
-            normalizedPattern ==
-            currentPostcard.backgroundPattern
-        ) {
-            return
-        }
-
-        val previousPattern =
-            currentPostcard.backgroundPattern
-
-        _postcard.value =
-            currentPostcard.copy(
-                backgroundPattern = normalizedPattern
-            )
-
-        _backgroundUpdateState.value =
-            BackgroundUpdateState.Saving
-
-        backgroundPatternSaveJob = viewModelScope.launch {
-            try {
-                val writtenPattern =
-                    withContext(Dispatchers.IO) {
-                        styleWriteMutex.withLock {
-                            val latestPattern =
-                                _postcard.value?.backgroundPattern
-                                    ?: return@withLock null
-                            repository
-                                .updatePostcardBackgroundPattern(
-                                    id = currentPostcard.id,
-                                    backgroundPattern = latestPattern
-                                )
-                            latestPattern
-                        }
-                    }
-
-                if (writtenPattern != null) {
-                    _postcard.value =
-                        _postcard.value?.copy(
-                            backgroundPattern = writtenPattern
-                        )
-                }
-
-                _backgroundUpdateState.value =
-                    BackgroundUpdateState.Success
-            } catch (exception: CancellationException) {
-                throw exception
-            } catch (exception: Exception) {
-                if (_postcard.value?.backgroundPattern == normalizedPattern) {
-                    _postcard.value =
-                        _postcard.value?.copy(
-                            backgroundPattern = previousPattern
-                        )
-                }
-                _backgroundUpdateState.value =
-                    BackgroundUpdateState.Error(
-                        exception.message
-                            ?: "배경 패턴을 저장하지 못했어."
-                    )
-            }
-        }
+        val current = currentBackgroundState() ?: return
+        commitBackgroundState(
+            current.copy(pattern = normalizeBackgroundPattern(backgroundPattern)),
+            "배경 패턴을 저장하지 못했어."
+        )
     }
 
     fun resetBackgroundUpdateState() {
@@ -3861,7 +3938,6 @@ class DetailViewModel @Inject constructor(
         val pendingJobs =
             listOfNotNull(
                 messageTextScaleSaveJob,
-                backgroundPatternDensitySaveJob,
                 stampPhotoScaleSaveJob,
                 polaroidPhotoScaleSaveJob,
                 photoEdgeBlurSaveJob,
@@ -3873,7 +3949,6 @@ class DetailViewModel @Inject constructor(
                 tapedFilmPhotoZoomSaveJob,
                 postcardDeleteJob,
                 backgroundColorSaveJob,
-                backgroundPatternSaveJob,
                 layoutStyleSaveJob,
                 messageUpdateJob,
                 backRecipientModifierSaveJob,

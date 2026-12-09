@@ -1,4 +1,12 @@
-# 테스트 보호지도 — 최신 실행 결과는 맨 위 156일차 절
+# 테스트 보호지도 — 최신 실행 결과는 맨 위 157일차 절
+
+## 157일차 — 배경 기능 리뉴얼(156일차 STOP 4) 후속 검증 (2026-12-09)
+
+- 최종 JVM XML **1524/1524**, **173 suites**, 실패·오류·skip 0. source @Test **1524** = src/test **1506/169파일**(+ helper 1) + src/testDebug **18/3파일**. 직전(main 1502) 대비 +22. instrumentation **21건/8파일 무변경·미실행(컴파일만)**, Room **20 유지**.
+- 신규 `ui/detail/BackgroundEditingTest` 7건(JVM 순수): S2 정지점이 기존 12색 ARGB 그대로(순서만 다름), 정지점 정확 도달·위치 역산, 보간 색은 바 위·바 밖 색은 보정하지 않음, 자석 ±6dp 경계 포함, 좁은 바에서도 자석 구역 비겹침, 다음/이전 기본색, 기록 상한 50·새 기록이 다시하기 비움·checkpoint 복원.
+- 신규 `ui/detail/BackgroundEditViewModelTest` 15건(src/testDebug, 실제 DetailViewModel + 실제 Repository, DAO만 메모리 Fake, Robolectric): 색·무늬·세기 역순 Undo/Redo, 미리보기의 Room·엽서 상태 미유입과 취소 복원, 같은 값 확정 무시, "없음"에서 세기 보존, HSV 창 한 번 = 기록 하나·제자리면 기록 없음, 저장·되돌리기·다시하기 실패 시 화면=Room·기록 복원, HSV 도중 일부 실패, 쓰기를 붙잡아 재현한 빠른 연속 확정(오래된 저장이 최신값을 못 덮음), 엽서 전환 시 기록·미리보기 정리와 진행 중 이전 엽서 저장의 격리(157일차 결함 재현·보호), 다른 꾸미기 6종 기록과 격리, **실제 공유 경로 PNG**(NATIVE 그래픽)에서 미확정 색·세기 미유입·확정 반영·되돌린 뒤 바이트 동일.
+- 수정 4건(건수 동일): `BackgroundPatternFlatBoxRemovalStructureTest`(무늬 견본이 둥근 상자가 아니라 실제 무늬 렌더러로 9종 전체를 그리고 기호 글자 대신 접근성 이름, 배경 탭에 HSV 인라인·색상/패턴 세부 탭 없음), `EditorSubcategoryNavBarStructureTest`·`DoodleStationeryWiringStructureTest`(공용 선택줄 3→2곳: 사진·스티커), `EditorPercentSliderStructureTest`(DetailScreen 슬라이더 5→4곳, 세기 슬라이더는 패널로 이동).
+- 보호 범위 한계: 패턴 픽셀 동일성(54/54)과 0.55배 견본 유입 없음은 157일차 임시 테스트로 한 번 확인했고 상시 테스트로 남기지 않음. 색 바 드래그·Pager 충돌·자석 손맛·견본 상승/테두리의 시각 품질, 갤러리 MediaStore 쓰기는 자동 보호 밖(실기기 QA로 확인).
 
 ## 156일차 STOP 3 — 꾸미기 작업 공간 A3+나 여백 정비 (2026-12-08)
 

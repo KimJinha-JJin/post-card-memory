@@ -65,8 +65,8 @@ class DoodleStationeryWiringStructureTest {
         assertTrue(detail.contains("doodleTool = nextDoodleToolSelection(doodleTool, tool)"))
         assertTrue(detail.contains("inkColorArgb = doodleColorArgb"))
         assertTrue(detail.contains("pickToolHintVisible = doodleTool == null"))
-        // 155일차: 마스킹테이프 선택줄은 TapeWorkspaceDock으로 바뀌어 공용 선택줄은 사진·배경·스티커 3곳.
-        assertEquals("다른 탭 공용 선택줄은 3곳 그대로", 3, Regex("""EditorSubcategoryNavBar\(""").findAll(detail).count())
+        // 155일차: 마스킹테이프 선택줄은 TapeWorkspaceDock으로 바뀌었다. 156일차: 배경은 한 화면으로 합쳐 도크가 없어져 사진·스티커 2곳.
+        assertEquals("다른 탭 공용 선택줄은 2곳 그대로", 2, Regex("""EditorSubcategoryNavBar\(""").findAll(detail).count())
         assertEquals("테이프 도크 1곳", 1, Regex("""TapeWorkspaceDock\(""").findAll(detail).count())
     }
 
