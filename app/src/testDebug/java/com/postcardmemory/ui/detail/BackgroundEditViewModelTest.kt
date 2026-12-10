@@ -6,6 +6,12 @@ import android.os.Looper
 import com.postcardmemory.data.Postcard
 import com.postcardmemory.data.PostcardDao
 import com.postcardmemory.data.PostcardRepository
+import com.postcardmemory.utils.DoodlePoint
+import com.postcardmemory.utils.HandDrawnPatternCodec
+import com.postcardmemory.utils.HandDrawnPatternMotif
+import com.postcardmemory.utils.HandDrawnPatternStashResult
+import com.postcardmemory.utils.HandDrawnPatternStashStorage
+import com.postcardmemory.utils.HandDrawnPatternStorage
 import com.postcardmemory.utils.PostcardDeletionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +68,9 @@ class BackgroundEditViewModelTest {
     private val heldWriteEntered = CountDownLatch(1)
     private lateinit var vm: DetailViewModel
     private lateinit var exit: CoroutineScope
+    private lateinit var filesDir: File
+    private lateinit var deleter: PostcardDeletionManager
+    @Volatile private var failNextDelete = false
 
     @Suppress("UNCHECKED_CAST")
     private fun <T> fake(type: Class<T>, block: (String, Array<Any?>) -> Any?): T =
@@ -91,11 +100,26 @@ class BackgroundEditViewModelTest {
                 "updatePostcardBackground" -> write { it.copy(backgroundColorArgb = args[1] as Long, backgroundImagePath = args[2] as String?) }
                 "updatePostcardBackgroundPattern" -> write { it.copy(backgroundPattern = args[1] as String) }
                 "updatePostcardBackgroundPatternDensity" -> write { it.copy(backgroundPatternDensity = args[1] as Float) }
+                // 157일차 I: 배경 네 칸을 한 문장으로 — 실패하면 아무 칸도 바뀌지 않는다.
+                "updatePostcardBackgroundState" -> write {
+                    it.copy(
+                        backgroundColorArgb = args[1] as Long,
+                        backgroundImagePath = args[2] as String?,
+                        backgroundPattern = args[3] as String,
+                        backgroundPatternDensity = args[4] as Float
+                    )
+                }
+                "deletePostcardById" -> synchronized(rows) {
+                    if (failNextDelete) { failNextDelete = false; throw IllegalStateException("삭제 실패 주입") }
+                    rows.remove(args[0] as Long)
+                    Unit
+                }
                 "toString" -> "FakePostcardDao"
                 else -> Unit
             }
         }
         val files = temp.newFolder()
+        filesDir = files
         val cache = temp.newFolder()
         val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
             override fun getFilesDir() = files
@@ -103,7 +127,8 @@ class BackgroundEditViewModelTest {
         }
         val repo = PostcardRepository(dao)
         exit = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        vm = DetailViewModel(repo, PostcardDeletionManager(context, repo), context, exit)
+        deleter = PostcardDeletionManager(context, repo)
+        vm = DetailViewModel(repo, deleter, context, exit)
         load(1)
     }
 
@@ -291,7 +316,7 @@ class BackgroundEditViewModelTest {
         vm.updateBackgroundPattern("GRID")
         gate.countDown()
         assertBoth(Triple(colorC, "GRID", 1f))
-        assertEquals("마지막 쓰기는 최신 확정값", "updatePostcardBackgroundPatternDensity", writes.last())
+        assertEquals("마지막 쓰기는 최신 확정값", "updatePostcardBackgroundState", writes.last())
         vm.undoBackgroundChange(); assertBoth(Triple(colorC, "NONE", 1f))
         vm.undoBackgroundChange(); assertBoth(Triple(colorB, "NONE", 1f))
         vm.undoBackgroundChange(); assertBoth(Triple(colorA, "NONE", 1f))
@@ -334,7 +359,7 @@ class BackgroundEditViewModelTest {
         assertTrue(heldWriteEntered.await(20, TimeUnit.SECONDS))
         load(2)
         gate.countDown()
-        await("엽서1 저장 끝") { synchronized(rows) { writes.size } >= 3 }
+        await("엽서1 저장 끝") { synchronized(rows) { writes.size } >= 1 }
         shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
         assertEquals("이전 엽서 저장은 이전 엽서 행에만", colorC, room(1).first)
         assertEquals(Triple(colorB, "DOTS", 1.2f), room(2))
@@ -437,5 +462,285 @@ class BackgroundEditViewModelTest {
         vm.undoBackgroundChange(); settle()
         assertEquals(1f, room(3).third)
         assertArrayEquals("세기 되돌린 뒤 출력은 확정 전과 같은 파일", d.first, export().first)
+    }
+
+    // ---- 157일차 추가 작업 I: 손그림 무늬 영구 저장·보관 ----
+
+    private val heartMotif = HandDrawnPatternMotif(
+        listOf(
+            listOf(
+                DoodlePoint(0.5f, 0.85f), DoodlePoint(0.2f, 0.5f), DoodlePoint(0.35f, 0.18f),
+                DoodlePoint(0.5f, 0.32f), DoodlePoint(0.66f, 0.17f), DoodlePoint(0.8f, 0.5f), DoodlePoint(0.5f, 0.85f)
+            )
+        )
+    )
+    private val heartHash = HandDrawnPatternCodec.hash(HandDrawnPatternCodec.encode(heartMotif)!!)
+    private val heartRef = HandDrawnPatternCodec.reference(heartHash)
+
+    private fun exportShare(): Pair<ByteArray, IntArray> {
+        val overlays = PostcardImageExporter.FrontOverlays(emptyList(), emptyList(), emptyList(), emptyList(), emptyList())
+        vm.resetShareState()
+        vm.sharePostcard(overlays)
+        await("공유 이미지") { vm.shareState.value is ShareState.Ready || vm.shareState.value is ShareState.Error }
+        val file = (vm.shareState.value as? ShareState.Ready)?.file ?: throw AssertionError("공유 실패: ${vm.shareState.value}")
+        val bytes = file.readBytes()
+        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val px = IntArray(bmp.width * bmp.height).also { bmp.getPixels(it, 0, bmp.width, 0, 0, bmp.width, bmp.height) }
+        bmp.recycle()
+        return bytes to px
+    }
+
+    private fun photoPath(): String {
+        val photoFile = File(temp.newFolder(), "photo.png")
+        Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(0xFF7A8C9EL.toInt())
+            photoFile.outputStream().use { compress(Bitmap.CompressFormat.PNG, 100, it) }
+            recycle()
+        }
+        return photoFile.path
+    }
+
+    private fun copyFile(id: Long, hash: String = heartHash) = HandDrawnPatternStorage.file(filesDir, id, hash)!!
+
+    private fun applyAndSettle(keep: Boolean) {
+        val applied = vm.handDrawnAppliedCount.value
+        vm.applyHandDrawnPattern(heartMotif, keep)
+        await("손그림 적용 끝") { !vm.handDrawnApplying.value }
+        settle()
+        if (vm.handDrawnAppliedCount.value > applied && keep) {
+            await("보관 결과") { vm.handDrawnStash.value.entries.any { it.hash == heartHash } || vm.handDrawnNotice.value != null }
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(20))
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun applyOnce_persistsReferenceAndPngAndSurvivesReopenAndUndo() {
+        rows[3] = Postcard(id = 3, imagePath = photoPath(), title = "손그림", backgroundColorArgb = colorB, backgroundPattern = "NONE", backgroundPatternDensity = 1.3f)
+        load(3)
+        val plainPng = exportShare()
+
+        // 그리는 중(작성 중 그림)은 Room·기록·PNG 어디에도 들어가지 않는다.
+        vm.updateHandDrawnDraft(heartMotif)
+        assertEquals(heartMotif, vm.handDrawnDraft.value)
+        assertEquals(0, writes.size)
+        assertFalse(vm.canUndoBackground.value)
+        assertArrayEquals(plainPng.first, exportShare().first)
+
+        // 이번 엽서에만: 파일 → Room(HAND:, 세기 그대로) → 작성 중 그림 비움, 보관함 무변화.
+        applyAndSettle(keep = false)
+        assertEquals(Triple(colorB, heartRef, 1.3f), room(3))
+        assertEquals(Triple(colorB, heartRef, 1.3f), ui())
+        assertEquals("배경 저장은 한 문장 1회", listOf("updatePostcardBackgroundState"), writes)
+        assertTrue(copyFile(3).isFile)
+        assertNull(vm.handDrawnDraft.value)
+        assertEquals(1, vm.handDrawnAppliedCount.value)
+        assertTrue("보관하지 않음", HandDrawnPatternStashStorage.read(filesDir).entries.isEmpty())
+        assertTrue(vm.canUndoBackground.value)
+        val handPng = exportShare()
+        assertNotEquals("PNG에 손그림 반영", plainPng.second.toList(), handPng.second.toList())
+
+        // 다시 열기(재시작과 같은 경로: Room 값 + 엽서 사본 파일)로 그대로 복원된다.
+        load(1)
+        assertTrue(vm.handDrawnPatterns.value.isEmpty())
+        load(3)
+        await("무늬 복원") { vm.handDrawnPatterns.value.containsKey(heartHash) }
+        assertNull(vm.handDrawnNotice.value)
+        assertArrayEquals("다시 연 뒤 PNG 동일", handPng.first, exportShare().first)
+
+        // 손그림 세기는 기존 확정 경로(기록 하나)로 바뀐다.
+        vm.commitBackgroundPatternDensity(1.5f); settle()
+        assertEquals(Triple(colorB, heartRef, 1.5f), room(3))
+        val densePng = exportShare()
+        assertNotEquals(handPng.second.toList(), densePng.second.toList())
+        vm.undoBackgroundChange(); settle()
+        assertEquals(Triple(colorB, heartRef, 1.3f), room(3))
+        assertArrayEquals(handPng.first, exportShare().first)
+        assertFalse("다시 연 뒤에는 기록이 비어 있음", vm.canUndoBackground.value)
+
+        // 다른 무늬로 바꿨다가 되돌려도 사본 파일은 남아 다시 그린다.
+        vm.updateBackgroundPattern("DOTS"); settle()
+        assertTrue(copyFile(3).isFile)
+        vm.undoBackgroundChange(); settle()
+        assertEquals(Triple(colorB, heartRef, 1.3f), room(3))
+        assertArrayEquals("되돌린 뒤 PNG 동일", handPng.first, exportShare().first)
+        vm.redoBackgroundChange(); settle()
+        assertEquals(Triple(colorB, "DOTS", 1.3f), room(3))
+        assertTrue("다시 실행으로 다시 가리킬 수 있게 파일 유지", copyFile(3).isFile)
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun keepThenUseOnTwoPostcards_deletePostcardAndStashLeaveOthersIntact() {
+        val photo = photoPath()
+        rows[1] = rows.getValue(1).copy(imagePath = photo)
+        rows[2] = rows.getValue(2).copy(imagePath = photo)
+        load(1)
+        applyAndSettle(keep = true)
+        assertEquals(heartRef, room(1).second)
+        assertEquals(listOf(heartHash), vm.handDrawnStash.value.newestFirst.map { it.hash })
+        assertNull(vm.handDrawnNotice.value)
+
+        // 보관하고 또 보관하면 중복을 만들지 않는다.
+        applyAndSettle(keep = true)
+        assertEquals(1, HandDrawnPatternStashStorage.read(filesDir).entries.size)
+
+        // 엽서 B: 보관함 무늬를 쓰면 B 소유 사본이 새로 생긴다.
+        load(2)
+        await("보관함 읽기") { vm.handDrawnStash.value.entries.isNotEmpty() }
+        vm.useStashedHandDrawnPattern(heartHash)
+        await("B 적용") { room(2).second == heartRef && !vm.handDrawnApplying.value }
+        settle()
+        assertTrue(copyFile(2).isFile)
+        val pngB = exportShare()
+
+        // 엽서 A 삭제(DB 먼저) — B의 사본과 보관함은 그대로.
+        failNextDelete = true
+        val failed = kotlinx.coroutines.runBlocking { deleter.deletePostcard(rows.getValue(1)) }
+        assertFalse(failed.databaseDeleted)
+        assertTrue("DB 삭제 실패 시 파일 0건 삭제", copyFile(1).isFile)
+        val result = kotlinx.coroutines.runBlocking { deleter.deletePostcard(rows.getValue(1)) }
+        assertTrue(result.databaseDeleted)
+        assertFalse("A 사본은 A 삭제와 함께 정리", copyFile(1).exists())
+        assertTrue(copyFile(2).isFile)
+        assertEquals(listOf(heartHash), HandDrawnPatternStashStorage.read(filesDir).entries.map { it.hash })
+
+        // 보관함에서 지워도 B의 무늬·Room·PNG는 그대로.
+        val writesBefore = writes.size
+        vm.removeStashedHandDrawnPattern(heartHash)
+        await("보관함 삭제") { vm.handDrawnStash.value.entries.isEmpty() }
+        assertEquals(heartRef, room(2).second)
+        assertEquals(writesBefore, writes.size)
+        assertTrue(copyFile(2).isFile)
+        assertArrayEquals("보관함 삭제 뒤 PNG 동일", pngB.first, exportShare().first)
+
+        // 되돌리기는 보관함 항목을 지우지도 되살리지도 않는다.
+        vm.undoBackgroundChange(); settle()
+        assertEquals("DOTS", room(2).second)
+        assertTrue(HandDrawnPatternStashStorage.read(filesDir).entries.isEmpty())
+    }
+
+    @Test
+    fun applyFailures_fileOrRoomFailureKeepsDraftAndDoesNotKeep() {
+        vm.updateHandDrawnDraft(heartMotif)
+        val before = room()
+
+        // 1) 사본 파일 실패: 엽서 폴더 자리를 파일이 막고 있음 → Room 쓰기 0회, 보관 없음, 그림 유지.
+        val blocker = File(filesDir, "background_motifs/1")
+        blocker.parentFile!!.mkdirs()
+        blocker.writeText("block")
+        applyAndSettle(keep = true)
+        assertEquals(before, room()); assertEquals(before, ui())
+        assertEquals(0, writes.size)
+        assertEquals(heartMotif, vm.handDrawnDraft.value)
+        assertTrue(vm.handDrawnNotice.value!!.message.contains("깔지 못했어"))
+        assertTrue(HandDrawnPatternStashStorage.read(filesDir).entries.isEmpty())
+        assertFalse(vm.canUndoBackground.value)
+        blocker.delete()
+
+        // 2) Room 실패: 화면은 마지막 저장값으로, 보관 없음, 그림 유지, 기록 없음.
+        failNextWrite = true
+        applyAndSettle(keep = true)
+        assertEquals(before, room()); assertEquals(before, ui())
+        assertEquals(heartMotif, vm.handDrawnDraft.value)
+        assertTrue(HandDrawnPatternStashStorage.read(filesDir).entries.isEmpty())
+        assertFalse(vm.canUndoBackground.value)
+        assertTrue(vm.handDrawnNotice.value!!.message.contains("깔지 못했어"))
+
+        // 3) 다시 시도하면 정상.
+        applyAndSettle(keep = false)
+        assertEquals(Triple(colorA, heartRef, 1f), room())
+        assertNull(vm.handDrawnDraft.value)
+    }
+
+    @Test
+    fun keepFailureKeepsPostcardMotifAndOffersRetry() {
+        // 보관함 폴더 자리를 파일이 막아 보관만 실패.
+        val blocker = File(filesDir, "background_motif_stash")
+        blocker.writeText("block")
+        applyAndSettle(keep = true)
+        assertEquals("엽서 적용은 먼저 성공", heartRef, room().second)
+        assertNull(vm.handDrawnDraft.value)
+        val notice = vm.handDrawnNotice.value!!
+        assertEquals(heartMotif.let(HandDrawnPatternCodec::normalize), notice.retryStash)
+        blocker.delete()
+        vm.retryStashHandDrawnPattern()
+        await("다시 보관") { vm.handDrawnStash.value.entries.any { it.hash == heartHash } }
+        assertEquals(heartRef, room().second)
+    }
+
+    @Test
+    fun fullStashStillAppliesAndNeverEvicts() {
+        repeat(HandDrawnPatternStashStorage.MAX) { i ->
+            val m = HandDrawnPatternMotif(listOf(listOf(DoodlePoint(0.1f, 0.1f), DoodlePoint(0.2f + i / 100f, 0.9f))))
+            assertTrue(HandDrawnPatternStashStorage.stash(filesDir, m, now = i.toLong()) is HandDrawnPatternStashResult.Saved)
+        }
+        val before = HandDrawnPatternStashStorage.read(filesDir)
+        load(2); load(1)
+        applyAndSettle(keep = true)
+        assertEquals(heartRef, room().second)
+        assertTrue(vm.handDrawnNotice.value!!.message.contains("꽉 찼어"))
+        assertEquals(before, HandDrawnPatternStashStorage.read(filesDir))
+    }
+
+    @Test
+    fun draftIsPerPostcardAndDiscardedOnMove() {
+        vm.updateHandDrawnDraft(heartMotif)
+        load(2)
+        assertNull("다른 엽서로 가면 작성 중 그림 폐기", vm.handDrawnDraft.value)
+        assertEquals(0, writes.size)
+        vm.updateHandDrawnDraft(HandDrawnPatternMotif(emptyList()))
+        assertNull("빈 그림은 기억하지 않음", vm.handDrawnDraft.value)
+    }
+
+    @Test
+    fun missingOrCorruptFileNotifiesAndNeverRewritesRoom() {
+        rows[4] = Postcard(id = 4, imagePath = "z", title = "파일 없음", backgroundColorArgb = colorB, backgroundPattern = heartRef, backgroundPatternDensity = 1f)
+        load(4)
+        await("없음 안내") { vm.handDrawnNotice.value != null }
+        assertTrue(vm.handDrawnNotice.value!!.message.contains("찾지 못했어"))
+        assertFalse(vm.handDrawnPatterns.value.containsKey(heartHash))
+        assertEquals(heartRef, room(4).second)
+        assertEquals(0, writes.size)
+
+        // 색을 바꿔도 HAND 참조는 그대로 실려 간다(자동 NONE 덮어쓰기 없음).
+        vm.commitBackgroundColor(colorC); settle()
+        assertEquals(Triple(colorC, heartRef, 1f), room(4))
+
+        // 손상된 파일.
+        copyFile(4).parentFile!!.mkdirs()
+        copyFile(4).writeText("broken")
+        load(1); load(4)
+        await("손상 안내") { vm.handDrawnNotice.value != null }
+        assertTrue(vm.handDrawnNotice.value!!.message.contains("손상"))
+        assertEquals(heartRef, room(4).second)
+        assertEquals("broken", copyFile(4).readText())
+    }
+
+    @Test
+    fun handReferenceNormalizationAcceptsOnlyValidHashes() {
+        HandDrawnPatternStorage.write(filesDir, 1L, heartMotif)
+        vm.updateBackgroundPattern(heartRef); settle()
+        assertEquals(heartRef, room().second)
+        vm.updateBackgroundPattern("HAND:not-a-hash"); settle()
+        assertEquals("형식이 틀린 참조는 없음으로", "NONE", room().second)
+    }
+
+    @Test
+    fun applyInFlightWhenMovingPostcardStaysWithOriginalPostcard() {
+        val gate = CountDownLatch(1)
+        holdNextWrite = gate
+        vm.applyHandDrawnPattern(heartMotif, keep = true)
+        // 파일 쓰기(IO) 뒤 메인에서 Room 저장이 시작되므로 메인 루퍼를 돌리며 기다린다.
+        await("Room 쓰기 진입") { heldWriteEntered.count == 0L }
+        load(2)
+        gate.countDown()
+        await("엽서1 저장 끝") { synchronized(rows) { writes.size } >= 1 }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        assertEquals(heartRef, room(1).second)
+        assertEquals(Triple(colorB, "DOTS", 1.2f), room(2))
+        assertEquals(Triple(colorB, "DOTS", 1.2f), ui())
+        assertFalse(vm.handDrawnApplying.value)
+        assertFalse(vm.canUndoBackground.value)
     }
 }

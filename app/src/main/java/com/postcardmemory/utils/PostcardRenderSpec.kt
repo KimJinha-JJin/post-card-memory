@@ -303,7 +303,11 @@ object PostcardRenderSpec {
         tapedFilmPhotoOffsetY: Float = 0f,
         stampPhotoZoom: Float = 1f,
         polaroidPhotoZoom: Float = 1f,
-        tapedFilmPhotoZoom: Float = 1f
+        tapedFilmPhotoZoom: Float = 1f,
+        // 157일차 I: backgroundPattern이 HAND:<해시>일 때 그 해시의 무늬 내용. 해시가 다르면 쓰지 않는다.
+        handDrawnPattern: ResolvedHandDrawnPattern? = null,
+        // 화면 미리보기 전용 무늬 층 캐시. 저장·공유 exporter는 넘기지 않아 출력 크기로 직접 그린다.
+        handDrawnLayerCache: HandDrawnPatternLayerCache? = null
     ) {
         val scale =
             targetSize / LOGICAL_SIZE
@@ -331,7 +335,10 @@ object PostcardRenderSpec {
             canvas = canvas,
             backgroundColorArgb = backgroundColorArgb,
             backgroundPattern = backgroundPattern,
-            patternDensity = backgroundPatternDensity
+            patternDensity = backgroundPatternDensity,
+            handDrawnPattern = handDrawnPattern,
+            handDrawnLayerCache = handDrawnLayerCache,
+            targetSize = targetSize
         )
         when (layout.photoFrameStyle) {
             PhotoFrameStyle.PINKING -> {
@@ -998,16 +1005,40 @@ object PostcardRenderSpec {
         canvas: Canvas,
         backgroundColorArgb: Long,
         backgroundPattern: String,
-        patternDensity: Float = 1f
+        patternDensity: Float = 1f,
+        handDrawnPattern: ResolvedHandDrawnPattern? = null,
+        handDrawnLayerCache: HandDrawnPatternLayerCache? = null,
+        targetSize: Float = LOGICAL_SIZE
     ) {
         canvas.drawColor(backgroundColorArgb.toInt())
 
-        drawBackgroundPattern(
-            canvas = canvas,
-            backgroundPattern = backgroundPattern,
-            backgroundColorArgb = backgroundColorArgb,
-            patternDensity = patternDensity
-        )
+        // 157일차 I: Room의 HAND:<해시>와 넘겨받은 무늬의 해시가 같을 때만 그린다. 파일이 없거나
+        // 손상돼 무늬가 없으면 아무것도 그리지 않는다(기존 when은 HAND: 값을 모르므로 무동작).
+        val handDrawn = HandDrawnPatternCodec.hashOf(backgroundPattern)
+            ?.let { hash -> handDrawnPattern?.takeIf { it.hash == hash } }
+        if (handDrawn != null) {
+            val px = targetSize.roundToInt()
+            val layer = handDrawnLayerCache?.layer(
+                pattern = handDrawn,
+                backgroundColorArgb = backgroundColorArgb,
+                density = patternDensity,
+                widthPx = px,
+                heightPx = px,
+                scale = targetSize / LOGICAL_SIZE
+            )
+            if (layer != null) {
+                canvas.drawBitmap(layer, null, RectF(0f, 0f, LOGICAL_SIZE, LOGICAL_SIZE), Paint(Paint.FILTER_BITMAP_FLAG))
+            } else {
+                HandDrawnPatternRenderer.draw(canvas, handDrawn.motif, backgroundColorArgb, patternDensity)
+            }
+        } else {
+            drawBackgroundPattern(
+                canvas = canvas,
+                backgroundPattern = backgroundPattern,
+                backgroundColorArgb = backgroundColorArgb,
+                patternDensity = patternDensity
+            )
+        }
 
         val innerBorderPaint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1948,7 +1979,8 @@ object PostcardRenderSpec {
         }
     }
 
-    private fun getPatternColor(
+    // 157일차: 손그림 무늬 실험이 기존 무늬와 같은 잉크 규칙을 쓰도록 접근 범위만 internal로 열었다.
+    internal fun getPatternColor(
         backgroundColorArgb: Long
     ): Int {
         val color = backgroundColorArgb.toInt()

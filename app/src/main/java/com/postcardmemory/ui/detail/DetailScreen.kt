@@ -164,6 +164,9 @@ import kotlinx.coroutines.coroutineScope
 import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.postcardmemory.utils.HandDrawnPatternCodec
+import com.postcardmemory.utils.HandDrawnPatternLayerCache
+import com.postcardmemory.utils.ResolvedHandDrawnPattern
 import com.postcardmemory.R
 import com.postcardmemory.ui.bookmark.MemoryBookmarkStudio
 import com.postcardmemory.ui.bookmark.MemoryBookmarkViewModel
@@ -1220,8 +1223,12 @@ private fun PostcardPreviewContent(
     tapedFilmPhotoOffsetY: Float = 0f,
     stampPhotoZoom: Float = 1f,
     polaroidPhotoZoom: Float = 1f,
-    tapedFilmPhotoZoom: Float = 1f
+    tapedFilmPhotoZoom: Float = 1f,
+    // 157일차 I: 확정 무늬가 HAND:<해시>일 때 그 무늬 내용(해시가 다르면 렌더러가 쓰지 않는다).
+    handDrawnPattern: ResolvedHandDrawnPattern? = null
 ) {
+    // 엽서 미리보기 전용 무늬 층 캐시(견본 캐시와 분리). 같은 해시·색·세기·크기면 다시 그리지 않는다.
+    val handDrawnLayerCache = remember { HandDrawnPatternLayerCache(2) }
     val sourceBitmap =
         remember(imagePath) {
             runCatching {
@@ -1274,7 +1281,9 @@ private fun PostcardPreviewContent(
                 tapedFilmPhotoOffsetY = tapedFilmPhotoOffsetY,
                 stampPhotoZoom = stampPhotoZoom,
                 polaroidPhotoZoom = polaroidPhotoZoom,
-                tapedFilmPhotoZoom = tapedFilmPhotoZoom
+                tapedFilmPhotoZoom = tapedFilmPhotoZoom,
+                handDrawnPattern = handDrawnPattern,
+                handDrawnLayerCache = handDrawnLayerCache
             )
         }
     }
@@ -1478,6 +1487,19 @@ fun DetailScreen(
     val backgroundPreview by viewModel.backgroundPreview.collectAsState()
     val canUndoBackground by viewModel.canUndoBackground.collectAsState()
     val canRedoBackground by viewModel.canRedoBackground.collectAsState()
+    // 157일차 I: 나만의 손그림 무늬.
+    val handDrawnDraft by viewModel.handDrawnDraft.collectAsState()
+    val handDrawnPatterns by viewModel.handDrawnPatterns.collectAsState()
+    val handDrawnStash by viewModel.handDrawnStash.collectAsState()
+    val handDrawnNotice by viewModel.handDrawnNotice.collectAsState()
+    val handDrawnApplying by viewModel.handDrawnApplying.collectAsState()
+    val handDrawnAppliedCount by viewModel.handDrawnAppliedCount.collectAsState()
+    var showHandDrawnPatternDialog by remember { mutableStateOf(false) }
+    var pendingRemoveStashedHash by remember { mutableStateOf<String?>(null) }
+    // 엽서 적용이 성공하면 그리기 창을 닫는다(실패하면 열어 둔 채 그린 그림을 남긴다).
+    LaunchedEffect(handDrawnAppliedCount) {
+        if (handDrawnAppliedCount > 0) showHandDrawnPatternDialog = false
+    }
     val stickerBackgroundRemovalState by
         viewModel.stickerBackgroundRemovalState.collectAsState()
 
@@ -2794,8 +2816,9 @@ fun DetailScreen(
                             message = pc.message,
                             backgroundColorArgb =
                                 backgroundPreview?.colorArgb ?: pc.backgroundColorArgb,
+                            // 저장된 무늬 값 그대로(HAND:<해시> 포함) — enum 이름으로 바꾸면 손그림 무늬가 사라진다.
                             backgroundPattern =
-                                selectedPattern.name,
+                                pc.backgroundPattern,
                             messageFont = selectedFont.name,
                             layoutStyle = selectedLayout.name,
                             capturedAt = pc.capturedAt,
@@ -2806,7 +2829,8 @@ fun DetailScreen(
                             dateTextScale =
                                 pc.dateTextScale,
                             backgroundPatternDensity =
-                                backgroundPreview?.density ?: pc.backgroundPatternDensity,
+                                backgroundPreview?.density
+                                    ?: pc.backgroundPatternDensity,
                             stampPhotoScale =
                                 pc.stampPhotoScale,
                             polaroidPhotoScale =
@@ -2830,7 +2854,10 @@ fun DetailScreen(
                             polaroidPhotoZoom =
                                 pc.polaroidPhotoZoom,
                             tapedFilmPhotoZoom =
-                                pc.tapedFilmPhotoZoom
+                                pc.tapedFilmPhotoZoom,
+                            // 157일차 I: 확정 손그림 무늬(exporter는 같은 무늬를 엽서 사본 파일에서 읽는다).
+                            handDrawnPattern =
+                                HandDrawnPatternCodec.hashOf(pc.backgroundPattern)?.let(handDrawnPatterns::get)
                         )
 
                         // 마스킹테이프는 "사진 위에 붙이는 얇은 다꾸 재료"라는 제품
@@ -5183,7 +5210,16 @@ fun DetailScreen(
                         onCommitDensityPercent = { percent ->
                             viewModel.commitBackgroundPatternDensity(percent / 100f)
                         },
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth(),
+                        selectedPatternKey = pc.backgroundPattern,
+                        handDrawnPatterns = handDrawnPatterns,
+                        stashedHandDrawnHashes = handDrawnStash.newestFirst.map { it.hash },
+                        handDrawnNotice = handDrawnNotice,
+                        onOpenHandDrawnPattern = { showHandDrawnPatternDialog = true },
+                        onUseStashedHandDrawn = viewModel::useStashedHandDrawnPattern,
+                        onRemoveStashedHandDrawn = { hash -> pendingRemoveStashedHash = hash },
+                        onRetryStashHandDrawn = viewModel::retryStashHandDrawnPattern,
+                        onDismissHandDrawnNotice = viewModel::dismissHandDrawnNotice
                     )
                             }
                             }
@@ -6307,6 +6343,48 @@ fun DetailScreen(
             backExportRequest = null
         }
     }
+    if (showHandDrawnPatternDialog) {
+        postcard?.let { pc ->
+            HandDrawnPatternDialog(
+                draft = handDrawnDraft,
+                backgroundColorArgb = pc.backgroundColorArgb,
+                density = pc.backgroundPatternDensity,
+                applying = handDrawnApplying,
+                onDraftChange = viewModel::updateHandDrawnDraft,
+                onApplyOnce = { motif -> viewModel.applyHandDrawnPattern(motif, keep = false) },
+                onApplyAndKeep = { motif -> viewModel.applyHandDrawnPattern(motif, keep = true) },
+                onDismiss = { showHandDrawnPatternDialog = false }
+            )
+        }
+    }
+
+    pendingRemoveStashedHash?.let { hash ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoveStashedHash = null },
+            containerColor = PaperSurface,
+            titleContentColor = InkPrimary,
+            textContentColor = InkPrimary,
+            shape = RectangleShape,
+            title = { Text(text = "이 무늬를 보관함에서 지울까?", fontWeight = FontWeight.Bold) },
+            text = { Text(text = "엽서에 이미 깐 무늬는 그대로 남아.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.removeStashedHandDrawnPattern(hash)
+                        pendingRemoveStashedHash = null
+                    }
+                ) {
+                    Text(text = "지우기", color = GalleryDangerRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoveStashedHash = null }) {
+                    Text(text = "취소", color = InkPrimary)
+                }
+            }
+        )
+    }
+
     if (showMessageDialog) {
         AlertDialog(
             onDismissRequest = {
