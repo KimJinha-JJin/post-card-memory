@@ -57,6 +57,13 @@ internal enum class PostcardAssetDirectory(
         "masking_tape_photos",
         "maskingTapePhotoOriginals",
         "maskingTapePhotoOriginal"
+    ),
+
+    // 157일차 I: 손그림 배경 무늬 사본(<해시>.txt, 불변). Room backgroundPattern의 HAND:<해시>가 가리킨다.
+    BACKGROUND_MOTIFS(
+        "background_motifs",
+        "backgroundMotifs",
+        "backgroundMotif"
     );
 
     fun root(filesDir: File): File =

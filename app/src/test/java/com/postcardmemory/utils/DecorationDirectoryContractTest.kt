@@ -61,7 +61,7 @@ class DecorationDirectoryContractTest {
             DecorationStateFile.entries.map { it.directoryName }
         )
         assertEquals(
-            listOf("sticker_bgs", "sticker_originals", "masking_tape_photos"),
+            listOf("sticker_bgs", "sticker_originals", "masking_tape_photos", "background_motifs"),
             PostcardAssetDirectory.entries.map { it.directoryName }
         )
 

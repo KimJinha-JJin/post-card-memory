@@ -12,6 +12,7 @@ import kotlin.math.roundToInt
 /** 배경 탭이 되돌리고 다시 적용하는 세 값. 저장값 그대로(ARGB·무늬 이름·세기)를 담고 근사하지 않는다. */
 internal data class BackgroundState(
     val colorArgb: Long,
+    // 기본 무늬 이름 또는 157일차 I 손그림 참조 HAND:<해시>. 파일 내용은 따로 두고 참조만 기록한다.
     val pattern: String,
     val density: Float
 )
@@ -26,6 +27,15 @@ internal data class BackgroundPreview(
 )
 
 internal const val BACKGROUND_HISTORY_LIMIT = 50
+
+/**
+ * 157일차 I: 손그림 무늬 저장·보관 결과 안내. [retryStash]가 있으면 "다시 보관"을 보여 준다
+ * (엽서 적용은 성공했지만 보관 등록만 실패한 경우).
+ */
+internal data class HandDrawnPatternNotice(
+    val message: String,
+    val retryStash: com.postcardmemory.utils.HandDrawnPatternMotif? = null
+)
 
 /**
  * 색 바 정지점(S2): 어두운 색을 왼쪽에 두는 낙서 바와 같은 방향. 값은 기존 12색

@@ -21,6 +21,14 @@ import com.postcardmemory.ui.components.BACK_POSTSCRIPT_MAX_LENGTH
 import com.postcardmemory.ui.components.withBackMessage
 import com.postcardmemory.ui.components.writingOffsetMinutes
 import com.postcardmemory.ui.components.BACK_RECIPIENT_MODIFIER_MAX_LENGTH
+import com.postcardmemory.utils.HandDrawnPatternCodec
+import com.postcardmemory.utils.HandDrawnPatternMotif
+import com.postcardmemory.utils.HandDrawnPatternReadResult
+import com.postcardmemory.utils.HandDrawnPatternStashResult
+import com.postcardmemory.utils.HandDrawnPatternStashSnapshot
+import com.postcardmemory.utils.HandDrawnPatternStashStorage
+import com.postcardmemory.utils.HandDrawnPatternStorage
+import com.postcardmemory.utils.ResolvedHandDrawnPattern
 import com.postcardmemory.utils.ConfirmedEditTransaction
 import com.postcardmemory.utils.ConfirmedStickerBackgroundCleanup
 import com.postcardmemory.utils.DecorationStateFile
@@ -445,6 +453,24 @@ class DetailViewModel @Inject constructor(
     private var persistedBackground: PersistedBackground? = null
     private val _backgroundPreview = MutableStateFlow<BackgroundPreview?>(null)
     internal val backgroundPreview: StateFlow<BackgroundPreview?> = _backgroundPreview
+    // 157일차 I: 나만의 손그림 무늬.
+    // 작성 중 그림 — 같은 엽서를 편집하는 동안만 기억한다(창을 닫아도 유지, 엽서 이동·화면 종료 때 폐기).
+    // Room·편집 파일·배경 되돌리기 기록·내보내기와 무관한 화면 상태다.
+    private val _handDrawnDraft = MutableStateFlow<HandDrawnPatternMotif?>(null)
+    internal val handDrawnDraft: StateFlow<HandDrawnPatternMotif?> = _handDrawnDraft
+    // 해시 → 무늬 내용. 현재 엽서·되돌리기 기록·보관함이 가리키는 무늬를 화면이 그릴 때 쓴다.
+    private val _handDrawnPatterns = MutableStateFlow<Map<String, ResolvedHandDrawnPattern>>(emptyMap())
+    internal val handDrawnPatterns: StateFlow<Map<String, ResolvedHandDrawnPattern>> = _handDrawnPatterns
+    private val _handDrawnStash = MutableStateFlow(HandDrawnPatternStashSnapshot(emptyList(), true))
+    internal val handDrawnStash: StateFlow<HandDrawnPatternStashSnapshot> = _handDrawnStash
+    private val _handDrawnNotice = MutableStateFlow<HandDrawnPatternNotice?>(null)
+    internal val handDrawnNotice: StateFlow<HandDrawnPatternNotice?> = _handDrawnNotice
+    private val _handDrawnApplying = MutableStateFlow(false)
+    internal val handDrawnApplying: StateFlow<Boolean> = _handDrawnApplying
+    /** 엽서 적용이 성공할 때마다 1씩 오른다. 화면은 이 값으로 그리기 창을 닫는다. */
+    private val _handDrawnAppliedCount = MutableStateFlow(0)
+    internal val handDrawnAppliedCount: StateFlow<Int> = _handDrawnAppliedCount
+    private var handDrawnLoadGeneration = 0
     private val _canUndoBackground = MutableStateFlow(false)
     val canUndoBackground: StateFlow<Boolean> = _canUndoBackground
     private val _canRedoBackground = MutableStateFlow(false)
@@ -2366,6 +2392,11 @@ class DetailViewModel @Inject constructor(
             }
             _postcard.value =
                 loadedPostcard
+            // 157일차 I: 확정 손그림 무늬와 보관함을 읽는다(화면 상태만, 아무것도 쓰지 않는다).
+            if (loadedPostcard != null) {
+                ensureHandDrawnPatternLoaded()
+                refreshHandDrawnStash()
+            }
         }
     }
 
@@ -3677,6 +3708,191 @@ class DetailViewModel @Inject constructor(
         )
     }
 
+    /** 157일차 I: 작성 중 그림을 기억한다(빈 그림이면 지운다). 저장하지 않는다. */
+    internal fun updateHandDrawnDraft(motif: HandDrawnPatternMotif?) {
+        if (_postcard.value == null) return
+        _handDrawnDraft.value = motif?.takeUnless { it.isEmpty }
+    }
+
+    internal fun dismissHandDrawnNotice() {
+        _handDrawnNotice.value = null
+    }
+
+    /**
+     * 157일차 I: 그린 무늬를 이 엽서의 확정 배경으로 쓴다. 순서: (1) 이 엽서 소유 사본 파일을 원자적으로
+     * 쓰고 (2) 성공하면 배경 확정(HAND:<해시>, 지금 세기 그대로 — 되돌리기 기록 하나)을 저장하고
+     * (3) [keep]이면 그다음에 보관함에 등록한다. 엽서 적용이 실패하면 보관하지 않고 작성 중 그림을 남긴다.
+     * 보관만 실패하면 엽서 무늬는 그대로 두고 다시 보관할 수 있게 안내한다.
+     */
+    internal fun applyHandDrawnPattern(motif: HandDrawnPatternMotif, keep: Boolean) {
+        val postcardId = _postcard.value?.id ?: return
+        if (_handDrawnApplying.value) return
+        val normalized = HandDrawnPatternCodec.normalize(motif)
+        if (normalized.isEmpty || !HandDrawnPatternCodec.fitsLimits(normalized)) return
+        _handDrawnApplying.value = true
+        _handDrawnNotice.value = null
+        viewModelScope.launch {
+            val hash = writeHandDrawnCopy(postcardId, normalized)
+            commitHandDrawnPattern(postcardId, hash, normalized) { saved ->
+                // null = 더 새 배경 저장에 밀림: 결과를 단정하지 않고 작성 중 그림을 남긴다.
+                if (saved == null) return@commitHandDrawnPattern
+                if (!saved) {
+                    _handDrawnNotice.value = HandDrawnPatternNotice("엽서에 깔지 못했어. 그린 무늬는 그대로 있어.")
+                    return@commitHandDrawnPattern
+                }
+                // 저장 중 다른 엽서로 옮겼다면 그 엽서의 작성 중 그림·창은 건드리지 않는다(보관 요청은 그대로 처리).
+                if (_postcard.value?.id == postcardId) {
+                    _handDrawnDraft.value = null
+                    _handDrawnAppliedCount.value++
+                }
+                if (keep) stashHandDrawnPattern(normalized)
+            }
+        }
+    }
+
+    /** 157일차 I: 보관함 무늬를 이 엽서에 쓴다 — 보관함 파일을 가리키지 않고 이 엽서 소유 사본을 새로 쓴다. */
+    internal fun useStashedHandDrawnPattern(hash: String) {
+        val postcardId = _postcard.value?.id ?: return
+        if (_handDrawnApplying.value) return
+        if (HandDrawnPatternCodec.hashOf(_postcard.value?.backgroundPattern.orEmpty()) == hash) return
+        _handDrawnApplying.value = true
+        _handDrawnNotice.value = null
+        viewModelScope.launch {
+            val motif = _handDrawnPatterns.value[hash]?.motif
+                ?: (withContext(Dispatchers.IO) { HandDrawnPatternStashStorage.readMotif(context.filesDir, hash) }
+                    as? HandDrawnPatternReadResult.Loaded)?.pattern?.motif
+            val copied = motif?.let { writeHandDrawnCopy(postcardId, it) }?.takeIf { it == hash }
+            commitHandDrawnPattern(postcardId, copied, motif) { saved ->
+                if (saved == false) _handDrawnNotice.value = HandDrawnPatternNotice("엽서에 깔지 못했어.")
+            }
+        }
+    }
+
+    /** 157일차 I: 보관함에서만 지운다. 이미 깐 엽서의 사본·Room 값은 건드리지 않는다. */
+    internal fun removeStashedHandDrawnPattern(hash: String) {
+        viewModelScope.launch {
+            val removed = withContext(Dispatchers.IO) { HandDrawnPatternStashStorage.remove(context.filesDir, hash) }
+            refreshHandDrawnStash()
+            _handDrawnNotice.value = HandDrawnPatternNotice(
+                if (removed) "보관함에서 지웠어. 엽서에 깐 무늬는 그대로야." else "보관함에서 지우지 못했어."
+            )
+        }
+    }
+
+    internal fun retryStashHandDrawnPattern() {
+        val motif = _handDrawnNotice.value?.retryStash ?: return
+        _handDrawnNotice.value = null
+        stashHandDrawnPattern(motif)
+    }
+
+    private suspend fun writeHandDrawnCopy(postcardId: Long, motif: HandDrawnPatternMotif): String? =
+        try {
+            withContext(Dispatchers.IO) { HandDrawnPatternStorage.write(context.filesDir, postcardId, motif) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+
+    /** 파일이 준비된 뒤에만 포인터를 확정한다. 파일이 없거나 엽서가 바뀌었으면 저장하지 않는다. */
+    private fun commitHandDrawnPattern(
+        postcardId: Long,
+        hash: String?,
+        motif: HandDrawnPatternMotif?,
+        onResult: (Boolean?) -> Unit
+    ) {
+        if (_postcard.value?.id != postcardId) {
+            _handDrawnApplying.value = false
+            return
+        }
+        if (hash == null || motif == null) {
+            _handDrawnApplying.value = false
+            onResult(false)
+            return
+        }
+        rememberHandDrawnPattern(ResolvedHandDrawnPattern(hash, HandDrawnPatternCodec.normalize(motif)))
+        val current = currentBackgroundState() ?: run {
+            _handDrawnApplying.value = false
+            return
+        }
+        val launched = commitBackgroundState(
+            current.copy(pattern = HandDrawnPatternCodec.reference(hash)),
+            "무늬를 저장하지 못했어."
+        ) { saved ->
+            _handDrawnApplying.value = false
+            onResult(saved)
+        }
+        if (!launched) {
+            _handDrawnApplying.value = false
+            onResult(true)
+        }
+    }
+
+    private fun stashHandDrawnPattern(motif: HandDrawnPatternMotif) {
+        viewModelScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) { HandDrawnPatternStashStorage.stash(context.filesDir, motif) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                HandDrawnPatternStashResult.Failed
+            }
+            refreshHandDrawnStash()
+            _handDrawnNotice.value = when (result) {
+                is HandDrawnPatternStashResult.Saved -> null
+                is HandDrawnPatternStashResult.Duplicate -> HandDrawnPatternNotice("이미 보관한 무늬야.")
+                HandDrawnPatternStashResult.Full ->
+                    HandDrawnPatternNotice("보관함이 꽉 찼어(${HandDrawnPatternStashStorage.MAX}개). 엽서에는 깔았어.")
+                HandDrawnPatternStashResult.Failed ->
+                    HandDrawnPatternNotice("보관하지 못했어. 엽서에는 깔았어.", retryStash = motif)
+            }
+        }
+    }
+
+    private fun rememberHandDrawnPattern(pattern: ResolvedHandDrawnPattern) {
+        if (_handDrawnPatterns.value[pattern.hash] == pattern) return
+        _handDrawnPatterns.value = _handDrawnPatterns.value + (pattern.hash to pattern)
+    }
+
+    /** 보관함 목록과 그 무늬들을 다시 읽는다. 읽지 못한 항목은 그리지 않을 뿐 목록을 바꾸지 않는다. */
+    private suspend fun refreshHandDrawnStash() {
+        val generation = handDrawnLoadGeneration
+        val (snapshot, loaded) = withContext(Dispatchers.IO) {
+            val snap = HandDrawnPatternStashStorage.read(context.filesDir)
+            snap to snap.entries.mapNotNull {
+                (HandDrawnPatternStashStorage.readMotif(context.filesDir, it.hash) as? HandDrawnPatternReadResult.Loaded)?.pattern
+            }
+        }
+        if (generation != handDrawnLoadGeneration) return
+        _handDrawnStash.value = snapshot
+        loaded.forEach(::rememberHandDrawnPattern)
+        if (!snapshot.writable) {
+            _handDrawnNotice.value = HandDrawnPatternNotice("보관함을 읽지 못했어. 기존 자료를 보호하려고 변경을 멈췄어.")
+        }
+    }
+
+    /**
+     * 현재 확정 무늬가 HAND:<해시>인데 아직 내용을 모르면 이 엽서 사본 파일에서 읽는다(엽서 열기·되돌리기·
+     * 다시 실행). 없거나 손상됐으면 안내만 하고 Room 참조는 그대로 둔다.
+     */
+    private fun ensureHandDrawnPatternLoaded() {
+        val postcard = _postcard.value ?: return
+        val hash = HandDrawnPatternCodec.hashOf(postcard.backgroundPattern) ?: return
+        if (_handDrawnPatterns.value.containsKey(hash)) return
+        val generation = handDrawnLoadGeneration
+        viewModelScope.launch {
+            val result = withContext(Dispatchers.IO) { HandDrawnPatternStorage.read(context.filesDir, postcard.id, hash) }
+            if (generation != handDrawnLoadGeneration || _postcard.value?.id != postcard.id) return@launch
+            when (result) {
+                is HandDrawnPatternReadResult.Loaded -> rememberHandDrawnPattern(result.pattern)
+                HandDrawnPatternReadResult.Missing ->
+                    _handDrawnNotice.value = HandDrawnPatternNotice("무늬 파일을 찾지 못했어. 엽서 기록은 그대로 두었어.")
+                HandDrawnPatternReadResult.Corrupt ->
+                    _handDrawnNotice.value = HandDrawnPatternNotice("무늬 파일이 손상됐어. 엽서 기록은 그대로 두었어.")
+            }
+        }
+    }
+
     /** 제스처 취소·탭 이동·화면 이탈 때 임시 값을 버린다. 확정값은 처음부터 바뀌지 않았다. */
     fun cancelBackgroundPreview() {
         _backgroundPreview.value = null
@@ -3732,6 +3948,7 @@ class DetailViewModel @Inject constructor(
                 backgroundPattern = state.pattern,
                 backgroundPatternDensity = state.density
             )
+        ensureHandDrawnPatternLoaded()
     }
 
     private fun updateBackgroundHistoryAvailability() {
@@ -3743,6 +3960,11 @@ class DetailViewModel @Inject constructor(
         backgroundHistory.clear()
         backgroundColorDialogSession = null
         _backgroundPreview.value = null
+        _handDrawnDraft.value = null
+        _handDrawnNotice.value = null
+        _handDrawnApplying.value = false
+        _handDrawnPatterns.value = emptyMap()
+        handDrawnLoadGeneration++
         backgroundSaveGeneration++
         updateBackgroundHistoryAvailability()
     }
@@ -3750,16 +3972,18 @@ class DetailViewModel @Inject constructor(
     /** 확정 한 번: 변경이 있을 때만 기록 하나를 남기고 저장한다. 실패하면 기록도 작업 전으로 돌아간다. */
     private fun commitBackgroundState(
         target: BackgroundState,
-        errorMessage: String
-    ) {
-        val currentPostcard = _postcard.value ?: return
-        val current = currentBackgroundState() ?: return
-        if (target == current) return
+        errorMessage: String,
+        onResult: ((Boolean?) -> Unit)? = null
+    ): Boolean {
+        val currentPostcard = _postcard.value ?: return false
+        val current = currentBackgroundState() ?: return false
+        if (target == current) return false
         val checkpoint = backgroundHistory.checkpoint()
         backgroundHistory.record(current)
         applyBackgroundState(target)
         updateBackgroundHistoryAvailability()
-        launchBackgroundSave(currentPostcard.id, checkpoint, errorMessage)
+        launchBackgroundSave(currentPostcard.id, checkpoint, errorMessage, onResult)
+        return true
     }
 
     /**
@@ -3767,7 +3991,8 @@ class DetailViewModel @Inject constructor(
      * 안에서 그 순간의 확정 상태를 다시 읽어 세 값을 모두 쓴다 — 취소된 저장이 무엇을 썼든 마지막
      * 저장이 화면의 최종 확정 상태로 덮으므로 오래된 저장이 최신 값을 이기지 못한다.
      *
-     * 값 하나를 쓸 때마다 [persistedBackground]를 갱신해 "Room에 실제로 있는 값"을 안다. 실패하면
+     * 157일차 I부터 네 칸(색·이미지 경로·무늬·세기)을 UPDATE 한 문장으로 쓰고, 성공하면 [persistedBackground]를
+     * 갱신해 "Room에 실제로 있는 값"을 안다. 실패하면
      * (그 사이 더 새 저장이 없을 때만) 화면을 그 값으로 되돌리고, 확정 한 번에 해당하는 기록은
      * [rollback] 시점으로 되돌린다. 직접 고르기 창처럼 rollback이 없는 저장은 빈 기록만 정리한다.
      * updatePostcardBackground는 색과 이미지 경로를 한 쿼리로 함께 UPDATE하므로 경로도 이 순간의
@@ -3776,7 +4001,8 @@ class DetailViewModel @Inject constructor(
     private fun launchBackgroundSave(
         postcardId: Long,
         rollback: BackgroundEditHistory.Checkpoint?,
-        errorMessage: String
+        errorMessage: String,
+        onResult: ((Boolean?) -> Unit)? = null
     ) {
         val generation = ++backgroundSaveGeneration
         _backgroundUpdateState.value =
@@ -3784,39 +4010,37 @@ class DetailViewModel @Inject constructor(
         backgroundColorSaveJob?.cancel()
         backgroundColorSaveJob = viewModelScope.launch {
             try {
+                var written = false
                 withContext(Dispatchers.IO) {
                     styleWriteMutex.withLock {
                         val latest =
                             _postcard.value
                                 ?.takeIf { it.id == postcardId }
                                 ?: return@withLock
-                        val known = persistedBackgroundFor(postcardId)
-                            ?: BackgroundState(latest.backgroundColorArgb, latest.backgroundPattern, latest.backgroundPatternDensity)
-                        repository.updatePostcardBackground(
+                        // 157일차 I: 네 칸을 UPDATE 한 문장으로 쓴다 — 실패하면 아무 칸도 바뀌지 않는다.
+                        repository.updatePostcardBackgroundState(
                             id = postcardId,
                             backgroundColorArgb = latest.backgroundColorArgb,
-                            backgroundImagePath = latest.backgroundImagePath
-                        )
-                        var written = known.copy(colorArgb = latest.backgroundColorArgb)
-                        markBackgroundPersisted(postcardId, written)
-                        repository.updatePostcardBackgroundPattern(
-                            id = postcardId,
-                            backgroundPattern = latest.backgroundPattern
-                        )
-                        written = written.copy(pattern = latest.backgroundPattern)
-                        markBackgroundPersisted(postcardId, written)
-                        repository.updatePostcardBackgroundPatternDensity(
-                            id = postcardId,
+                            backgroundImagePath = latest.backgroundImagePath,
+                            backgroundPattern = latest.backgroundPattern,
                             backgroundPatternDensity = latest.backgroundPatternDensity
                         )
-                        markBackgroundPersisted(postcardId, written.copy(density = latest.backgroundPatternDensity))
+                        markBackgroundPersisted(
+                            postcardId,
+                            BackgroundState(latest.backgroundColorArgb, latest.backgroundPattern, latest.backgroundPatternDensity)
+                        )
+                        written = true
                     }
                 }
                 if (generation == backgroundSaveGeneration) {
                     _backgroundUpdateState.value =
                         BackgroundUpdateState.Success
                 }
+                // 쓰기 전에 엽서가 바뀌어 아무것도 쓰지 않았다면 결과를 단정하지 않는다(null).
+                onResult?.invoke(if (written) true else null)
             } catch (exception: CancellationException) {
+                // 더 새 저장에 밀려 취소됐다 — 결과는 그 저장이 정한다(알 수 없음 = null).
+                onResult?.invoke(null)
                 throw exception
             } catch (exception: Exception) {
                 // 더 새 배경 저장이 이미 시작됐다면 그 저장이 최신 확정 상태를 쓰므로 여기서는 건드리지 않는다.
@@ -3835,6 +4059,7 @@ class DetailViewModel @Inject constructor(
                                 ?: errorMessage
                         )
                 }
+                onResult?.invoke(false)
             }
         }
     }
@@ -4954,7 +5179,8 @@ class DetailViewModel @Inject constructor(
             "SPECKLE",
             "HEISEI" -> backgroundPattern
 
-            else -> "NONE"
+            // 157일차 I: 손그림 무늬 참조(HAND:<64자 해시>)는 형식이 맞을 때만 그대로 둔다.
+            else -> backgroundPattern.takeIf(HandDrawnPatternCodec::isReference) ?: "NONE"
         }
     }
 

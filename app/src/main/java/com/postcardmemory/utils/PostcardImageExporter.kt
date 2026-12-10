@@ -404,6 +404,14 @@ object PostcardImageExporter {
             val canvas =
                 Canvas(outputBitmap)
 
+            // 157일차 I: 확정된 손그림 무늬(HAND:<해시>)는 이 엽서 소유 사본 파일에서 읽어 출력 크기로 직접
+            // 그린다(화면 캐시 미사용). 파일이 없거나 손상됐으면 무늬 없이 출력한다 — Room 값은 건드리지 않는다.
+            val handDrawnPattern =
+                HandDrawnPatternCodec.hashOf(postcard.backgroundPattern)?.let { hash ->
+                    (HandDrawnPatternStorage.read(context.filesDir, postcard.id, hash)
+                        as? HandDrawnPatternReadResult.Loaded)?.pattern
+                }
+
             PostcardRenderSpec.drawBaseContent(
                 canvas = canvas,
                 sourceBitmap = sourceBitmap,
@@ -431,7 +439,8 @@ object PostcardImageExporter {
                 tapedFilmPhotoOffsetY = postcard.tapedFilmPhotoOffsetY,
                 stampPhotoZoom = postcard.stampPhotoZoom,
                 polaroidPhotoZoom = postcard.polaroidPhotoZoom,
-                tapedFilmPhotoZoom = postcard.tapedFilmPhotoZoom
+                tapedFilmPhotoZoom = postcard.tapedFilmPhotoZoom,
+                handDrawnPattern = handDrawnPattern
             )
 
             // 마스킹테이프는 "사진 위에 붙이는 얇은 다꾸 재료"라는 제품

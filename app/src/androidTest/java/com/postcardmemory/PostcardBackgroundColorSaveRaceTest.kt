@@ -65,17 +65,20 @@ class PostcardBackgroundColorSaveRaceTest {
         val staleNeverReleases = CompletableDeferred<Unit>()
         val actuallyWrittenColors = mutableListOf<Long>()
         val gatedDao = object : PostcardDao by dao {
-            override suspend fun updatePostcardBackground(
+            // 157일차 I: 배경 저장은 네 칸을 한 문장으로 쓰는 updatePostcardBackgroundState 하나로 모였다.
+            override suspend fun updatePostcardBackgroundState(
                 id: Long,
                 backgroundColorArgb: Long,
-                backgroundImagePath: String?
+                backgroundImagePath: String?,
+                backgroundPattern: String,
+                backgroundPatternDensity: Float
             ) {
                 if (backgroundColorArgb == COLOR_STALE) {
                     staleEntered.complete(Unit)
                     staleNeverReleases.await()
                 }
                 actuallyWrittenColors += backgroundColorArgb
-                dao.updatePostcardBackground(id, backgroundColorArgb, backgroundImagePath)
+                dao.updatePostcardBackgroundState(id, backgroundColorArgb, backgroundImagePath, backgroundPattern, backgroundPatternDensity)
             }
         }
         val vm = viewModel(gatedDao)
@@ -113,13 +116,15 @@ class PostcardBackgroundColorSaveRaceTest {
         val id = dao.insertPostcard(Postcard(imagePath = "test-only", title = "test"))
         var calls = 0
         val failingOnceDao = object : PostcardDao by dao {
-            override suspend fun updatePostcardBackground(
+            override suspend fun updatePostcardBackgroundState(
                 id: Long,
                 backgroundColorArgb: Long,
-                backgroundImagePath: String?
+                backgroundImagePath: String?,
+                backgroundPattern: String,
+                backgroundPatternDensity: Float
             ) {
                 if (++calls == 1) throw java.io.IOException("injected first-write failure")
-                dao.updatePostcardBackground(id, backgroundColorArgb, backgroundImagePath)
+                dao.updatePostcardBackgroundState(id, backgroundColorArgb, backgroundImagePath, backgroundPattern, backgroundPatternDensity)
             }
         }
         val vm = viewModel(failingOnceDao)
