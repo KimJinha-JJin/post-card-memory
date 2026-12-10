@@ -1,5 +1,14 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 158일차 절
 
+## 158일차 작업 B — 글귀 편지지·작성 창 (2026-12-10, 미커밋)
+
+- 최종 JVM XML **1573/1573**, **178 suites**, 실패·오류·skip 0(작업 A 대비 +16). src/test 1535건/172파일 + src/testDebug 38건/5파일. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
+- 신규 `LetterSaveViewModelTest` 6건(testDebug, 실제 ViewModel·Repository + Fake DAO): 글귀·크기 쓰기 1회, 성공 전 화면 불변, 실패 시 화면·Room 불변과 재시도, 저장 중 두 번째 누름 무시, 저장 중 다른 편집 보존, 비우고 저장.
+- 신규 `LetterWriteComposeTest` 5건(testDebug, 실제 Compose): 빈/쓴 편지지, 연타해도 한 번만 열림, 잠금, 키보드가 뜬 높이 3종×글꼴 2×레이아웃 2에서 미리보기·버튼 보임, 지금 크기 조건부 표시, 삭제 안내·실패 안내·저장 중 잠금.
+- 신규 `LetterWriteRulesTest` 6건: 크기 유지 규칙, 작성 창과 엽서의 글자 위치 일치(레이아웃 4×글 3×크기 4), 종이 모양 고정.
+- 갱신: `UpdateMessageSaveMutexStructureTest`(낙관적 갱신 → 성공 뒤 갱신, 4→3건), `RectangularDialogDay148StructureTest`(새 작성 창), `EditorPercentSliderStructureTest`(글귀 슬라이더 제거로 4→3곳).
+- 보호 밖: 종이를 꺼내는 움직임·진동·실제 키보드·화면 회전 뒤 초안 유지·바깥 눌러 닫기·폰 글꼴 모양은 실기기 확인(158일차 사용자 QA 통과).
+
 ## 158일차 작업 A — 손그림 무늬 미리보기 결함 수정 (2026-12-10, 미커밋)
 
 - 최종 JVM XML **1557/1557**, **175 suites**, 실패·오류·skip 0(157일차 대비 +1, src/test +1건/+1파일). instrumentation 21건/8파일 변화 없음, 미실행.

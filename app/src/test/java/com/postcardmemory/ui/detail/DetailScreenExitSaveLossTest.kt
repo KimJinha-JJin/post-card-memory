@@ -16,7 +16,7 @@ import org.junit.Test
 
 /**
  * DetailViewModel의 슬라이더 계열 저장(saveStampPhotoScale, saveBackgroundPatternDensity,
- * saveMessageTextScale 등)은 viewModelScope.launch로 실행된다.
+ * saveMessage 등)은 viewModelScope.launch로 실행된다.
  * DetailScreen.kt의 controlsEnabled는 backgroundUpdateState/fontUpdateState/
  * layoutUpdateState/dateFormatUpdateState/imageUpdateState만 확인할 뿐, 이
  * 슬라이더 저장군에는 대응하는 Saving 상태가 없어 저장이 끝나기 전에도

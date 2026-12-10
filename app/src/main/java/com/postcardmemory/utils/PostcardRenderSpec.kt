@@ -1679,6 +1679,30 @@ object PostcardRenderSpec {
         canvas.drawLine(left, dividerY, right, dividerY, dividerPaint)
     }
 
+    /** 글귀 작성 창의 미리보기가 쓰는 글귀 판 자리. 사진 크기·위치와 무관하다. */
+    fun messagePanelFor(layoutStyle: String): RectF =
+        layoutFor(layoutStyle).messagePanel
+
+    /** 엽서와 똑같은 글귀 판만 [LOGICAL_SIZE] 좌표로 그린다(작성 창 미리보기용, 158일차). */
+    fun drawMessagePanel(
+        canvas: Canvas,
+        message: String,
+        messageFont: String,
+        layoutStyle: String,
+        messageTextScale: Float
+    ) {
+        val layout = layoutFor(layoutStyle)
+        drawMessage(
+            canvas = canvas,
+            message = message,
+            messageFont = messageFont,
+            messagePanel = layout.messagePanel,
+            darkOverlay = layout.darkMessageOverlay,
+            compact = layout.compactMessage,
+            textScale = messageTextScale
+        )
+    }
+
     private fun drawMessage(
         canvas: Canvas,
         message: String,

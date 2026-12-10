@@ -58,7 +58,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Flip
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.MoreVert
@@ -79,8 +78,6 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -146,7 +143,6 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.res.imageResource
@@ -203,10 +199,7 @@ import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.BrutalWhite
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.InkSecondary
-import com.postcardmemory.ui.theme.PaperDivider
-import com.postcardmemory.ui.theme.PaperField
 import com.postcardmemory.ui.theme.PaperSurface
-import com.postcardmemory.ui.theme.PaperTray
 import com.postcardmemory.ui.theme.ScreenBackgroundGray
 import com.postcardmemory.ui.theme.SealInkBlack
 import com.postcardmemory.ui.theme.SurfaceGray
@@ -1576,13 +1569,9 @@ fun DetailScreen(
         }
     }
 
-    var showMessageDialog by remember {
-        mutableStateOf(false)
-    }
-
-    var messageDraft by remember {
-        mutableStateOf("")
-    }
+    // 158일차: 글귀 작성 창. 화면이 돌아가도 열린 상태와 쓰던 글이 남는다.
+    var letterWriteOpen by rememberSaveable { mutableStateOf(false) }
+    val messageSaveState by viewModel.messageSaveState.collectAsState()
 
     val photoStickers by viewModel.photoStickers.collectAsState()
     val selectedStickerId by viewModel.selectedStickerId.collectAsState()
@@ -1868,10 +1857,6 @@ fun DetailScreen(
                 }
                 ?: PostcardDateFormat.DOT
         }
-
-    val messageTextScalePercent =
-        ((postcard?.messageTextScale ?: 1f) * 100f)
-            .roundToInt()
 
     val stampPhotoScalePercent =
         ((postcard?.stampPhotoScale ?: 1f) * 100f)
@@ -5231,85 +5216,15 @@ fun DetailScreen(
                                 horizontalAlignment =
                                     Alignment.CenterHorizontally
                             ) {
-                            Column(
-                                modifier =
-                                    Modifier.fillMaxWidth(0.92f)
-                            ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text =
-                                if (pc.message.isBlank()) {
-                                    "글귀가 비어 있어."
-                                } else {
-                                    pc.message
-                                },
-                            color =
-                                if (pc.message.isBlank()) {
-                                    GraphiteAccent
-                                } else {
-                                    BrutalBlack
-                                },
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
-
-                        TextButton(
-                            onClick = {
-                                messageDraft = pc.message
-                                showMessageDialog = true
-                            },
-                            enabled = controlsEnabled,
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = BrutalBlack
+                            LetterPaperStack(
+                                message = pc.message,
+                                enabled = controlsEnabled,
+                                isOpen = letterWriteOpen,
+                                onOpen = {
+                                    viewModel.resetMessageSaveState()
+                                    letterWriteOpen = true
+                                }
                             )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Edit,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-
-                            Spacer(
-                                modifier = Modifier.size(6.dp)
-                            )
-
-                            Text(
-                                text = "편집",
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                    }
-
-                    Spacer(
-                        modifier = Modifier.height(14.dp)
-                    )
-
-                    EditorPercentSlider(
-                        label = "크기",
-                        percent = messageTextScalePercent,
-                        minPercent = 60,
-                        maxPercent = 140,
-                        enabled = controlsEnabled,
-                        onPreviewPercentChanged = { percent ->
-                            viewModel.setMessageTextScalePreview(
-                                percent / 100f
-                            )
-                        },
-                        onPercentConfirmed = { percent ->
-                            viewModel.saveMessageTextScale(
-                                percent / 100f
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                            }
                             }
                         }
 
@@ -6385,138 +6300,28 @@ fun DetailScreen(
         )
     }
 
-    if (showMessageDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                showMessageDialog = false
-            },
-            containerColor = PaperSurface,
-            titleContentColor = InkPrimary,
-            textContentColor = InkPrimary,
-            shape = RectangleShape,
-            title = {
-                Text(
-                    text = "글귀 남기기",
-                    color = InkPrimary,
-                    fontSize = 18.sp,
-                    fontWeight =
-                        FontWeight.SemiBold
-                )
-            },
-            text = {
-                Column {
-                    Text(
-                        text =
-                            "기억하고 싶은 말을 적어봐.",
-                        color = InkSecondary,
-                        fontSize = 14.sp,
-                        modifier =
-                            Modifier.padding(
-                                bottom = 12.dp
-                            )
-                    )
+    LaunchedEffect(messageSaveState) {
+        if (messageSaveState is MessageSaveState.Success) {
+            letterWriteOpen = false
+            viewModel.resetMessageSaveState()
+        }
+    }
 
-                    OutlinedTextField(
-                        value = messageDraft,
-                        onValueChange = { newValue ->
-                            if (newValue.length <= 120) {
-                                messageDraft = newValue
-                            }
-                        },
-                        label = {
-                            Text("글귀")
-                        },
-                        placeholder = {
-                            Text(
-                                "오늘의 순간을 남겨봐"
-                            )
-                        },
-                        minLines = 3,
-                        maxLines = 5,
-                        shape = RectangleShape,
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = PaperField,
-                            unfocusedContainerColor = PaperField,
-                            disabledContainerColor =
-                                PaperField.copy(alpha = 0.6f),
-                            focusedBorderColor = SunsetGold,
-                            unfocusedBorderColor = PaperDivider,
-                            disabledBorderColor =
-                                PaperDivider.copy(alpha = 0.6f),
-                            focusedLabelColor = SunsetGold,
-                            unfocusedLabelColor = InkSecondary,
-                            focusedTextColor = InkPrimary,
-                            unfocusedTextColor = InkPrimary,
-                            focusedPlaceholderColor = InkSecondary,
-                            unfocusedPlaceholderColor = InkSecondary,
-                            cursorColor = SunsetGold
-                        ),
-                        modifier =
-                            Modifier.fillMaxWidth()
-                    )
-
-                    Text(
-                        text =
-                            "${messageDraft.length} / 120",
-                        color = InkSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        textAlign = TextAlign.End,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp)
-                    )
-
-                    Text(
-                        text =
-                            "글귀를 비우고 저장하면 기존 글귀가 삭제돼.",
-                        color = InkSecondary,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp)
-                            .background(
-                                color =
-                                    PaperTray.copy(alpha = 0.65f),
-                                shape = RectangleShape
-                            )
-                            .padding(10.dp)
-                    )
+    if (letterWriteOpen) {
+        postcard?.let { pc ->
+            LetterWriteDialog(
+                savedMessage = pc.message,
+                savedScale = pc.messageTextScale,
+                messageFont = pc.messageFont,
+                layoutStyle = pc.layoutStyle,
+                saveState = messageSaveState,
+                onSave = viewModel::saveMessage,
+                onClose = {
+                    letterWriteOpen = false
+                    viewModel.resetMessageSaveState()
                 }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.updateMessage(
-                            messageDraft
-                        )
-
-                        showMessageDialog = false
-                    }
-                ) {
-                    Text(
-                        text = "저장",
-                        color = SunsetGold,
-                        fontWeight =
-                            FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showMessageDialog = false
-                    }
-                ) {
-                    Text(
-                        text = "취소",
-                        color = InkSecondary,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-            }
-        )
+            )
+        }
     }
 
     if (showCustomColorDialog) {

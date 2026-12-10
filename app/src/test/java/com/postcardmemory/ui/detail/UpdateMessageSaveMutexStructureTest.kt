@@ -6,14 +6,11 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * 57일차: `updateMessage()`가 다른 style 저장 함수(`updateBackMessage`,
- * `updateBackRecipientModifier` 등)와 같은 styleWriteMutex 저장 문법에서
- * 이탈해 있었다 — mutex 없이 호출 시점의 전체 Postcard snapshot을 잡아뒀다가
- * 비동기 저장이 끝난 뒤 그 오래된 snapshot으로 `_postcard.value`를 덮어써서,
- * 저장이 진행되는 동안 다른 style 값이 바뀌면 그 값이 과거로 되돌아갈 수
- * 있었다. Fake 기반 race 테스트(`StyleSaveRaceTest` 등)는 안전 패턴 자체가
- * 올바른지 검증하고, 이 테스트는 production `updateMessage()`가 실제로 그
- * 패턴을 계속 쓰는지만 소스 텍스트 기준으로 감시한다.
+ * 57일차: 글귀 저장은 다른 style 저장과 같은 styleWriteMutex 문법을 써야 하고, 비동기 저장이
+ * 끝난 뒤 호출 시점의 오래된 Postcard snapshot으로 화면을 덮으면 안 된다.
+ * 158일차: 글귀·크기를 한 UPDATE로 쓰는 `saveMessage()`로 바뀌었고, 화면은 **쓰기에 성공한
+ * 뒤에만** 바뀐다(낙관적 갱신 없음). 실제 동작은 LetterSaveViewModelTest가 검증하고,
+ * 이 테스트는 production이 그 구조를 계속 쓰는지 소스 기준으로 감시한다.
  */
 class UpdateMessageSaveMutexStructureTest {
 
@@ -26,87 +23,48 @@ class UpdateMessageSaveMutexStructureTest {
         )
     }
 
-    private val updateMessageBody: String by lazy {
-        val start = viewModelText.indexOf("fun updateMessage(")
-        assertTrue(
-            "updateMessage() 선언을 찾지 못함",
-            start >= 0
-        )
-        val nextFunStart =
-            viewModelText.indexOf("\n    fun ", start + 1)
-        assertTrue(
-            "updateMessage() 다음 함수 경계를 찾지 못함",
-            nextFunStart > start
-        )
-        viewModelText.substring(start, nextFunStart)
+    private val saveMessageBody: String by lazy {
+        val start = viewModelText.indexOf("fun saveMessage(")
+        assertTrue("saveMessage() 선언을 찾지 못함", start >= 0)
+        val end = viewModelText.indexOf("\n    fun ", start + 1)
+        assertTrue("saveMessage() 다음 함수 경계를 찾지 못함", end > start)
+        viewModelText.substring(start, end)
     }
 
     private val launchBlockStart: Int by
-        lazy { updateMessageBody.indexOf("viewModelScope.launch") }
+        lazy { saveMessageBody.indexOf("viewModelScope.launch") }
 
     @Test
-    fun updateMessage_usesStyleWriteMutex() {
-        assertTrue(
-            "updateMessage()가 styleWriteMutex.withLock을 사용해야 함(다른 style 저장 함수와 동일한 직렬화 문법)",
-            updateMessageBody.contains("styleWriteMutex.withLock")
-        )
+    fun saveMessage_writesMessageAndScaleOnceInsideStyleWriteMutex() {
+        val lock = saveMessageBody.indexOf("styleWriteMutex.withLock")
+        val write = saveMessageBody.indexOf("repository.updatePostcardMessageAndScale(")
+        assertTrue("다른 style 저장과 같은 mutex 안에서 써야 함", lock in 0 until write)
+        assertTrue("Room 쓰기는 한 번뿐이어야 함", Regex("""repository\.""").findAll(saveMessageBody).count() == 1)
+        assertFalse("글귀·크기를 따로 쓰는 옛 경로가 남으면 안 됨", viewModelText.contains("updatePostcardMessageTextScale"))
     }
 
     @Test
-    fun updateMessage_reRedsLatestStateInsideMutex() {
-        val lockIndex =
-            updateMessageBody.indexOf("styleWriteMutex.withLock")
-        assertTrue(
-            "styleWriteMutex.withLock 블록을 찾지 못함",
-            lockIndex >= 0
-        )
-        val afterLock = updateMessageBody.substring(lockIndex)
-        assertTrue(
-            "mutex 획득 후 최신 _postcard.value를 다시 읽어야 함(호출 시점의 오래된 snapshot을 그대로 쓰면 안 됨)",
-            afterLock.contains("val latest =") &&
-                afterLock.indexOf("_postcard.value") <
-                    afterLock.indexOf("repository.updatePostcardMessage(")
-        )
-        val repoCallIndex =
-            afterLock.indexOf("repository.updatePostcardMessage(")
-        assertTrue(
-            "repository.updatePostcardMessage() 호출을 찾지 못함",
-            repoCallIndex >= 0
-        )
-        val repoCallArgs =
-            afterLock.substring(repoCallIndex, afterLock.indexOf(")", repoCallIndex))
-        assertTrue(
-            "저장 시점에는 latest(mutex 안에서 다시 읽은 최신 state)의 message를 써야 함, 호출 시점 인자를 그대로 쓰면 안 됨",
-            repoCallArgs.contains("latest.message")
-        )
-    }
-
-    @Test
-    fun updateMessage_doesNotRewriteStaleFullSnapshotAfterAsyncSave() {
-        assertTrue(
-            "viewModelScope.launch 블록 경계를 찾지 못함",
-            launchBlockStart >= 0
-        )
-        val asyncBody = updateMessageBody.substring(launchBlockStart)
+    fun saveMessage_changesScreenOnlyAfterSuccessfulWrite() {
+        assertTrue("viewModelScope.launch 블록을 찾지 못함", launchBlockStart >= 0)
         assertFalse(
-            "비동기 저장 완료 후 호출 시점의 전체 currentPostcard snapshot으로 _postcard.value를 다시 쓰면 안 됨" +
-                "(다른 style 값이 그 사이 바뀌었다면 과거로 되돌아감) — message 필드만 반영해야 함",
-            Regex("""_postcard\.value\s*=\s*\n?\s*currentPostcard\.copy\(""")
-                .containsMatchIn(asyncBody)
+            "저장 전에 화면을 먼저 바꾸면 안 됨",
+            Regex("""_postcard\.value\s*=[^=]""").containsMatchIn(saveMessageBody.substring(0, launchBlockStart))
+        )
+        val write = saveMessageBody.indexOf("repository.updatePostcardMessageAndScale(")
+        val assigns = Regex("""_postcard\.value\s*=[^=]""").findAll(saveMessageBody).map { it.range.first }.toList()
+        assertTrue("화면 갱신은 쓰기 뒤 한 번", assigns.size == 1 && assigns.single() > write)
+        assertTrue(
+            "실패 처리보다 앞(성공 경로)에서만 갱신",
+            assigns.single() < saveMessageBody.indexOf("catch (exception: CancellationException)")
         )
     }
 
     @Test
-    fun updateMessage_optimisticSyncUpdateOnlyTouchesMessageField() {
+    fun saveMessage_doesNotRewriteStaleFullSnapshotAfterAsyncSave() {
         assertTrue(
-            "launch 이전(동기 구간)에서 _postcard.value를 currentPostcard.copy(message = ...)로 낙관적 갱신해야 함(updateBackMessage와 동일 문법)",
-            launchBlockStart >= 0
-        )
-        val syncBody = updateMessageBody.substring(0, launchBlockStart)
-        assertTrue(
-            "동기 구간에 _postcard.value = currentPostcard.copy(message = ...) 형태가 있어야 함",
-            Regex("""_postcard\.value\s*=\s*\n\s*currentPostcard\.copy\(\s*\n\s*message = normalizedMessage""")
-                .containsMatchIn(syncBody)
+            "갱신은 그 순간의 최신 엽서(latest)에 글귀·크기 두 칸만 얹어야 함",
+            Regex("""_postcard\.value = latest\.copy\(\s*message = newMessage,\s*messageTextScale = newScale\s*\)""")
+                .containsMatchIn(saveMessageBody)
         )
     }
 }

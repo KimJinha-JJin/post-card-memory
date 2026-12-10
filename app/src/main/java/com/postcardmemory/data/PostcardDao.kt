@@ -93,14 +93,19 @@ interface PostcardDao {
         id: Long
     )
 
+    /** 158일차: 글귀와 글귀 크기를 한 문장으로 쓴다 — 하나만 바뀌는 일이 없다. */
     @Query(
-        "UPDATE postcards " +
-                "SET message = :message " +
-                "WHERE id = :id"
+        """
+        UPDATE postcards
+        SET message = :message,
+            messageTextScale = :messageTextScale
+        WHERE id = :id
+        """
     )
-    suspend fun updatePostcardMessage(
+    suspend fun updatePostcardMessageAndScale(
         id: Long,
-        message: String
+        message: String,
+        messageTextScale: Float
     )
 
     @Query(
@@ -161,18 +166,6 @@ interface PostcardDao {
     suspend fun updatePostcardLayoutStyle(
         id: Long,
         layoutStyle: String
-    )
-
-    @Query(
-        """
-        UPDATE postcards
-        SET messageTextScale = :messageTextScale
-        WHERE id = :id
-        """
-    )
-    suspend fun updatePostcardMessageTextScale(
-        id: Long,
-        messageTextScale: Float
     )
 
     @Query(

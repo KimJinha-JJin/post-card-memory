@@ -234,6 +234,14 @@ sealed interface FutureMailSendState {
     ) : FutureMailSendState
 }
 
+/** 글귀 저장 상태. 성공해야만 엽서의 글귀가 바뀐다. */
+sealed interface MessageSaveState {
+    data object Idle : MessageSaveState
+    data object Saving : MessageSaveState
+    data object Success : MessageSaveState
+    data object Error : MessageSaveState
+}
+
 sealed interface BackgroundUpdateState {
 
     data object Idle : BackgroundUpdateState
@@ -416,7 +424,6 @@ class DetailViewModel @Inject constructor(
     val stickerStashMessages: Flow<String> =
         _stickerStashMessages.receiveAsFlow()
 
-    private var messageTextScaleSaveJob: Job? = null
 
 
     private var stampPhotoScaleSaveJob: Job? = null
@@ -480,6 +487,13 @@ class DetailViewModel @Inject constructor(
     private var layoutStyleSaveJob: Job? = null
 
     private var messageUpdateJob: Job? = null
+
+    private val _messageSaveState =
+        MutableStateFlow<MessageSaveState>(MessageSaveState.Idle)
+
+    /** 글귀 작성 창의 저장 진행 상태(158일차). */
+    val messageSaveState: StateFlow<MessageSaveState> =
+        _messageSaveState
 
     private var backRecipientModifierSaveJob: Job? = null
 
@@ -2575,53 +2589,64 @@ class DetailViewModel @Inject constructor(
         )
     }
 
-    /** updateBackRecipientModifier와 동일한 이유로 styleWriteMutex를 재사용한다. */
-    fun updateMessage(
-        message: String
+    /**
+     * 158일차: 글귀와 글귀 크기의 유일한 저장 경로. 다른 저장과 같은 styleWriteMutex 안에서
+     * UPDATE 한 문장으로 쓰고, **성공한 뒤에만** 화면 상태([postcard])를 바꾼다. 실패하면 화면과
+     * Room 모두 원래 값 그대로라 되돌릴 것이 없고, 작성 창이 쓰던 글을 쥐고 다시 시도할 수 있다.
+     */
+    fun saveMessage(
+        message: String,
+        messageTextScale: Float
     ) {
-        val currentPostcard =
-            _postcard.value
+        val postcardId =
+            _postcard.value?.id
                 ?: return
+        if (_messageSaveState.value is MessageSaveState.Saving) return
 
-        val normalizedMessage =
+        val newMessage =
             message.take(120)
+        val newScale =
+            messageTextScale.coerceIn(0.6f, 1.4f)
 
-        val previous =
-            currentPostcard.message
-
-        _postcard.value =
-            currentPostcard.copy(
-                message = normalizedMessage
-            )
-
+        _messageSaveState.value = MessageSaveState.Saving
         messageUpdateJob = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) {
                     styleWriteMutex.withLock {
-                        val latest =
-                            _postcard.value
-                                ?: return@withLock
-                        repository.updatePostcardMessage(
-                            id = currentPostcard.id,
-                            message = latest.message
+                        repository.updatePostcardMessageAndScale(
+                            id = postcardId,
+                            message = newMessage,
+                            messageTextScale = newScale
                         )
                     }
                 }
+                // 저장하는 동안 바뀐 다른 값을 지우지 않게 지금 상태에 두 칸만 얹는다.
+                _postcard.value
+                    ?.takeIf { it.id == postcardId }
+                    ?.let { latest ->
+                        _postcard.value = latest.copy(
+                            message = newMessage,
+                            messageTextScale = newScale
+                        )
+                    }
+                _messageSaveState.value = MessageSaveState.Success
             } catch (exception: CancellationException) {
+                _messageSaveState.value = MessageSaveState.Idle
                 throw exception
             } catch (exception: Exception) {
-                if (_postcard.value?.message == normalizedMessage) {
-                    _postcard.value =
-                        _postcard.value?.copy(
-                            message = previous
-                        )
-                }
-
                 Log.w(
                     TAG,
                     "글귀 저장 실패: ${exception.message}"
                 )
+                _messageSaveState.value = MessageSaveState.Error
             }
+        }
+    }
+
+    /** 작성 창이 결과를 처리했을 때(닫힘·다시 입력) 다음 저장을 위해 비운다. 저장 중이면 그대로 둔다. */
+    fun resetMessageSaveState() {
+        if (_messageSaveState.value !is MessageSaveState.Saving) {
+            _messageSaveState.value = MessageSaveState.Idle
         }
     }
 
@@ -2849,84 +2874,6 @@ class DetailViewModel @Inject constructor(
                     )
             }
         }
-    }
-
-    fun setMessageTextScalePreview(
-        scale: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-
-        _postcard.value =
-            currentPostcard.copy(
-                messageTextScale =
-                    scale.coerceIn(0.6f, 1.4f)
-            )
-    }
-
-    fun saveMessageTextScale(
-        scale: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousScale =
-            currentPostcard.messageTextScale
-        val normalizedScale =
-            scale.coerceIn(0.6f, 1.4f)
-
-        _postcard.value =
-            currentPostcard.copy(
-                messageTextScale = normalizedScale
-            )
-
-        messageTextScaleSaveJob?.cancel()
-        messageTextScaleSaveJob =
-            viewModelScope.launch {
-                try {
-                    val writtenScale =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                // 다른 스타일 저장과의 경합 방지: 이 순간
-                                // _postcard.value에 남아있는 값을 다시 읽어서
-                                // 쓴다(호출 당시 캡처한 normalizedScale이
-                                // 아니라) — 그 사이 더 최신 조작이 반영됐다면
-                                // 그 값을 그대로 유지하고, 재확인(reconfirm)도
-                                // 이 값 기준으로 해야 최신 값을 되돌리지 않는다.
-                                val latestScale =
-                                    _postcard.value?.messageTextScale
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardMessageTextScale(
-                                        id = currentPostcard.id,
-                                        messageTextScale =
-                                            latestScale
-                                    )
-                                latestScale
-                            }
-                        }
-
-                    if (writtenScale != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                messageTextScale = writtenScale
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (_postcard.value?.messageTextScale == normalizedScale) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                messageTextScale = previousScale
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "글귀 크기를 저장하지 못했어."
-                    )
-                }
-            }
     }
 
     /** 156일차: 세기 슬라이더를 움직이는 동안 화면에만 보여 준다(엽서 상태·Room·내보내기에는 안 섞임). */
@@ -4119,7 +4066,7 @@ class DetailViewModel @Inject constructor(
     /**
      * 슬라이더 계열 저장(saveStampPhotoScale 등), 배경색·배경 패턴·폰트·
      * 레이아웃·날짜 형식 저장(updateBackgroundColor 등), 글귀 저장
-     * (updateMessage), 뒷면 편지 저장(updateBackRecipientModifier,
+     * (saveMessage), 뒷면 편지 저장(updateBackRecipientModifier,
      * updateBackMessage), 스티커·도장 확정 저장(saveEditsAndClearDraft)은
      * DetailScreen의 controlsEnabled가 확인하는 Saving 상태만으로는 뒤로
      * 가기를 막지 못한다 — 아이콘 뒤로 가기 버튼은 enabled=controlsEnabled로
@@ -4162,7 +4109,6 @@ class DetailViewModel @Inject constructor(
     suspend fun awaitPendingStyleSaves() {
         val pendingJobs =
             listOfNotNull(
-                messageTextScaleSaveJob,
                 stampPhotoScaleSaveJob,
                 polaroidPhotoScaleSaveJob,
                 photoEdgeBlurSaveJob,

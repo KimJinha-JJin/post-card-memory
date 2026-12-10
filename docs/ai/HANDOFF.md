@@ -1,3 +1,12 @@
+# HANDOFF — 2026-12-10 158일차 작업 B 피코: 글귀 편지지(B안) 구현·실기기 QA 통과 — Git 1단계 승인 대기
+
+- **상태:** 브랜치 `feature/day158-letter-paper`(main `85f6510` 기준), 전부 미커밋. JVM 1573/1573, `assembleDebug`·`assembleDebugAndroidTest` 성공. Debug APK SHA-256 앞 16자리 `9a16049b926ff45b`. 실사용 기기(SM-S936N)에 `install -r` 설치(직전 백업 214개 해시 일치, 설치 전후 앱 데이터 동일). **사용자 QA 4항목 모두 정상**(손맛 / 키보드·크기 / 저장·예전 크기 유지 / 바깥 누름·회전·취소). commit·push 미실행. 작업 A는 PR #55(`85f6510`)로 마감(아래 작업 A 절의 "승인 대기"는 커밋 당시 기록).
+- **바뀐 동작:** 글귀 탭은 겹친 편지지 하나(빈 종이 +, 쓴 종이 글귀). 누르면 종이가 빠지고 작성 창이 열림. 작성 창 = 글귀 판 확대 미리보기 + 크기 80·100·125%(예전 배율이면 '지금 크기') + 입력 + 고정 버튼. 크기를 고르지 않으면 저장된 배율을 그대로 다시 쓴다. 고친 글이 있으면 바깥을 눌러도 안 닫힌다.
+- **저장:** `saveMessage` → `updatePostcardMessageAndScale`(UPDATE 한 문장, 공유 mutex). 성공 뒤에만 화면 갱신, 실패 시 창·글 유지. 옛 `updateMessage`·`saveMessageTextScale` 경로 제거. Room 20·파일 형식 무변경, 기존 데이터 변환 없음.
+- **파일:** `LetterPaperStack.kt`·`LetterWriteDialog.kt` 신설, `DetailScreen`·`DetailViewModel`·`PostcardDao`·`PostcardRepository` 수정, `PostcardRenderSpec`은 공개 함수 2개만 추가(`drawMessage` 본문 무변경).
+- **미검증·위험:** 실제 저장 실패 안내는 자동 테스트로만 확인. 텍스트 스티커는 범위 밖(무변경). 목업 `docs/ai/mockups/day158-letter-paper/index.html`은 로컬 미추적.
+- **재개 조건·다음:** 사용자 Git 1단계 승인(commit·push·PR·CI) → 2단계 병합 승인.
+
 # HANDOFF — 2026-12-10 158일차 작업 A 피코: 손그림 무늬 실기기 QA 통과(결함 1건 수정) — Git 1단계 승인 대기
 
 - **상태:** 구현 완료(결함 수정 포함), 자동 검증 통과, 사용자 QA 완료(A~H 모두 정상), commit·push 미승인·미실행. 브랜치 `experiment/day157-handdrawn-pattern`, HEAD = main `d11e8a6`, 전부 미커밋. 구현 상세·저장 구조·위험은 바로 아래 157일차 절.
