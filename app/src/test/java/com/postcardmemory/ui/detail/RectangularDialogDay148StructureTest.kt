@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * 148일차: 초기 디자인의 둥근 대화창·입력칸을 직각(RectangleShape)으로 정비한 범위를 구조로 지킨다.
  *
- * - 꾸미기 대화창 10곳과 그 안의 입력칸 5개, 글귀 안내 띠, 테이프 색 대상 토글, 도장 미리보기 판
+ * - 꾸미기 대화창 10곳과 그 안의 입력칸 5개, 글귀 작성 창(158일차 교체), 테이프 색 대상 토글, 도장 미리보기 판
  * - 스티커 통 빼기 확인창(Material 기본 28dp였음)
  * - 엽서 삭제·미래로 보내기 확인창: 직각 + 종이색 바탕 + 잉크 글자, 삭제 버튼 위험색 유지
  *
@@ -60,9 +60,9 @@ class RectangularDialogDay148StructureTest {
 
         val detail = read("ui/detail/DetailScreen.kt")
         assertSquare(
-            "글귀 남기기 창·입력칸·안내 띠",
-            slice(detail, "if (showMessageDialog) {", "if (showCustomColorDialog) {"),
-            3
+            "글귀 작성 창 종이·입력칸·버튼 2개",
+            slice(read("ui/detail/LetterWriteDialog.kt"), "internal fun LetterWriteFrame("),
+            4
         )
         assertSquare(
             "배경 직접 고르기 창",

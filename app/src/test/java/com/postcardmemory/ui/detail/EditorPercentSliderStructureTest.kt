@@ -14,13 +14,13 @@ import org.junit.Test
  * 참고), 소스 텍스트 기준으로 다음을 고정한다:
  *  - 분리된 파일에만 함수 정의가 존재하고(DetailScreen.kt에는 남지 않음)
  *    ViewModel/Repository/Context를 참조하지 않음
- *  - DetailScreen.kt의 5개 호출부가 기존과 동일한 파라미터 구조로 연결됨
+ *  - DetailScreen.kt의 호출부가 기존과 동일한 파라미터 구조로 연결됨
  *
  * 제3차에서 "AlertDialog(" 부분 문자열이 "SaveResultAlertDialog(" 안에도
  * 걸려 개수를 잘못 세었던 오탐을 반복하지 않기 위해, 함수 선언 검사는
  * 줄 시작 앵커(`^internal fun EditorPercentSlider\(`)로 제한한다. 호출부
  * 경계는 들여쓰기 공백 수에 기대지 않고, 여는 괄호부터 괄호 깊이가 0으로
- * 돌아오는 지점까지 직접 스캔해 잘라낸다 — 5개 호출부마다 콜백 본문
+ * 돌아오는 지점까지 직접 스캔해 잘라낸다 — 호출부마다 콜백 본문
  * 길이가 달라 고정 앵커 문자열을 쓸 수 없기 때문이다.
  */
 class EditorPercentSliderStructureTest {
@@ -107,16 +107,17 @@ class EditorPercentSliderStructureTest {
     }
 
     @Test
-    fun detailScreen_hasExactlyFiveCallSitesWithCoreParametersWired() {
+    fun detailScreen_callSitesHaveCoreParametersWired() {
         val callStarts = Regex("""(?m)^\s*EditorPercentSlider\(""")
             .findAll(detailScreenText)
             .map { it.range.first + it.value.indexOf("EditorPercentSlider") }
             .toList()
 
         assertEquals(
-            // 156일차: 배경 무늬 세기 슬라이더는 BackgroundWorkspacePanel로 옮겨 DetailScreen 호출은 4곳.
-            "DetailScreen.kt의 EditorPercentSlider 호출은 정확히 4곳이어야 함",
-            4,
+            // 156일차: 배경 무늬 세기 슬라이더는 BackgroundWorkspacePanel로 옮김.
+            // 158일차: 글귀 크기 슬라이더는 작성 창의 세 단계 선택으로 바뀜 — 사진 크기 2곳 + 블러만 남는다.
+            "DetailScreen.kt의 EditorPercentSlider 호출은 정확히 3곳이어야 함",
+            3,
             callStarts.size
         )
 

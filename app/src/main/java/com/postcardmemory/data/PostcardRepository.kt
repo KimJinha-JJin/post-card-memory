@@ -51,13 +51,16 @@ class PostcardRepository @Inject constructor(
         dao.deletePostcardById(id)
     }
 
-    suspend fun updatePostcardMessage(
+    /** 158일차: 글귀와 글귀 크기를 한 번에(UPDATE 한 문장) 쓴다. */
+    suspend fun updatePostcardMessageAndScale(
         id: Long,
-        message: String
+        message: String,
+        messageTextScale: Float
     ) {
-        dao.updatePostcardMessage(
+        dao.updatePostcardMessageAndScale(
             id = id,
-            message = message
+            message = message,
+            messageTextScale = messageTextScale
         )
     }
 
@@ -107,16 +110,6 @@ class PostcardRepository @Inject constructor(
         dao.updatePostcardLayoutStyle(
             id = id,
             layoutStyle = layoutStyle
-        )
-    }
-
-    suspend fun updatePostcardMessageTextScale(
-        id: Long,
-        messageTextScale: Float
-    ) {
-        dao.updatePostcardMessageTextScale(
-            id = id,
-            messageTextScale = messageTextScale
         )
     }
 
