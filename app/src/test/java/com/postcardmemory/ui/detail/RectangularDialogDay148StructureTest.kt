@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * 148일차: 초기 디자인의 둥근 대화창·입력칸을 직각(RectangleShape)으로 정비한 범위를 구조로 지킨다.
  *
- * - 꾸미기 대화창 10곳과 그 안의 입력칸 5개, 글귀 작성 창(158일차 교체), 테이프 색 대상 토글, 도장 미리보기 판
+ * - 꾸미기 대화창 10곳과 그 안의 입력칸 5개, 글귀 작성 창(158일차 교체), 테이프 색 줄·색 고르기 창(159일차 교체), 도장 미리보기 판
  * - 스티커 통 빼기 확인창(Material 기본 28dp였음)
  * - 엽서 삭제·미래로 보내기 확인창: 직각 + 종이색 바탕 + 잉크 글자, 삭제 버튼 위험색 유지
  *
@@ -53,7 +53,9 @@ class RectangularDialogDay148StructureTest {
         assertSquare("테이프 기본 디자인 생성 창", slice(tape, "private fun MaskingTapePresetCreateDialog("), 1)
         assertSquare("테이프 커스텀 생성 창", slice(tape, "private fun MaskingTapeCustomCreateDialog("), 1)
         assertSquare("테이프 편집 창", slice(tape, "private fun MaskingTapeEditDialog("), 1)
-        assertSquare("테이프 색 대상 토글", slice(tape, "private fun MaskingTapeColorTargetToggle("), 2)
+        // 159일차: 색 대상 토글이 바탕색·무늬색 줄로 바뀌고 직접 고르기 창이 따로 생겼다.
+        assertSquare("테이프 색 줄", slice(tape, "private fun MaskingTapeColorSection("), 0)
+        assertSquare("테이프 색 직접 고르기 창", slice(tape, "private fun MaskingTapeColorPickerDialog("), 1)
 
         val seal = read("ui/detail/PostcardSealDetailScreen.kt")
         assertSquare("도장 디자인 창·미리보기 판", slice(seal, "private fun SealDesignDialog("), 2)

@@ -175,15 +175,16 @@ internal class MaskingTapeBoxDrawing(
         }
         return b
     }
+    /** 폭 방향 두 줄만 붙인 테이프와 같은 가운데 기준이다. 길이 방향은 감긴 무늬의 이음매가 맞도록 기존 시작점을 유지한다. */
     internal fun drawPattern(c: Canvas,t: TapeRollDesign,w: Float,h: Float) {
         val p=paint(rgb(t.pattern,if(t.kind==MaskingTapePatternKind.PLAIN) MASKING_TAPE_PLAIN_FIBER_ALPHA else MASKING_TAPE_PATTERN_ALPHA))
         fun line(x:Float,y:Float,x1:Float,y1:Float,sw:Float,round:Boolean=false){ p.strokeWidth=sw;p.strokeCap=if(round)Paint.Cap.ROUND else Paint.Cap.BUTT;c.drawLine(x,y,x1,y1,p) }
         val pitch=h*MASKING_TAPE_PATTERN_PITCH_RATIO
         when(t.kind){
-            MaskingTapePatternKind.GRID -> { var x=pitch/2;while(x<w){line(x,0f,x,h,h*MASKING_TAPE_GRID_LINE_WIDTH_RATIO);x+=pitch};var y=pitch/2;while(y<h){line(0f,y,w,y,h*MASKING_TAPE_GRID_LINE_WIDTH_RATIO);y+=pitch} }
+            MaskingTapePatternKind.GRID -> { var x=pitch/2;while(x<w){line(x,0f,x,h,h*MASKING_TAPE_GRID_LINE_WIDTH_RATIO);x+=pitch};forEachMaskingTapeRow(h,t.kind) {_,y->line(0f,y,w,y,h*MASKING_TAPE_GRID_LINE_WIDTH_RATIO)} }
             MaskingTapePatternKind.STRIPE -> {var x=-h;while(x<w+h){line(x,0f,x+h,h,h*MASKING_TAPE_STRIPE_WIDTH_RATIO);x+=h*MASKING_TAPE_STRIPE_PITCH_RATIO} }
             MaskingTapePatternKind.PLAIN -> listOf(.32f,.68f).forEach { line(0f,h*it,w,h*it,h*.03f) }
-            else -> {var row=0;var y=pitch/2;while(y<h){var x=pitch/2+if(row%2==0)0f else pitch/2;while(x<w){
+            else -> forEachMaskingTapeRow(h,t.kind) {row,y->var x=pitch/2+if(row==0)0f else pitch/2;while(x<w){
                 when(t.kind){
                     MaskingTapePatternKind.DOT -> c.drawCircle(x,y,h*MASKING_TAPE_DOT_RADIUS_RATIO,p)
                     MaskingTapePatternKind.STAR -> {val s=h*MASKING_TAPE_STAR_SIZE_RATIO;val half=s/2;val d=half*.6f
@@ -192,7 +193,7 @@ internal class MaskingTapeBoxDrawing(
                     MaskingTapePatternKind.HEART -> {val a=h*MASKING_TAPE_HEART_SIZE_RATIO/2;val top=y-a*.5f
                         val path=Path().apply {moveTo(x,y+a);cubicTo(x-a*1.3f,y,x-a*.6f,top-a*.6f,x,top);cubicTo(x+a*.6f,top-a*.6f,x+a*1.3f,y,x,y+a);close()};c.drawPath(path,p) }
                     else -> Unit
-                };x+=pitch};y+=pitch;row++} }
+                };x+=pitch} }
         }
     }
     private fun row(c: Canvas, tex: Bitmap,u:Float,x:Float,y:Float) {

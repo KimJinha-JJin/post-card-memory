@@ -72,6 +72,21 @@ class BackgroundEditingTest {
         assertEquals(s.last(), adjacentBackgroundStop(0xFF123456L, -1))
     }
 
+    /** 159일차: 테이프 무늬색 바(낙서 9색)도 같은 계산을 쓴다. 기존 테이프 기본색 두 개는 바에 없어 보정하지 않는다. */
+    @Test
+    fun customStopsUseSameRules() {
+        val ink = DOODLE_INK_GRADIENT_STOPS
+        ink.forEachIndexed { i, stop ->
+            val p = backgroundStopPosition(i, ink)
+            assertEquals(stop, backgroundGradientColorAt(p, ink))
+            assertEquals(p, backgroundGradientPositionFor(stop, ink)!!, 0f)
+            assertEquals(p, snapBackgroundPosition(p + (if (i == ink.lastIndex) -6f else 6f) / 262f, 262f, 6f, ink), 1e-6f)
+        }
+        assertEquals(ink[1], adjacentBackgroundStop(ink[0], +1, ink))
+        assertNull(backgroundGradientPositionFor(MaskingTapeStyle.CUSTOM.baseColorArgb))
+        assertNull(backgroundGradientPositionFor(MaskingTapeStyle.CUSTOM.patternColorArgb, ink))
+    }
+
     @Test
     fun historyLimitRedoClearAndCheckpointRestore() {
         val h = BackgroundEditHistory(limit = 3)

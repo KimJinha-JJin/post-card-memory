@@ -171,30 +171,11 @@ internal fun BackgroundWorkspacePanel(
                     )
                 }
             }
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clickable(enabled = enabled, role = Role.Button, onClick = onOpenColorDialog)
-                    .semantics { contentDescription = "직접 색상 고르기" }
-                    .alpha(if (enabled) 1f else 0.38f),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = null,
-                    tint = BrutalBlack,
-                    modifier = Modifier.size(22.dp)
-                )
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null,
-                    tint = BrutalBlack,
-                    modifier = Modifier
-                        .size(12.dp)
-                        .align(Alignment.BottomEnd)
-                        .offset(x = (-8).dp, y = (-9).dp)
-                )
-            }
+            PalettePlusButton(
+                contentDescription = "직접 색상 고르기",
+                enabled = enabled,
+                onClick = onOpenColorDialog
+            )
         }
 
         val extracting = photoColorExtractionState is PhotoColorExtractionState.Extracting
@@ -296,6 +277,40 @@ internal fun BackgroundWorkspacePanel(
     }
 }
 
+/** 팔레트+ 아이콘 칸(48dp). 배경 탭과 테이프 디자인 창(159일차)이 같이 쓴다. */
+@Composable
+internal fun PalettePlusButton(
+    contentDescription: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { this.contentDescription = contentDescription }
+            .alpha(if (enabled) 1f else 0.38f),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Default.Palette,
+            contentDescription = null,
+            tint = BrutalBlack,
+            modifier = Modifier.size(22.dp)
+        )
+        Icon(
+            imageVector = Icons.Default.Add,
+            contentDescription = null,
+            tint = BrutalBlack,
+            modifier = Modifier
+                .size(12.dp)
+                .align(Alignment.BottomEnd)
+                .offset(x = (-8).dp, y = (-9).dp)
+        )
+    }
+}
+
 @Composable
 private fun ExtractedColorRow(
     colors: List<PhotoColorExtractor.ExtractedColor>,
@@ -344,6 +359,7 @@ private fun ExtractedColorRow(
  * - 끄는 동안 [onPreview]만 부르고, 손을 떼면 [onCommit] 한 번, 취소되면 [onCancel](시작 색 그대로).
  * - 정지점 ±[BACKGROUND_STOP_SNAP_DP] 안에서는 기존 12색 정확값으로 붙는다. 눈금은 그리지 않는다.
  * - 바 위에 정확히 없는 색(직접 고른 색·사진 색)이면 손잡이를 숨긴다. 값은 바꾸지 않는다.
+ * - 159일차: 테이프 디자인 창은 [stops]·[label]만 바꿔 같은 바를 쓴다. 기본값은 배경 그대로다.
  */
 @Composable
 internal fun BackgroundColorGradientBar(
@@ -352,15 +368,17 @@ internal fun BackgroundColorGradientBar(
     onPreview: (Long) -> Unit,
     onCommit: (Long) -> Unit,
     onCancel: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    stops: List<Long> = BACKGROUND_GRADIENT_STOPS,
+    label: String = "배경 색"
 ) {
     val latestColor by rememberUpdatedState(colorArgb)
     val latestOnPreview by rememberUpdatedState(onPreview)
     val latestOnCommit by rememberUpdatedState(onCommit)
     val latestOnCancel by rememberUpdatedState(onCancel)
-    val brushColors = remember { BACKGROUND_GRADIENT_STOPS.map { Color(it.toInt()) } }
-    val position = backgroundGradientPositionFor(colorArgb)
-    val stopIndex = BACKGROUND_GRADIENT_STOPS.indexOf(colorArgb)
+    val brushColors = remember(stops) { stops.map { Color(it.toInt()) } }
+    val position = backgroundGradientPositionFor(colorArgb, stops)
+    val stopIndex = stops.indexOf(colorArgb)
     val snapPx = with(LocalDensity.current) { BACKGROUND_STOP_SNAP_DP.dp.toPx() }
     var dragColor by remember { mutableStateOf<Long?>(null) }
     Canvas(
@@ -370,7 +388,7 @@ internal fun BackgroundColorGradientBar(
             .padding(horizontal = 2.dp)
             .alpha(if (enabled) 1f else 0.3f)
             .semantics {
-                contentDescription = "배경 색"
+                contentDescription = label
                 stateDescription = when {
                     stopIndex >= 0 -> "기본색 ${stopIndex + 1}번째"
                     position != null -> "기본색 사이 색"
@@ -379,16 +397,16 @@ internal fun BackgroundColorGradientBar(
                 progressBarRangeInfo = ProgressBarRangeInfo(position ?: 0f, 0f..1f)
                 if (enabled) {
                     setProgress { value ->
-                        val p = snapBackgroundPosition(value, 1f, 0f)
-                        latestOnCommit(backgroundColorAt(p))
+                        val p = snapBackgroundPosition(value, 1f, 0f, stops)
+                        latestOnCommit(backgroundColorAt(p, stops))
                         true
                     }
                     customActions = listOf(
                         CustomAccessibilityAction("다음 기본색") {
-                            latestOnCommit(adjacentBackgroundStop(latestColor, +1)); true
+                            latestOnCommit(adjacentBackgroundStop(latestColor, +1, stops)); true
                         },
                         CustomAccessibilityAction("이전 기본색") {
-                            latestOnCommit(adjacentBackgroundStop(latestColor, -1)); true
+                            latestOnCommit(adjacentBackgroundStop(latestColor, -1, stops)); true
                         }
                     )
                 } else {
@@ -398,19 +416,19 @@ internal fun BackgroundColorGradientBar(
             .then(
                 if (enabled) {
                     Modifier
-                        .pointerInput(Unit) {
+                        .pointerInput(stops) {
                             val inset = ThumbRadius.toPx()
                             detectTapGestures { offset ->
                                 val inner = size.width - 2f * inset
-                                val p = snapBackgroundPosition((offset.x - inset) / inner, inner, snapPx)
-                                latestOnCommit(backgroundColorAt(p))
+                                val p = snapBackgroundPosition((offset.x - inset) / inner, inner, snapPx, stops)
+                                latestOnCommit(backgroundColorAt(p, stops))
                             }
                         }
-                        .pointerInput(Unit) {
+                        .pointerInput(stops) {
                             val inset = ThumbRadius.toPx()
                             fun colorFor(x: Float): Long {
                                 val inner = size.width - 2f * inset
-                                return backgroundColorAt(snapBackgroundPosition((x - inset) / inner, inner, snapPx))
+                                return backgroundColorAt(snapBackgroundPosition((x - inset) / inner, inner, snapPx, stops), stops)
                             }
                             detectHorizontalDragGestures(
                                 onDragStart = { offset ->
@@ -468,10 +486,10 @@ internal fun BackgroundColorGradientBar(
 }
 
 /** 정지점 위치는 정지점 값 그대로, 그 밖은 보간. */
-private fun backgroundColorAt(position: Float): Long {
-    val n = BACKGROUND_GRADIENT_STOPS.size - 1
+private fun backgroundColorAt(position: Float, stops: List<Long>): Long {
+    val n = stops.size - 1
     val k = Math.round(position * n)
-    return if (position == backgroundStopPosition(k)) BACKGROUND_GRADIENT_STOPS[k] else backgroundGradientColorAt(position)
+    return if (position == backgroundStopPosition(k, stops)) stops[k] else backgroundGradientColorAt(position, stops)
 }
 
 /** 견본 띠 사이의 얇은 구분선 칸 폭. */
