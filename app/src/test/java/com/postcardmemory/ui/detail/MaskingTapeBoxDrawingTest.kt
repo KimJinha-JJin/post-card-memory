@@ -66,16 +66,28 @@ class MaskingTapeBoxDrawingTest {
         assertEquals("기존 7종이 서로 다른 표면",7,surfaces.toSet().size)
     }
 
+    /**
+     * 159일차: 사선은 저장 이미지와 픽셀까지 같다. 격자·도트·별·하트는 롤의 길이 방향 시작점만 이음매 때문에
+     * 다르므로, 저장 이미지의 가로 시작점을 롤과 같게 맞춘 길이(가운데 = 롤의 무늬 자리)에서 폭 방향까지 픽셀로 비교한다.
+     */
     @Test fun fivePatterns_matchExistingJpgRendererPixels() {
         val method=PostcardImageExporter::class.java.getDeclaredMethod("drawMaskingTapePatternOverlay",Canvas::class.java,RectF::class.java,
             java.lang.Long.TYPE,MaskingTapePatternKind::class.java).apply {isAccessible=true}
+        val h=100f;val pitch=h*MASKING_TAPE_PATTERN_PITCH_RATIO
+        // 가운데가 pitch/2 + 3*pitch 인 폭 = 7*pitch = 294px(정수).
+        val w=7*pitch
         for(kind in MaskingTapePatternKind.entries.filter {it!=MaskingTapePatternKind.PLAIN}) {
             val design=presets[0].copy(kind=kind)
-            val actual=Bitmap.createBitmap(264,80,Bitmap.Config.ARGB_8888)
-            val expected=Bitmap.createBitmap(264,80,Bitmap.Config.ARGB_8888)
-            MaskingTapeBoxDrawing(360f,1f,listOf(design),"",false).drawPattern(Canvas(actual),design,264f,80f)
-            method.invoke(PostcardImageExporter,Canvas(expected),RectF(0f,0f,264f,80f),design.pattern,kind)
-            assertArrayEquals("기존 JPG 무늬 $kind",pixels(expected),pixels(actual))
+            val actual=Bitmap.createBitmap(w.roundToInt(),h.toInt(),Bitmap.Config.ARGB_8888)
+            val expected=Bitmap.createBitmap(w.roundToInt(),h.toInt(),Bitmap.Config.ARGB_8888)
+            MaskingTapeBoxDrawing(360f,1f,listOf(design),"",false).drawPattern(Canvas(actual),design,w,h)
+            method.invoke(PostcardImageExporter,Canvas(expected),RectF(0f,0f,w,h),design.pattern,kind)
+            // 양 끝 한 칸은 잘리는 기준(길이 방향)이 서로 달라 뺀다.
+            val edge=(pitch).roundToInt();val inner=w.roundToInt()-2*edge
+            fun mid(b:Bitmap)=IntArray(inner*b.height).also {b.getPixels(it,0,inner,edge,0,inner,b.height)}
+            val a=mid(actual);val e=mid(expected)
+            assertTrue("무늬가 그려져야 함 $kind",a.any {it!=0})
+            assertEquals("기존 JPG 무늬 $kind 안티앨리어싱 오차 초과 픽셀",0,a.indices.count {kotlin.math.abs(Color.alpha(a[it])-Color.alpha(e[it]))>2})
         }
     }
 

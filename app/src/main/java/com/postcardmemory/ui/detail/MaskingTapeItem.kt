@@ -3,6 +3,7 @@ package com.postcardmemory.ui.detail
 import android.net.Uri
 import androidx.compose.ui.geometry.Offset
 import java.util.UUID
+import kotlin.math.ceil
 
 /**
  * 마스킹테이프 모양·패턴을 그릴 때 쓰는 비율 상수. 미리보기(Compose,
@@ -20,6 +21,12 @@ const val MASKING_TAPE_HEART_SIZE_RATIO = 0.30f
 const val MASKING_TAPE_STRIPE_PITCH_RATIO = 0.38f
 const val MASKING_TAPE_STRIPE_WIDTH_RATIO = 0.10f
 const val MASKING_TAPE_PATTERN_ALPHA = 0.55f
+
+/** 하트 그림의 무게중심이 그리기 기준점보다 아래로 내려온 정도(테이프 두께 대비). */
+private const val MASKING_TAPE_HEART_CENTER_OFFSET_RATIO = 0.0058f
+
+/** 양 끝 경계에 정확히 걸린 무늬가 소수 오차로 한쪽만 빠지지 않게 하는 여유(px). */
+private const val MASKING_TAPE_PATTERN_EDGE_EPSILON = 1e-3f
 const val MASKING_TAPE_PLAIN_FIBER_ALPHA = 0.18f
 
 /** 커스텀 디자인의 기본 alpha. opacity 조절 UI는 제공하지 않으므로(프리셋과 동일 정책) 고정값. */
@@ -272,6 +279,58 @@ private fun jaggedEdgePoints(
         val yFraction = MASKING_TAPE_TORN_EDGE_Y_FRACTIONS[i]
         val xOffsetFraction = MASKING_TAPE_TORN_EDGE_X_OFFSET_FRACTIONS[i]
         (baseX + sign * xOffsetFraction * height) to (yFraction * height)
+    }
+}
+
+/**
+ * 159일차 무늬 중앙 배치. 격자·도트·별·하트의 반복 위치는 화면(MaskingTapeShapes.kt),
+ * 저장 이미지(PostcardImageExporter.kt), 상자 롤(MaskingTapeBoxDrawing.kt)이 여기서만 얻는다.
+ * 무늬 크기와 간격([MASKING_TAPE_PATTERN_PITCH_RATIO])은 그대로이고 시작 위치만 가운데 기준이다.
+ * 저장값에는 관여하지 않으므로 이미 붙인 테이프에도 같은 배치가 적용된다.
+ *
+ * 두 줄을 테이프 두께의 가운데에서 반 칸씩 위아래(29%·71%)에 둔다.
+ */
+internal inline fun forEachMaskingTapeRow(
+    height: Float,
+    patternKind: MaskingTapePatternKind,
+    action: (row: Int, y: Float) -> Unit
+) {
+    val halfPitch = height * MASKING_TAPE_PATTERN_PITCH_RATIO / 2f
+    val center = maskingTapePatternCenterY(height, patternKind)
+    action(0, center - halfPitch)
+    action(1, center + halfPitch)
+}
+
+internal fun maskingTapePatternCenterY(height: Float, patternKind: MaskingTapePatternKind): Float =
+    if (patternKind == MaskingTapePatternKind.HEART) {
+        height * (0.5f - MASKING_TAPE_HEART_CENTER_OFFSET_RATIO)
+    } else {
+        height / 2f
+    }
+
+/**
+ * 가로 가운데를 기준으로 좌우 대칭인 반복 위치. [shifted]면 반 칸 엇갈린다(가운데에 틈이 온다).
+ * 중심이 테이프 안에 있는 위치만 돌려줘서 양 끝이 똑같이 잘린다.
+ */
+internal fun maskingTapeColumns(width: Float, height: Float, shifted: Boolean): FloatArray {
+    val pitch = height * MASKING_TAPE_PATTERN_PITCH_RATIO
+    if (width <= 0f || pitch <= 0f) return FloatArray(0)
+    val anchor = width / 2f + if (shifted) pitch / 2f else 0f
+    val first = ceil((-MASKING_TAPE_PATTERN_EDGE_EPSILON - anchor) / pitch).toInt()
+    var count = 0
+    while (anchor + (first + count) * pitch <= width + MASKING_TAPE_PATTERN_EDGE_EPSILON) count++
+    return FloatArray(count) { anchor + (first + it) * pitch }
+}
+
+/** 도트·별·하트가 놓이는 자리. 아랫줄은 반 칸 엇갈린다. */
+internal inline fun forEachMaskingTapePatternPoint(
+    width: Float,
+    height: Float,
+    patternKind: MaskingTapePatternKind,
+    action: (x: Float, y: Float) -> Unit
+) {
+    forEachMaskingTapeRow(height, patternKind) { row, y ->
+        for (x in maskingTapeColumns(width, height, shifted = row == 1)) action(x, y)
     }
 }
 

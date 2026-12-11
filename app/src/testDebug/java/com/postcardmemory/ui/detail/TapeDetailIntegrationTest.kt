@@ -154,9 +154,89 @@ class TapeDetailIntegrationTest {
         click("복제");await("복제"){vm.photoMaskingTapes.value.size==2}
         click("삭제");await("삭제"){vm.photoMaskingTapes.value.size==1}
     }
+    /** 159일차: 두 색 독립, HSV 취소·적용, 완성 창 왕복에도 초안 유지, 확정 전 저장 0회. */
+    @Test fun tapeDesignColorsAndEditAgainKeepDraftWithoutSaving()=screen {
+        fun ui()=dialog()
+        val out=File(if(File("src/main").exists())"build" else "app/build","reports/masking-tape-final").apply {mkdirs()}
+        fun shot(name:String,v:View=ui()){Bitmap.createBitmap(v.width,v.height,Bitmap.Config.ARGB_8888).also {v.draw(Canvas(it));File(out,"$name.png").outputStream().use {o->it.compress(Bitmap.CompressFormat.PNG,100,o)}}}
+        fun bar(label:String)=nodes(ui()).first {description(it)==label && it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!=null}
+        fun barState(label:String)=bar(label).config[SemanticsProperties.StateDescription]
+        fun barAction(label:String,action:String){assertTrue(bar(label).config[SemanticsActions.CustomActions].first {it.label==action}.action());repeat(3){tick()}}
+        fun untouched(){assertTrue(MaskingTapeStashStorage.read(files).entries.isEmpty());assertTrue(vm.photoMaskingTapes.value.isEmpty())}
+        fun find(x:View):View? {
+            if(x.javaClass.methods.any {it.name=="getSemanticsOwner" && it.parameterCount==0})return x
+            if(x is ViewGroup)for(n in 0 until x.childCount)find(x.getChildAt(n))?.let {return it}
+            return null
+        }
+        /** 색 바를 실제로 만진다. [to]가 있으면 끌고, [end]로 떼거나 취소한다. 끄는 중 상태를 돌려준다. */
+        fun touchBar(label:String,from:Float,to:Float?=null,end:Int=MotionEvent.ACTION_UP):String {
+            val b=bar(label).boundsInRoot;val target=find(ui())!!;val t=SystemClock.uptimeMillis();var dt=0L
+            fun send(a:Int,f:Float){val e=MotionEvent.obtain(t,t+dt,a,b.left+11f+(b.width-22f)*f,b.center.y,0);target.dispatchTouchEvent(e);e.recycle();dt+=16;tick()}
+            send(MotionEvent.ACTION_DOWN,from)
+            if(to!=null)for(k in 1..6)send(MotionEvent.ACTION_MOVE,from+(to-from)*k/6)
+            val during=barState(label);send(end,to?:from);repeat(4){tick()};return during
+        }
+        val off="색 바에 없는 색, 그대로 유지 중"
+        click("테이프 만들기");click("직접 디자인",ui())
+        assertEquals("기존 기본색은 가까운 색으로 바꾸지 않음",off,barState("바탕색"));assertEquals(off,barState("무늬색"))
+        assertTrue("끄는 중 실시간 반영",touchBar("바탕색",.2f,.7f,MotionEvent.ACTION_CANCEL)!=off)
+        assertEquals("끌기 취소는 원래 색",off,barState("바탕색"))
+        touchBar("바탕색",.3f,5f/11f);assertEquals("끌어서 자석에 붙음","기본색 6번째",barState("바탕색"));assertEquals(off,barState("무늬색"))
+        touchBar("바탕색",8f/11f);assertEquals("눌러서 고름","기본색 9번째",barState("바탕색"))
+        touchBar("무늬색",.1f,4f/8f);assertEquals("기본색 5번째",barState("무늬색"));assertEquals("기본색 9번째",barState("바탕색"));untouched()
+        click("취소",ui());click("테이프 만들기");click("직접 디자인",ui())
+        assertEquals("취소한 디자인은 남지 않음",off,barState("무늬색"))
+        barAction("바탕색","다음 기본색")
+        assertEquals("기본색 1번째",barState("바탕색"));assertEquals("무늬색은 그대로",off,barState("무늬색"))
+        // 무늬 없음에서도 무늬색을 고를 수 있다.
+        click("무늬 없음",ui());barAction("무늬색","이전 기본색")
+        assertEquals("기본색 9번째",barState("무늬색"));assertEquals("기본색 1번째",barState("바탕색"))
+        shot("design-colors")
+        // HSV: 열기→취소/뒤로가기는 그대로, 바꾸지 않고 적용해도 같은 색.
+        val custom=ShadowDialog.getLatestDialog()
+        click("무늬색 직접 고르기",ui());assertNotSame("직접 고르기 창",custom,ShadowDialog.getLatestDialog())
+        (ShadowDialog.getLatestDialog() as ComponentDialog).onBackPressedDispatcher.onBackPressed();repeat(4){tick()}
+        fun inCustom(check:()->Unit){val v=custom.window!!.decorView;assertTrue(custom.isShowing)
+            val before=nodes(v).filter {it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!=null}.associate {description(it) to it.config[SemanticsProperties.StateDescription]}
+            assertEquals("기본색 1번째",before["바탕색"]);check()
+        }
+        fun state(label:String)=nodes(custom.window!!.decorView).first {description(it)==label && it.config.getOrNull(SemanticsProperties.ProgressBarRangeInfo)!=null}.config[SemanticsProperties.StateDescription]
+        inCustom {assertEquals("뒤로가기는 원래 색","기본색 9번째",state("무늬색"))}
+        // 실제 색상판을 눌러 바꾼 뒤 취소 → 유지, 적용 → 그 색만 바뀜.
+        fun openAndTouch(){click("무늬색 직접 고르기",custom.window!!.decorView)
+            val d=ShadowDialog.getLatestDialog();val v=d.window!!.decorView
+            val hint=nodes(v).first {text(it).startsWith("색상판을 눌러서")}.boundsInRoot
+            val composeView=find(v)!!
+            val x=hint.left+60f;val y=hint.bottom+60f;val t=SystemClock.uptimeMillis()
+            for((a,dt) in listOf(MotionEvent.ACTION_DOWN to 0L,MotionEvent.ACTION_UP to 30L)){val e=MotionEvent.obtain(t,t+dt,a,x,y,0);composeView.dispatchTouchEvent(e);e.recycle();tick()}
+            repeat(5){tick()};shot("design-picker",v)
+        }
+        openAndTouch();click("취소",ShadowDialog.getLatestDialog().window!!.decorView)
+        inCustom {assertEquals("취소는 원래 색","기본색 9번째",state("무늬색"))}
+        openAndTouch();click("적용",ShadowDialog.getLatestDialog().window!!.decorView)
+        inCustom {assertEquals("적용한 색은 바 밖의 사용자 색",off,state("무늬색"))}
+        untouched()
+        // 완성 창과 세 번 오가도 초안이 그대로이고 저장은 없다.
+        click("다음",custom.window!!.decorView)
+        var view=ui();shot("design-done")
+        repeat(3){
+            click("디자인 고치기",view);view=ui()
+            assertEquals("기본색 1번째",barState("바탕색"));assertEquals(off,barState("무늬색"))
+            assertFalse("고치기는 저장이 아님",nodes(view).any {text(it)=="담기"})
+            untouched();click("다음",view);view=ui()
+        }
+        click("상자에 담기",view);click("담기",ui())
+        await("보관"){MaskingTapeStashStorage.read(files).entries.size==1}
+        val saved=MaskingTapeStashStorage.read(files).entries.single()
+        assertEquals(0xFF2E2638L,saved.base);assertEquals(MaskingTapePatternKind.PLAIN,saved.kind)
+        assertNotEquals(DOODLE_INK_GRADIENT_STOPS.last(),saved.pattern)
+        // 다시 만들기는 기본값에서 시작한다.
+        await("대화창 닫힘"){ShadowDialog.getLatestDialog()?.isShowing!=true}
+        click("테이프 만들기");click("직접 디자인",ui());assertEquals(off,barState("바탕색"));click("취소",ui())
+    }
     private fun verifyCreationStashAndAccessibleReorder() {
         repeat(2){
-            click("테이프 만들기");click("직접 디자인",dialog());click("저장",dialog());click("상자에 담기",dialog());click("담기",dialog())
+            click("테이프 만들기");click("직접 디자인",dialog());click("다음",dialog());click("상자에 담기",dialog());click("담기",dialog())
             await("보관 성공"){MaskingTapeStashStorage.read(files).entries.size==it+1}
             await("대화창 닫힘"){ShadowDialog.getLatestDialog()?.isShowing!=true}
         }

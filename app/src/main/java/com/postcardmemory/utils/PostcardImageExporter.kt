@@ -31,7 +31,6 @@ import com.postcardmemory.ui.detail.MASKING_TAPE_DOT_RADIUS_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_GRID_LINE_WIDTH_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_HEART_SIZE_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_PATTERN_ALPHA
-import com.postcardmemory.ui.detail.MASKING_TAPE_PATTERN_PITCH_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_PLAIN_FIBER_ALPHA
 import com.postcardmemory.ui.detail.MASKING_TAPE_STAR_SIZE_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_STRIPE_PITCH_RATIO
@@ -46,6 +45,9 @@ import com.postcardmemory.ui.detail.mirrored
 import com.postcardmemory.ui.detail.photoStickerPaperSpec
 import com.postcardmemory.ui.detail.LabelTapeStyle
 import com.postcardmemory.ui.detail.labelTapePalette
+import com.postcardmemory.ui.detail.forEachMaskingTapePatternPoint
+import com.postcardmemory.ui.detail.forEachMaskingTapeRow
+import com.postcardmemory.ui.detail.maskingTapeColumns
 import com.postcardmemory.ui.detail.maskingTapeOutlinePoints
 import com.postcardmemory.ui.detail.sealInkWear
 import java.io.File
@@ -986,29 +988,25 @@ object PostcardImageExporter {
 
     private fun drawTapeGridOverlay(canvas: Canvas, bounds: RectF, patternColorArgb: Long) {
         val height = bounds.height()
-        val pitch = height * MASKING_TAPE_PATTERN_PITCH_RATIO
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = colorWithAlpha(patternColorArgb, MASKING_TAPE_PATTERN_ALPHA)
                 strokeWidth = height * MASKING_TAPE_GRID_LINE_WIDTH_RATIO
             }
 
-        var x = bounds.left + pitch / 2f
-        while (x < bounds.right) {
+        for (column in maskingTapeColumns(bounds.width(), height, shifted = false)) {
+            val x = bounds.left + column
             canvas.drawLine(x, bounds.top, x, bounds.bottom, paint)
-            x += pitch
         }
 
-        var y = bounds.top + pitch / 2f
-        while (y < bounds.bottom) {
+        forEachMaskingTapeRow(height, MaskingTapePatternKind.GRID) { _, rowY ->
+            val y = bounds.top + rowY
             canvas.drawLine(bounds.left, y, bounds.right, y, paint)
-            y += pitch
         }
     }
 
     private fun drawTapeDotsOverlay(canvas: Canvas, bounds: RectF, patternColorArgb: Long) {
         val height = bounds.height()
-        val pitch = height * MASKING_TAPE_PATTERN_PITCH_RATIO
         val radius = height * MASKING_TAPE_DOT_RADIUS_RATIO
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1016,14 +1014,13 @@ object PostcardImageExporter {
                 style = Paint.Style.FILL
             }
 
-        forEachTapeGridPointOverlay(bounds, pitch) { x, y ->
+        forEachTapePointOverlay(bounds, MaskingTapePatternKind.DOT) { x, y ->
             canvas.drawCircle(x, y, radius, paint)
         }
     }
 
     private fun drawTapeStarsOverlay(canvas: Canvas, bounds: RectF, patternColorArgb: Long) {
         val height = bounds.height()
-        val pitch = height * MASKING_TAPE_PATTERN_PITCH_RATIO
         val starSize = height * MASKING_TAPE_STAR_SIZE_RATIO
         val half = starSize / 2f
         val diag = half * 0.6f
@@ -1039,7 +1036,7 @@ object PostcardImageExporter {
                 this.strokeWidth = strokeWidth * 0.7f
             }
 
-        forEachTapeGridPointOverlay(bounds, pitch) { x, y ->
+        forEachTapePointOverlay(bounds, MaskingTapePatternKind.STAR) { x, y ->
             canvas.drawLine(x - half, y, x + half, y, thickPaint)
             canvas.drawLine(x, y - half, x, y + half, thickPaint)
             canvas.drawLine(x - diag, y - diag, x + diag, y + diag, thinPaint)
@@ -1049,7 +1046,6 @@ object PostcardImageExporter {
 
     private fun drawTapeHeartsOverlay(canvas: Canvas, bounds: RectF, patternColorArgb: Long) {
         val height = bounds.height()
-        val pitch = height * MASKING_TAPE_PATTERN_PITCH_RATIO
         val heartSize = height * MASKING_TAPE_HEART_SIZE_RATIO
         val paint =
             Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -1057,7 +1053,7 @@ object PostcardImageExporter {
                 style = Paint.Style.FILL
             }
 
-        forEachTapeGridPointOverlay(bounds, pitch) { x, y ->
+        forEachTapePointOverlay(bounds, MaskingTapePatternKind.HEART) { x, y ->
             canvas.drawPath(tapeHeartPathOverlay(x, y, heartSize), paint)
         }
     }
@@ -1129,23 +1125,14 @@ object PostcardImageExporter {
         }
     }
 
-    /** 테이프 영역 안에서 격자 형태로 촘촘히 엇갈린 도안 반복 위치를 순회한다(체크무늬 배치). */
-    private inline fun forEachTapeGridPointOverlay(
+    /** 화면과 같은 도안 위치([forEachMaskingTapePatternPoint])를 저장 이미지의 테이프 자리로 옮긴다. */
+    private inline fun forEachTapePointOverlay(
         bounds: RectF,
-        pitch: Float,
+        patternKind: MaskingTapePatternKind,
         action: (x: Float, y: Float) -> Unit
     ) {
-        var row = 0
-        var y = bounds.top + pitch / 2f
-        while (y < bounds.bottom) {
-            val rowOffset = if (row % 2 == 0) 0f else pitch / 2f
-            var x = bounds.left + pitch / 2f + rowOffset
-            while (x < bounds.right) {
-                action(x, y)
-                x += pitch
-            }
-            y += pitch
-            row++
+        forEachMaskingTapePatternPoint(bounds.width(), bounds.height(), patternKind) { x, y ->
+            action(bounds.left + x, bounds.top + y)
         }
     }
 

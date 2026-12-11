@@ -60,9 +60,11 @@ internal val BACKGROUND_GRADIENT_STOPS: List<Long> =
 /** 정지점 자석 반경(dp). 정지점에서 이 거리 안이면 기존 12색 정확값을 고른다. */
 internal const val BACKGROUND_STOP_SNAP_DP = 6f
 
-/** 바 위치(0~1) → 색. 낙서 바([doodleInkColorAt])와 같은 sRGB 직선 보간. 정지점 위치에서는 정지점 값 그대로다. */
-internal fun backgroundGradientColorAt(position: Float): Long {
-    val stops = BACKGROUND_GRADIENT_STOPS
+/**
+ * 바 위치(0~1) → 색. 낙서 바([doodleInkColorAt])와 같은 sRGB 직선 보간. 정지점 위치에서는 정지점 값 그대로다.
+ * 159일차: 테이프 디자인 창도 같은 계산을 쓰도록 [stops]를 열었다. 기본값은 배경 12색 그대로다.
+ */
+internal fun backgroundGradientColorAt(position: Float, stops: List<Long> = BACKGROUND_GRADIENT_STOPS): Long {
     val p = (if (position.isNaN()) 0f else position).coerceIn(0f, 1f) * (stops.size - 1)
     val i = p.toInt().coerceAtMost(stops.size - 2)
     val t = p - i
@@ -74,17 +76,16 @@ internal fun backgroundGradientColorAt(position: Float): Long {
 }
 
 /** 정지점 k의 바 위치. */
-internal fun backgroundStopPosition(index: Int): Float =
-    index.toFloat() / (BACKGROUND_GRADIENT_STOPS.size - 1)
+internal fun backgroundStopPosition(index: Int, stops: List<Long> = BACKGROUND_GRADIENT_STOPS): Float =
+    index.toFloat() / (stops.size - 1)
 
 /**
  * 색 → 바 위치. 바 위에 **정확히** 있는 색일 때만 위치를 돌려주고, 아니면 null(막대 밖 색)이다.
  * 읽기 전용 판정이라 색을 가장 가까운 바 색으로 바꾸지 않는다.
  */
-internal fun backgroundGradientPositionFor(colorArgb: Long): Float? {
-    val stops = BACKGROUND_GRADIENT_STOPS
+internal fun backgroundGradientPositionFor(colorArgb: Long, stops: List<Long> = BACKGROUND_GRADIENT_STOPS): Float? {
     val exact = stops.indexOf(colorArgb)
-    if (exact >= 0) return backgroundStopPosition(exact)
+    if (exact >= 0) return backgroundStopPosition(exact, stops)
     if (colorArgb ushr 24 != 0xFFL) return null
     fun ch(c: Long, shift: Int) = (c shr shift and 0xFF).toInt()
     for (i in 0 until stops.size - 1) {
@@ -100,7 +101,7 @@ internal fun backgroundGradientPositionFor(colorArgb: Long): Float? {
         for (k in -2..2) {
             val tt = (t + k.toFloat() / (steps * 4)).coerceIn(0f, 1f)
             val position = (i + tt) / (stops.size - 1)
-            if (backgroundGradientColorAt(position) == colorArgb) return position
+            if (backgroundGradientColorAt(position, stops) == colorArgb) return position
         }
     }
     return null
@@ -110,21 +111,29 @@ internal fun backgroundGradientPositionFor(colorArgb: Long): Float? {
  * 손가락 위치(0~1)에 자석을 적용한다. 정지점까지의 거리가 [snapPx] 이하이면 정지점 위치로 붙는다.
  * [innerWidthPx]는 손잡이가 움직이는 실제 길이다.
  */
-internal fun snapBackgroundPosition(position: Float, innerWidthPx: Float, snapPx: Float): Float {
+internal fun snapBackgroundPosition(
+    position: Float,
+    innerWidthPx: Float,
+    snapPx: Float,
+    stops: List<Long> = BACKGROUND_GRADIENT_STOPS
+): Float {
     val p = (if (position.isNaN()) 0f else position).coerceIn(0f, 1f)
     if (innerWidthPx <= 0f) return p
-    val n = BACKGROUND_GRADIENT_STOPS.size - 1
+    val n = stops.size - 1
     val k = (p * n).roundToInt().coerceIn(0, n)
-    val stop = backgroundStopPosition(k)
+    val stop = backgroundStopPosition(k, stops)
     // 경계(정확히 snapPx)도 포함한다. 위치 계산의 float 오차로 6.00001px가 되어 빠지지 않게 아주 작은 여유를 둔다.
     return if (abs(p - stop) * innerWidthPx <= snapPx + 1e-3f) stop else p
 }
 
 /** 다음(+1)·이전(-1) 기본색. 막대 밖 색이면 다음은 첫 색, 이전은 마지막 색에서 시작한다. */
-internal fun adjacentBackgroundStop(colorArgb: Long, direction: Int): Long {
-    val stops = BACKGROUND_GRADIENT_STOPS
+internal fun adjacentBackgroundStop(
+    colorArgb: Long,
+    direction: Int,
+    stops: List<Long> = BACKGROUND_GRADIENT_STOPS
+): Long {
     val n = stops.size - 1
-    val position = backgroundGradientPositionFor(colorArgb)
+    val position = backgroundGradientPositionFor(colorArgb, stops)
         ?: return if (direction > 0) stops.first() else stops.last()
     val f = position * n
     val index = if (direction > 0) {

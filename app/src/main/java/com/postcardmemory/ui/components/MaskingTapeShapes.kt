@@ -26,7 +26,6 @@ import com.postcardmemory.ui.detail.MASKING_TAPE_DOT_RADIUS_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_GRID_LINE_WIDTH_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_HEART_SIZE_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_PATTERN_ALPHA
-import com.postcardmemory.ui.detail.MASKING_TAPE_PATTERN_PITCH_RATIO
 import com.postcardmemory.ui.detail.MASKING_TAPE_PHOTO_ALPHA
 import com.postcardmemory.ui.detail.MASKING_TAPE_PLAIN_FIBER_ALPHA
 import com.postcardmemory.ui.detail.MASKING_TAPE_STAR_SIZE_RATIO
@@ -39,6 +38,9 @@ import com.postcardmemory.ui.detail.MaskingTapeStyle
 import com.postcardmemory.ui.detail.effectiveBaseColorArgb
 import com.postcardmemory.ui.detail.effectivePatternColorArgb
 import com.postcardmemory.ui.detail.effectivePatternKind
+import com.postcardmemory.ui.detail.forEachMaskingTapePatternPoint
+import com.postcardmemory.ui.detail.forEachMaskingTapeRow
+import com.postcardmemory.ui.detail.maskingTapeColumns
 import com.postcardmemory.ui.detail.maskingTapeOutlinePoints
 import com.postcardmemory.utils.MaskingTapePhotoDecoder
 import kotlinx.coroutines.Dispatchers
@@ -173,52 +175,45 @@ private fun DrawScope.drawMaskingTapePattern(tape: MaskingTapeItem) {
 }
 
 private fun DrawScope.drawTapeGrid(color: Color) {
-    val pitch = size.height * MASKING_TAPE_PATTERN_PITCH_RATIO
     val lineWidth = size.height * MASKING_TAPE_GRID_LINE_WIDTH_RATIO
     val lineColor = color.copy(alpha = MASKING_TAPE_PATTERN_ALPHA)
 
-    var x = pitch / 2f
-    while (x < size.width) {
+    for (x in maskingTapeColumns(size.width, size.height, shifted = false)) {
         drawLine(
             color = lineColor,
             start = Offset(x, 0f),
             end = Offset(x, size.height),
             strokeWidth = lineWidth
         )
-        x += pitch
     }
 
-    var y = pitch / 2f
-    while (y < size.height) {
+    forEachMaskingTapeRow(size.height, MaskingTapePatternKind.GRID) { _, y ->
         drawLine(
             color = lineColor,
             start = Offset(0f, y),
             end = Offset(size.width, y),
             strokeWidth = lineWidth
         )
-        y += pitch
     }
 }
 
 private fun DrawScope.drawTapeDots(color: Color) {
-    val pitch = size.height * MASKING_TAPE_PATTERN_PITCH_RATIO
     val radius = size.height * MASKING_TAPE_DOT_RADIUS_RATIO
     val dotColor = color.copy(alpha = MASKING_TAPE_PATTERN_ALPHA)
 
-    forEachTapeGridPoint(pitch) { x, y ->
+    forEachMaskingTapePatternPoint(size.width, size.height, MaskingTapePatternKind.DOT) { x, y ->
         drawCircle(color = dotColor, radius = radius, center = Offset(x, y))
     }
 }
 
 private fun DrawScope.drawTapeStars(color: Color) {
-    val pitch = size.height * MASKING_TAPE_PATTERN_PITCH_RATIO
     val starSize = size.height * MASKING_TAPE_STAR_SIZE_RATIO
     val starColor = color.copy(alpha = MASKING_TAPE_PATTERN_ALPHA)
     val strokeWidth = starSize * 0.16f
     val half = starSize / 2f
     val diag = half * 0.6f
 
-    forEachTapeGridPoint(pitch) { x, y ->
+    forEachMaskingTapePatternPoint(size.width, size.height, MaskingTapePatternKind.STAR) { x, y ->
         drawLine(
             color = starColor,
             start = Offset(x - half, y),
@@ -251,11 +246,10 @@ private fun DrawScope.drawTapeStars(color: Color) {
 }
 
 private fun DrawScope.drawTapeHearts(color: Color) {
-    val pitch = size.height * MASKING_TAPE_PATTERN_PITCH_RATIO
     val heartSize = size.height * MASKING_TAPE_HEART_SIZE_RATIO
     val heartColor = color.copy(alpha = MASKING_TAPE_PATTERN_ALPHA)
 
-    forEachTapeGridPoint(pitch) { x, y ->
+    forEachMaskingTapePatternPoint(size.width, size.height, MaskingTapePatternKind.HEART) { x, y ->
         drawPath(
             path = tapeHeartPath(centerX = x, centerY = y, heartSize = heartSize),
             color = heartColor
@@ -317,24 +311,5 @@ private fun DrawScope.drawTapeFiber(color: Color) {
             end = Offset(size.width * 0.92f, size.height * yRatio),
             strokeWidth = lineWidth
         )
-    }
-}
-
-/** 테이프 영역 안에서 격자 형태로 촘촘히 엇갈린 도안 반복 위치를 순회한다(체크무늬 배치). */
-private inline fun DrawScope.forEachTapeGridPoint(
-    pitch: Float,
-    action: (x: Float, y: Float) -> Unit
-) {
-    var row = 0
-    var y = pitch / 2f
-    while (y < size.height) {
-        val rowOffset = if (row % 2 == 0) 0f else pitch / 2f
-        var x = pitch / 2f + rowOffset
-        while (x < size.width) {
-            action(x, y)
-            x += pitch
-        }
-        y += pitch
-        row++
     }
 }
