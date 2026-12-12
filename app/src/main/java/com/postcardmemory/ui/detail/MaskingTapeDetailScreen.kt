@@ -66,7 +66,7 @@ import com.postcardmemory.ui.components.EditorSlider
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.components.MaskingTapeContent
-import com.postcardmemory.ui.components.PostcardCustomColorPicker
+import com.postcardmemory.ui.fandeck.ColorFanDeckRow
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
 import com.postcardmemory.ui.theme.GraphiteAccent
@@ -441,10 +441,9 @@ private fun MaskingTapeCustomCreateDialog(
     var patternKind by remember {
         mutableStateOf(initial?.effectivePatternKind() ?: MaskingTapePatternKind.DOT)
     }
-    // 색 바를 끄는 동안만 미리보기에 쓰는 임시 색. 손을 떼면 확정되고, 끌기가 취소되면 버린다.
+    // 자유색 창에서 조절하는 동안만 미리보기에 쓰는 임시 색. `적용`하면 확정되고, 취소하면 버린다.
     var basePreviewArgb by remember { mutableStateOf<Long?>(null) }
     var patternPreviewArgb by remember { mutableStateOf<Long?>(null) }
-    var pickerTarget by remember { mutableStateOf<MaskingTapeCustomColorTarget?>(null) }
 
     fun tape(base: Long, pattern: Long) =
         MaskingTapeItem(
@@ -507,25 +506,25 @@ private fun MaskingTapeCustomCreateDialog(
 
                     Spacer(modifier = Modifier.height(8.dp))
 
-                    MaskingTapeColorSection(
-                        target = MaskingTapeCustomColorTarget.BASE,
+                    // 160일차: 색 바·직접 고르기 대신 공통 색 견본집(팬덱). 고른 색은 이 창의 초안에만 담기고
+                    // `다음`을 눌러야 테이프가 만들어진다(기존과 같다). 자유색 창 조절 중에는 미리보기만 바뀐다.
+                    ColorFanDeckRow(
+                        title = MaskingTapeCustomColorTarget.BASE.label,
                         colorArgb = basePreviewArgb ?: baseColorArgb,
                         enabled = enabled,
-                        onPreview = { basePreviewArgb = it },
-                        onCommit = { baseColorArgb = it; basePreviewArgb = null },
-                        onCancel = { basePreviewArgb = null },
-                        onOpenPicker = { pickerTarget = MaskingTapeCustomColorTarget.BASE }
+                        onColorSelected = { baseColorArgb = it; basePreviewArgb = null },
+                        onFreePreview = { basePreviewArgb = it },
+                        onFreePreviewEnd = { basePreviewArgb = null }
                     )
 
                     // '무늬 없음'에서도 무늬색은 종이 결 색으로 쓰이므로 그대로 고를 수 있다.
-                    MaskingTapeColorSection(
-                        target = MaskingTapeCustomColorTarget.PATTERN,
+                    ColorFanDeckRow(
+                        title = MaskingTapeCustomColorTarget.PATTERN.label,
                         colorArgb = patternPreviewArgb ?: patternColorArgb,
                         enabled = enabled,
-                        onPreview = { patternPreviewArgb = it },
-                        onCommit = { patternColorArgb = it; patternPreviewArgb = null },
-                        onCancel = { patternPreviewArgb = null },
-                        onOpenPicker = { pickerTarget = MaskingTapeCustomColorTarget.PATTERN }
+                        onColorSelected = { patternColorArgb = it; patternPreviewArgb = null },
+                        onFreePreview = { patternPreviewArgb = it },
+                        onFreePreviewEnd = { patternPreviewArgb = null }
                     )
                 }
             }
@@ -536,141 +535,6 @@ private fun MaskingTapeCustomCreateDialog(
             ) {
                 Text(
                     text = "다음",
-                    color = SunsetGold,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = "취소",
-                    color = BrutalBlack,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-    )
-
-    pickerTarget?.let { target ->
-        val editsBase = target == MaskingTapeCustomColorTarget.BASE
-        MaskingTapeColorPickerDialog(
-            title = "${target.label} 직접 고르기",
-            initialColorArgb = if (editsBase) baseColorArgb else patternColorArgb,
-            enabled = enabled,
-            previewTape = { color ->
-                if (editsBase) tape(color, patternColorArgb) else tape(baseColorArgb, color)
-            },
-            onDismiss = { pickerTarget = null },
-            onApply = { color ->
-                if (editsBase) baseColorArgb = color else patternColorArgb = color
-                pickerTarget = null
-            }
-        )
-    }
-}
-
-/** 색 하나의 이름·지금 색·팔레트+ 줄과 그 아래 연속 색 바. 배경 탭과 같은 바를 쓴다. */
-@Composable
-private fun MaskingTapeColorSection(
-    target: MaskingTapeCustomColorTarget,
-    colorArgb: Long,
-    enabled: Boolean,
-    onPreview: (Long) -> Unit,
-    onCommit: (Long) -> Unit,
-    onCancel: () -> Unit,
-    onOpenPicker: () -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = target.label,
-            color = BrutalBlack,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Spacer(modifier = Modifier.width(8.dp))
-        Box(
-            modifier = Modifier
-                .size(16.dp)
-                .background(Color(colorArgb))
-                .border(1.dp, BrutalBlack.copy(alpha = 0.45f))
-                .semantics { contentDescription = "지금 ${target.label}" }
-        )
-        Spacer(modifier = Modifier.weight(1f))
-        PalettePlusButton(
-            contentDescription = "${target.label} 직접 고르기",
-            enabled = enabled,
-            onClick = onOpenPicker
-        )
-    }
-    BackgroundColorGradientBar(
-        colorArgb = colorArgb,
-        enabled = enabled,
-        onPreview = onPreview,
-        onCommit = onCommit,
-        onCancel = onCancel,
-        stops = target.stops,
-        label = target.label
-    )
-}
-
-/** 테이프 색 직접 고르기. `적용`을 눌러야 바뀌고 취소·뒤로가기·바깥 누르기는 원래 색을 지킨다. */
-@Composable
-private fun MaskingTapeColorPickerDialog(
-    title: String,
-    initialColorArgb: Long,
-    enabled: Boolean,
-    previewTape: (Long) -> MaskingTapeItem,
-    onDismiss: () -> Unit,
-    onApply: (Long) -> Unit
-) {
-    var colorArgb by remember { mutableStateOf(initialColorArgb) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = PaperSurface,
-        titleContentColor = InkPrimary,
-        textContentColor = InkPrimary,
-        shape = RectangleShape,
-        title = {
-            Text(
-                text = title,
-                color = InkPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
-            Column {
-                MaskingTapeContent(
-                    tape = previewTape(colorArgb),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(40.dp)
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f, fill = false)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    PostcardCustomColorPicker(
-                        selectedColorArgb = colorArgb,
-                        enabled = enabled,
-                        onColorSelected = { colorArgb = it }
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onApply(colorArgb) }) {
-                Text(
-                    text = "적용",
                     color = SunsetGold,
                     fontWeight = FontWeight.Bold
                 )

@@ -51,20 +51,21 @@ class DoodleInkGradientBarTest {
         assertTrue("기본 검정은 맨 왼쪽", abs(doodleInkPositionFor(0xFF252525L)) < 0.01f)
     }
 
+    // 160일차: 낙서 잉크 선택은 잉크 바 대신 공통 색 견본집(팬덱)이다. 바 계산 함수(위 테스트)는 남아 있지만
+    // 패널은 견본집 하나로 고르고, 견본을 누를 때 한 번만 기존 경로(onColorSelected)로 확정한다.
     @Test
-    fun panel_commitsInkOnlyWhenReleased() {
+    fun panel_picksInkFromFanDeckAndCommitsOnce() {
         val panel = readStructureTestSource(
             listOf(
                 "src/main/java/com/postcardmemory/ui/detail/DoodleDetailScreen.kt",
                 "app/src/main/java/com/postcardmemory/ui/detail/DoodleDetailScreen.kt"
             )
         )
-        assertTrue(panel.contains("DoodleInkGradientBar("))
+        assertFalse("잉크 바는 패널에서 빠짐", panel.contains("DoodleInkGradientBar("))
         assertFalse("동그라미 견본 제거", panel.contains("sealInkColors"))
-        val change = panel.substringAfter("onPositionChange = { p ->").substringBefore("}")
-        assertFalse("끄는 동안은 확정하지 않음", change.contains("onColorSelected"))
-        val commit = panel.substringAfter("onPositionCommitted = { p ->").substringBefore("}")
-        assertTrue("손을 뗄 때 확정", commit.contains("onColorSelected(doodleInkColorAt(p))"))
-        assertTrue("굵기 견본은 끄는 중 색을 따라감", panel.contains("selectedColorArgb = shownInkArgb"))
+        val deck = panel.substringAfter("ColorFanDeckButton(").substringBefore("\n            )")
+        assertTrue("고른 색은 기존 확정 경로로", deck.contains("onColorSelected = onColorSelected"))
+        assertTrue("연필(흑연 고정)일 때는 잠김", deck.contains("colorSelectionEnabled"))
+        assertTrue("굵기 견본은 지금 잉크를 따라감", panel.contains("selectedColorArgb = shownInkArgb"))
     }
 }

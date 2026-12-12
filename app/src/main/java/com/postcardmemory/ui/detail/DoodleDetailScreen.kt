@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -32,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
+import com.postcardmemory.ui.fandeck.ColorFanDeckButton
 import com.postcardmemory.ui.theme.GalleryDangerRed
 import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.SunsetGold
@@ -78,10 +80,19 @@ fun DoodlePanel(
             horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // 160일차: 잉크 바 대신 접힌 색 견본집(팬덱). 펜·점선펜·색연필·형광펜이 같은 잉크색 하나를
+            // 같이 쓰고(기존 그대로), 연필은 흑연색 고정이라 견본집이 잠긴다. 고를 때마다 기존 경로로 확정한다.
+            ColorFanDeckButton(
+                colorArgb = doodleColorArgb,
+                label = "잉크",
+                enabled = enabled && colorSelectionEnabled,
+                onColorSelected = onColorSelected
+            )
+            if (!pickToolHintVisible) Spacer(modifier = Modifier.weight(1f))
             if (pickToolHintVisible) {
                 Text(
                     text = "필기구를 하나 집어 봐",
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
                     color = GraphiteAccent,
                     fontSize = 13.sp
                 )
@@ -104,28 +115,8 @@ fun DoodlePanel(
             )
         }
 
-        // 153일차 QA: "색상" 라벨을 빼고 색 선택을 위로 올려, 스크롤 없이 굵기까지 보이게 한다.
-        // 색은 동그라미 견본 대신 가로 잉크 그라데이션 바(연속 선택). 끄는 동안은 손잡이·굵기
-        // 견본만 바뀌고, 손을 뗄 때 한 번 확정해 작업대 필기구를 다시 칠한다. 연필 선택 시
-        // 바가 흐려지는 것으로 흑연색 고정을 알린다.
-        Spacer(modifier = Modifier.height(2.dp))
-
-        var inkPosition by remember { mutableStateOf(doodleInkPositionFor(doodleColorArgb)) }
-        var draggingInkArgb by remember { mutableStateOf<Long?>(null) }
-        val shownInkArgb = draggingInkArgb ?: doodleColorArgb
-        DoodleInkGradientBar(
-            position = inkPosition,
-            enabled = enabled && colorSelectionEnabled,
-            onPositionChange = { p ->
-                inkPosition = p
-                draggingInkArgb = doodleInkColorAt(p)
-            },
-            onPositionCommitted = { p ->
-                inkPosition = p
-                draggingInkArgb = null
-                onColorSelected(doodleInkColorAt(p))
-            }
-        )
+        // 153일차 QA 이후 색 선택 줄은 160일차에 위 줄의 색 견본집으로 합쳤다(그 줄 자리를 남기지 않는다).
+        val shownInkArgb = doodleColorArgb
 
         Spacer(modifier = Modifier.height(10.dp))
 

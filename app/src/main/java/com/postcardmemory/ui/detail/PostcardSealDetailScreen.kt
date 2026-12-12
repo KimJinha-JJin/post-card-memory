@@ -44,6 +44,7 @@ import com.postcardmemory.ui.components.EditorQuietHint
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.components.SealPreviewContent
+import com.postcardmemory.ui.fandeck.ColorFanDeckRow
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
 import com.postcardmemory.ui.theme.GraphiteAccent
@@ -364,69 +365,15 @@ private fun SealDesignDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Text(
-                    text = "잉크 색상",
-                    color = BrutalBlack,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
+                // 160일차: 5색 동그라미 대신 공통 색 견본집(팬덱). 5색 제한은 철회됐고 어떤 색이든 고를 수 있다.
+                // 고른 색은 이 창의 초안(colorArgbDraft)에만 담기고, 기존처럼 `적용`/`찍기`로 확정한다.
+                ColorFanDeckRow(
+                    title = "잉크 색상",
+                    colorArgb = colorArgbDraft,
+                    enabled = enabled,
+                    onColorSelected = { colorArgbDraft = it },
+                    previewThroughSelection = true
                 )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    sealSelectableInkColors.forEach { inkColor ->
-                        val inkArgb =
-                            inkColor.toArgb().toLong() and 0xFFFFFFFFL
-                        val isColorSelected =
-                            colorArgbDraft == inkArgb
-
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center,
-                            modifier = Modifier
-                                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
-                                .clickable(enabled = enabled) {
-                                    colorArgbDraft = inkArgb
-                                }
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(30.dp)
-                                    .background(
-                                        color = inkColor,
-                                        shape = CircleShape
-                                    )
-                                    .border(
-                                        width = 1.dp,
-                                        color = BrutalBlack.copy(alpha = 0.35f),
-                                        shape = CircleShape
-                                    )
-                            )
-
-                            Spacer(modifier = Modifier.height(4.dp))
-
-                            Box(
-                                modifier = Modifier
-                                    .size(5.dp)
-                                    .background(
-                                        color =
-                                            if (isColorSelected) {
-                                                SunsetGold
-                                            } else {
-                                                Color.Transparent
-                                            },
-                                        shape = CircleShape
-                                    )
-                            )
-                        }
-                    }
-                }
 
                 if (onRestorePosition != null && isOutOfBounds) {
                     Spacer(modifier = Modifier.height(16.dp))

@@ -42,7 +42,7 @@ import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.components.LABEL_STICKER_BASE_FONT_SIZE_SP
 import com.postcardmemory.ui.components.LabelStickerContent
-import com.postcardmemory.ui.components.PostcardCustomColorPicker
+import com.postcardmemory.ui.fandeck.ColorFanDeckRow
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
 import com.postcardmemory.ui.theme.GraphiteAccent
@@ -294,17 +294,33 @@ private fun LabelTapeStyleRow(
     selectedStyle: LabelTapeStyle,
     customTapeColorArgb: Long?,
     enabled: Boolean,
-    onCustomColorSelected: (Long) -> Unit
+    onTapeChanged: (style: LabelTapeStyle, customTapeColorArgb: Long?) -> Unit
 ) {
-    PostcardCustomColorPicker(
-        selectedColorArgb =
+    // 160일차: HSV 피커 대신 공통 색 견본집(팬덱). 견본을 고르면 기존과 같이 CUSTOM + 정확한 ARGB.
+    // 다만 창을 열 때의 테이프 색과 같은 색(표지의 "처음" 포함)을 다시 고르면, 프리셋 라벨이
+    // CUSTOM으로 바뀌어 가장자리 표현이 달라지지 않게 창을 열 때의 스타일 그대로 되돌린다.
+    val initialStyle = remember { selectedStyle }
+    val initialCustom = remember { customTapeColorArgb }
+    val initialBase = remember {
+        labelTapePalette(style = initialStyle, customTapeColorArgb = initialCustom).baseColorArgb
+    }
+    ColorFanDeckRow(
+        title = "테이프 색",
+        colorArgb =
             labelTapePalette(
                 style = selectedStyle,
                 customTapeColorArgb = customTapeColorArgb
             ).baseColorArgb,
         enabled = enabled,
-        onColorSelected = onCustomColorSelected,
-        modifier = Modifier.fillMaxWidth()
+        initialColorArgb = initialBase,
+        onColorSelected = { argb ->
+            if (argb == initialBase) {
+                onTapeChanged(initialStyle, initialCustom)
+            } else {
+                onTapeChanged(LabelTapeStyle.CUSTOM, argb)
+            }
+        },
+        previewThroughSelection = true
     )
 }
 
@@ -411,22 +427,13 @@ private fun LabelStickerCreateDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Text(
-                    text = "테이프 색",
-                    color = BrutalBlack,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
                 LabelTapeStyleRow(
                     selectedStyle = selectedStyle,
                     customTapeColorArgb = customTapeColorArgb,
                     enabled = true,
-                    onCustomColorSelected = { colorArgb ->
-                        selectedStyle = LabelTapeStyle.CUSTOM
-                        customTapeColorArgb = colorArgb
+                    onTapeChanged = { style, custom ->
+                        selectedStyle = style
+                        customTapeColorArgb = custom
                     }
                 )
             }
@@ -558,22 +565,13 @@ private fun LabelStickerEditDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
-                Text(
-                    text = "테이프 색",
-                    color = BrutalBlack,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
                 LabelTapeStyleRow(
                     selectedStyle = styleDraft,
                     customTapeColorArgb = customTapeColorArgbDraft,
                     enabled = enabled,
-                    onCustomColorSelected = { colorArgb ->
-                        styleDraft = LabelTapeStyle.CUSTOM
-                        customTapeColorArgbDraft = colorArgb
+                    onTapeChanged = { style, custom ->
+                        styleDraft = style
+                        customTapeColorArgbDraft = custom
                     }
                 )
             }

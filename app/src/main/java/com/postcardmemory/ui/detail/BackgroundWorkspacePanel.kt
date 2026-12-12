@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.ui.fandeck.ColorFanDeckButton
 import com.postcardmemory.ui.theme.InkSecondary
 import com.postcardmemory.utils.HandDrawnPatternCodec
 import com.postcardmemory.utils.HandDrawnPatternLayerCache
@@ -124,7 +125,6 @@ internal fun BackgroundWorkspacePanel(
     onPreviewColor: (Long) -> Unit,
     onCommitColor: (Long) -> Unit,
     onCancelPreview: () -> Unit,
-    onOpenColorDialog: () -> Unit,
     onExtractPhotoColors: () -> Unit,
     onUndo: () -> Unit,
     onRedo: () -> Unit,
@@ -132,6 +132,7 @@ internal fun BackgroundWorkspacePanel(
     onPreviewDensityPercent: (Int) -> Unit,
     onCommitDensityPercent: (Int) -> Unit,
     modifier: Modifier = Modifier,
+    colorPickerEnabled: Boolean = enabled,
     // 157일차 I: 손그림 무늬. selectedPatternKey는 확정 무늬 저장값 그대로(기본 무늬 이름 또는 HAND:<해시>).
     selectedPatternKey: String = selectedPattern.name,
     handDrawnPatterns: Map<String, ResolvedHandDrawnPattern> = emptyMap(),
@@ -144,45 +145,23 @@ internal fun BackgroundWorkspacePanel(
     onDismissHandDrawnNotice: () -> Unit = {}
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            BackgroundColorGradientBar(
-                colorArgb = displayColorArgb,
-                enabled = enabled,
-                onPreview = onPreviewColor,
-                onCommit = onCommitColor,
-                onCancel = onCancelPreview,
-                modifier = Modifier.weight(1f)
-            )
-            // 칩 자리는 늘 비워 둔다 — 칩이 생기고 사라져도 바 길이와 터치 좌표가 바뀌지 않는다.
-            Box(
-                modifier = Modifier.width(ChipSlotWidth),
-                contentAlignment = Alignment.Center
-            ) {
-                if (backgroundGradientPositionFor(displayColorArgb) == null) {
-                    Box(
-                        modifier = Modifier
-                            .size(ChipSize)
-                            .background(Color(displayColorArgb), RectangleShape)
-                            .border(1.dp, BrutalBlack.copy(alpha = 0.45f), RectangleShape)
-                            .semantics { contentDescription = "지금 배경색, 색 바에 없는 색" }
-                    )
-                }
-            }
-            PalettePlusButton(
-                contentDescription = "직접 색상 고르기",
-                enabled = enabled,
-                onClick = onOpenColorDialog
-            )
-        }
-
         val extracting = photoColorExtractionState is PhotoColorExtractionState.Extracting
         Row(
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // 160일차: 색 바·직접 고르기 자리를 접힌 색 견본집(팬덱) 하나로 바꿨다. 견본을 누를 때마다
+            // 기존과 같은 확정 경로(commitBackgroundColor = 저장 + 되돌리기 한 칸), 자유색 창 조절 중에는
+            // 저장하지 않는 미리보기 경로만 쓴다.
+            ColorFanDeckButton(
+                colorArgb = displayColorArgb,
+                label = "배경색",
+                enabled = colorPickerEnabled,
+                onColorSelected = onCommitColor,
+                onFreePreview = onPreviewColor,
+                onFreePreviewEnd = onCancelPreview
+            )
+            Spacer(modifier = Modifier.width(8.dp))
             Box(
                 modifier = Modifier
                     .weight(1f)

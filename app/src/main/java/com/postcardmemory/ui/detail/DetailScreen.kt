@@ -174,7 +174,6 @@ import com.postcardmemory.ui.components.PostcardBackFaceContent
 import com.postcardmemory.ui.components.PostcardBackExportCapture
 import com.postcardmemory.data.Postcard
 import androidx.compose.ui.platform.LocalFocusManager
-import com.postcardmemory.ui.components.PostcardCustomColorPicker
 import com.postcardmemory.ui.components.PostcardDateFormat
 import com.postcardmemory.ui.components.PostcardLayoutPicker
 import com.postcardmemory.ui.components.MaskingTapeContent
@@ -1774,10 +1773,6 @@ fun DetailScreen(
     }
     val context = LocalContext.current
 
-    var showCustomColorDialog by rememberSaveable {
-        mutableStateOf(false)
-    }
-
     val customizationPagerState = rememberPagerState(
         pageCount = { 7 }
     )
@@ -2451,7 +2446,7 @@ fun DetailScreen(
     val latestControlsEnabled by rememberUpdatedState(controlsEnabled)
 
     /**
-     * 배경색 HSV 피커(PostcardCustomColorPicker) 전용 — controlsEnabled에서
+     * 배경색 선택(160일차부터 색 견본집 팬덱, 이전 HSV 피커) 전용 — controlsEnabled에서
      * backgroundUpdateState 조건만 뺀 값. updateBackgroundColor()는 HSV
      * 드래그 프레임마다 즉시 호출돼 backgroundUpdateState를 Saving→Success로
      * 매우 빠르게 반복 전환시키므로, controlsEnabled를 그대로 이 피커의
@@ -5179,10 +5174,11 @@ fun DetailScreen(
                         canUndo = canUndoBackground,
                         canRedo = canRedoBackground,
                         enabled = controlsEnabled,
+                        // 160일차: 견본을 연달아 눌러 비교할 때 자기 저장 상태로 견본집이 잠기지 않게(57일차 같은 이유).
+                        colorPickerEnabled = backgroundColorPickerEnabled,
                         onPreviewColor = viewModel::previewBackgroundColor,
                         onCommitColor = viewModel::commitBackgroundColor,
                         onCancelPreview = viewModel::cancelBackgroundPreview,
-                        onOpenColorDialog = { showCustomColorDialog = true },
                         onExtractPhotoColors = viewModel::extractBackgroundColorsFromPhoto,
                         onUndo = viewModel::undoBackgroundChange,
                         onRedo = viewModel::redoBackgroundChange,
@@ -6319,48 +6315,6 @@ fun DetailScreen(
                 onClose = {
                     letterWriteOpen = false
                     viewModel.resetMessageSaveState()
-                }
-            )
-        }
-    }
-
-    if (showCustomColorDialog) {
-        // 156일차: 창을 한 번 열었다 닫는 동안의 색 변경은 배경 되돌리기 기록 하나로 묶는다.
-        DisposableEffect(Unit) {
-            viewModel.beginBackgroundColorDialog()
-            onDispose { viewModel.endBackgroundColorDialog() }
-        }
-        postcard?.let { pc ->
-            AlertDialog(
-                onDismissRequest = {
-                    showCustomColorDialog = false
-                },
-                containerColor = PaperSurface,
-                titleContentColor = InkPrimary,
-                textContentColor = InkPrimary,
-                shape = RectangleShape,
-                text = {
-                    PostcardCustomColorPicker(
-                        selectedColorArgb = pc.backgroundColorArgb,
-                        enabled = backgroundColorPickerEnabled,
-                        onColorSelected = { colorArgb ->
-                            viewModel.updateBackgroundColor(colorArgb)
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            showCustomColorDialog = false
-                        }
-                    ) {
-                        Text(
-                            text = "닫기",
-                            color = SunsetGold,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
                 }
             )
         }

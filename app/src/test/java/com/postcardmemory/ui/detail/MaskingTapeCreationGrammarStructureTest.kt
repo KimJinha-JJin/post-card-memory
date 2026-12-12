@@ -55,11 +55,10 @@ class MaskingTapeCreationGrammarStructureTest {
         assertTrue(panelText.contains("MaskingTapePatternKind.entries"))
         assertTrue(panelText.contains("MaskingTapeCustomColorTarget.BASE"))
         assertTrue(panelText.contains("MaskingTapeCustomColorTarget.PATTERN"))
-        assertTrue(panelText.contains("PostcardCustomColorPicker("))
-        // 159일차: 두 색 바를 함께 보여 주고, 직접 고르기는 취소할 수 있는 별도 창이다.
-        val custom=panelText.substringAfter("private fun MaskingTapeCustomCreateDialog(").substringBefore("private fun MaskingTapeColorSection(")
-        assertEquals(2,Regex("""MaskingTapeColorSection\(""").findAll(custom).count())
-        assertFalse(custom.contains("PostcardCustomColorPicker("))
+        // 160일차: 두 색 줄은 공통 색 견본집(팬덱) 두 개이고, 예전 HSV 직접 고르기 창은 없다.
+        val custom=panelText.substringAfter("private fun MaskingTapeCustomCreateDialog(").substringBefore("private fun MaskingTapeEditDialog(")
+        assertEquals(2,Regex("""ColorFanDeckRow\(""").findAll(custom).count())
+        assertFalse(panelText.contains("PostcardCustomColorPicker("))
         assertTrue("미리보기는 스크롤 밖",custom.indexOf("MaskingTapeContent(")<custom.indexOf("verticalScroll("))
         assertTrue(custom.contains("\"다음\""))
     }
