@@ -40,7 +40,7 @@ import com.postcardmemory.ui.components.EditorFlatPresetTile
 import com.postcardmemory.ui.components.EditorQuietHint
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
-import com.postcardmemory.ui.components.PostcardCustomColorPicker
+import com.postcardmemory.ui.fandeck.ColorFanDeckRow
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
 import com.postcardmemory.ui.theme.GraphiteAccent
@@ -279,20 +279,13 @@ private fun TextStickerColorPickerSection(
     enabled: Boolean,
     onColorSelected: (Long) -> Unit
 ) {
-    Text(
-        text = title,
-        color = BrutalBlack,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold
-    )
-
-    Spacer(modifier = Modifier.height(8.dp))
-
-    PostcardCustomColorPicker(
-        selectedColorArgb = selectedColorArgb,
+    // 160일차: HSV 피커 대신 공통 색 견본집(팬덱). 고른 정확한 ARGB를 이 창의 초안으로 넘기는 것은 그대로다.
+    ColorFanDeckRow(
+        title = title,
+        colorArgb = selectedColorArgb,
         enabled = enabled,
         onColorSelected = onColorSelected,
-        modifier = Modifier.fillMaxWidth()
+        previewThroughSelection = true
     )
 }
 

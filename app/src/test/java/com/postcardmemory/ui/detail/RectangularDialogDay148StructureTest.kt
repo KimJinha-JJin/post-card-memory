@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * 148일차: 초기 디자인의 둥근 대화창·입력칸을 직각(RectangleShape)으로 정비한 범위를 구조로 지킨다.
  *
- * - 꾸미기 대화창 10곳과 그 안의 입력칸 5개, 글귀 작성 창(158일차 교체), 테이프 색 줄·색 고르기 창(159일차 교체), 도장 미리보기 판
+ * - 꾸미기 대화창과 그 안의 입력칸 5개, 글귀 작성 창(158일차 교체), 도장 미리보기 판, 색 견본집(160일차 교체)
  * - 스티커 통 빼기 확인창(Material 기본 28dp였음)
  * - 엽서 삭제·미래로 보내기 확인창: 직각 + 종이색 바탕 + 잉크 글자, 삭제 버튼 위험색 유지
  *
@@ -53,9 +53,7 @@ class RectangularDialogDay148StructureTest {
         assertSquare("테이프 기본 디자인 생성 창", slice(tape, "private fun MaskingTapePresetCreateDialog("), 1)
         assertSquare("테이프 커스텀 생성 창", slice(tape, "private fun MaskingTapeCustomCreateDialog("), 1)
         assertSquare("테이프 편집 창", slice(tape, "private fun MaskingTapeEditDialog("), 1)
-        // 159일차: 색 대상 토글이 바탕색·무늬색 줄로 바뀌고 직접 고르기 창이 따로 생겼다.
-        assertSquare("테이프 색 줄", slice(tape, "private fun MaskingTapeColorSection("), 0)
-        assertSquare("테이프 색 직접 고르기 창", slice(tape, "private fun MaskingTapeColorPickerDialog("), 1)
+        // 160일차: 테이프 색 줄·직접 고르기 창은 공통 색 견본집(팬덱)으로 바뀌었다(아래에서 견본집 전체를 확인).
 
         val seal = read("ui/detail/PostcardSealDetailScreen.kt")
         assertSquare("도장 디자인 창·미리보기 판", slice(seal, "private fun SealDesignDialog("), 2)
@@ -66,11 +64,10 @@ class RectangularDialogDay148StructureTest {
             slice(read("ui/detail/LetterWriteDialog.kt"), "internal fun LetterWriteFrame("),
             4
         )
-        assertSquare(
-            "배경 직접 고르기 창",
-            slice(detail, "if (showCustomColorDialog) {", "if (showDeleteDialog) {"),
-            1
-        )
+        // 160일차: 배경 직접 고르기 창은 색 견본집으로 바뀌었다. 견본집(견본지·자유색 창)에는 둥근 모서리가 없다.
+        assertFalse("배경 HSV 창이 남아 있으면 안 됨", detail.contains("if (showCustomColorDialog) {"))
+        val fanDeck = read("ui/fandeck/ColorFanDeck.kt")
+        assertFalse("색 견본집: 둥근 모서리 없음", fanDeck.contains("RoundedCornerShape") || fanDeck.contains("CircleShape"))
     }
 
     @Test

@@ -93,25 +93,23 @@ class BackgroundPatternFlatBoxRemovalStructureTest {
         )
     }
 
+    // 160일차: 배경 "직접 고르기" HSV 창은 색 견본집(팬덱)으로 바뀌었다. 패널 안에 색 선택기를 펼치지 않고
+    // (견본집은 화면 위 별도 층에 펼쳐진다) 예전 HSV 창도 남지 않는다는 56일차 보호 의도를 새 구조로 유지한다.
     @Test
-    fun customColorDialog_hostsPickerInsideAlertDialog() {
-        val dialogGateIndex =
-            detailScreenText.indexOf("if (showCustomColorDialog) {")
+    fun backgroundColor_usesFanDeckOverlayInsteadOfInlinePicker() {
         assertTrue(
-            "showCustomColorDialog 게이트를 찾지 못함",
-            dialogGateIndex >= 0
+            "배경 패널은 공통 색 견본집(ColorFanDeckButton)으로 색을 골라야 함",
+            panelText.contains("ColorFanDeckButton(")
         )
-        val pickerCallIndex =
-            detailScreenText.indexOf("PostcardCustomColorPicker(", dialogGateIndex)
-        assertTrue(
-            "showCustomColorDialog 게이트 안에서 PostcardCustomColorPicker 호출을 찾지 못함",
-            pickerCallIndex > dialogGateIndex
+        assertFalse(
+            "예전 배경 HSV 창 게이트가 남아 있으면 안 됨",
+            detailScreenText.contains("showCustomColorDialog")
         )
-        val betweenGateAndPicker =
-            detailScreenText.substring(dialogGateIndex, pickerCallIndex)
-        assertTrue(
-            "게이트와 picker 호출 사이에 AlertDialog가 있어야 함(별도 Dialog로 이동)",
-            betweenGateAndPicker.contains("AlertDialog(")
+        assertFalse(
+            "배경 패널에 연속 색 바를 다시 펼치면 안 됨",
+            Regex("""(?<!fun )BackgroundColorGradientBar\(""").containsMatchIn(
+                panelText.substring(0, panelText.indexOf("internal fun BackgroundColorGradientBar("))
+            )
         )
     }
 }

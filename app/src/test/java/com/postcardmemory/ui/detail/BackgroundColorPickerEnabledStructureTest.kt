@@ -58,30 +58,37 @@ class BackgroundColorPickerEnabledStructureTest {
         )
     }
 
+    // 160일차: 배경색 선택은 배경 패널 안 색 견본집(팬덱)으로 바뀌었다. 견본을 연달아 눌러 비교할 때도
+    // 같은 자기참조 루프(저장 중 → 견본집 잠김)가 생기지 않게, 패널 호출부가 전용 값을 넘기고
+    // 패널은 그 값을 견본집에 넘겨야 한다.
     @Test
     fun backgroundColorPicker_callSiteUsesDedicatedEnabledValue() {
-        val callIndex =
-            detailScreenText.indexOf("PostcardCustomColorPicker(")
+        val callIndex = detailScreenText.indexOf("BackgroundWorkspacePanel(")
+        assertTrue("BackgroundWorkspacePanel 호출부를 찾지 못함", callIndex >= 0)
+        val callArgsEnd = detailScreenText.indexOf("onPreviewColor", callIndex)
+        assertTrue("호출부의 onPreviewColor를 찾지 못함", callArgsEnd > callIndex)
+        val callArgs = detailScreenText.substring(callIndex, callArgsEnd)
         assertTrue(
-            "PostcardCustomColorPicker 호출부를 찾지 못함",
-            callIndex >= 0
+            "배경 색 견본집은 backgroundColorPickerEnabled를 써야 함",
+            callArgs.contains("colorPickerEnabled = backgroundColorPickerEnabled")
         )
-        val callArgsEnd =
-            detailScreenText.indexOf("onColorSelected", callIndex)
-        assertTrue(
-            "PostcardCustomColorPicker 호출부의 onColorSelected를 찾지 못함",
-            callArgsEnd > callIndex
-        )
-        val callArgs =
-            detailScreenText.substring(callIndex, callArgsEnd)
 
+        val panelText = readStructureTestSource(
+            listOf(
+                "src/main/java/com/postcardmemory/ui/detail/BackgroundWorkspacePanel.kt",
+                "app/src/main/java/com/postcardmemory/ui/detail/BackgroundWorkspacePanel.kt"
+            )
+        )
+        val deckIndex = panelText.indexOf("ColorFanDeckButton(")
+        assertTrue("배경 패널의 색 견본집을 찾지 못함", deckIndex >= 0)
+        val deckArgs = panelText.substring(deckIndex, panelText.indexOf(")", panelText.indexOf("onFreePreviewEnd", deckIndex)))
         assertTrue(
-            "배경색 다이얼로그의 PostcardCustomColorPicker는 backgroundColorPickerEnabled를 써야 함",
-            callArgs.contains("enabled = backgroundColorPickerEnabled")
+            "색 견본집은 colorPickerEnabled로 잠겨야 함",
+            deckArgs.contains("enabled = colorPickerEnabled")
         )
         assertFalse(
-            "controlsEnabled(backgroundUpdateState 포함)를 다시 직접 넘기면 안 됨",
-            Regex("""enabled\s*=\s*controlsEnabled\s*,""").containsMatchIn(callArgs)
+            "controlsEnabled(backgroundUpdateState 포함)를 견본집에 직접 넘기면 안 됨",
+            Regex("""enabled\s*=\s*(controlsEnabled|enabled)\s*,""").containsMatchIn(deckArgs)
         )
     }
 }
