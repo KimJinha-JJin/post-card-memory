@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 162일차 도장·인주 조작감 실험실: 디버그 빌드에만 합쳐진다. 런처 아이콘 없음.
+     실행: adb shell am start -n com.postcardmemory/.ui.lab.StampFeelLabActivity -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <activity
+            android:name=".ui.lab.StampFeelLabActivity"
+            android:exported="true"
+            android:label="도장 조작감 실험실"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.PostCardMemory" />
+    </application>
+</manifest>
