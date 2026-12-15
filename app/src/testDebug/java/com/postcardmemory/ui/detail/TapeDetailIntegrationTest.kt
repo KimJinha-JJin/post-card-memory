@@ -249,6 +249,52 @@ class TapeDetailIntegrationTest {
         await("대화창 닫힘"){ShadowDialog.getLatestDialog()?.isShowing!=true}
         click("테이프 만들기");click("직접 디자인",ui());assertEquals(baseStart,hex("바탕색",ui()));click("취소",ui())
     }
+    /** 163일차: 실제 편집 화면(상태바·3버튼을 뺀 384×750dp)에서 스크롤 없이 도장 8종이 보이고, 인주를 묻힌 도장을 엽서로 끌어 찍는다. */
+    @Test fun actualDetailScreenInkedStampIsDraggedOntoThePostcard(){width=384;height=750;screen {
+        click("도장 편집");await("작업대"){nodes().any {description(it)=="강아지 미니 도장"}}
+        repeat(10){tick()}
+        val out=File(if(File("src/main").exists())"build" else "app/build","reports/inkpad-bench-day163").apply {mkdirs()}
+        fun shot(name:String){Bitmap.createBitmap(width,height,Bitmap.Config.ARGB_8888).also {root.draw(Canvas(it));File(out,"$name.png").outputStream().use {o->it.compress(Bitmap.CompressFormat.PNG,100,o)}}}
+        shot("detail-rest")
+        (SealType.entries.filterNot {it.isMiniStamp}.map {it.label}+"잉크 색상").forEach {name->
+            val b=nodes().first {text(it)==name}.let {n->androidx.compose.ui.geometry.Rect(n.positionInRoot,androidx.compose.ui.geometry.Size(n.size.width.toFloat(),n.size.height.toFloat()))}
+            assertTrue("스크롤 없이 보여야 함: $name $b",b.bottom<=height && b.right<=width)
+        }
+        click("하트 미니 도장");await("든 상태"){nodes().any {text(it)=="도장 찍기"}}
+        repeat(3){tick()};shot("detail-ready")
+        assertTrue("들기만 해서는 엽서가 그대로",vm.photoSeals.value.isEmpty())
+        // 인주통 위에 떠 있는 도장 몸체를 실제 손가락 이벤트로 끈다
+        val hint=nodes().first {text(it)=="엽서로 끌어서 찍어봐."}
+        val stage=com.postcardmemory.ui.detail.inkpad.fitMiniBenchStage(0.92f*width,1f)
+        val benchLeft=hint.positionInRoot.x+hint.size.width+10f-stage.width;val benchTop=hint.positionInRoot.y+hint.size.height+10f-stage.height
+        val body=com.postcardmemory.ui.detail.inkpad.stampImageBounds(stage,com.postcardmemory.ui.detail.inkpad.inkpadPressPos(com.postcardmemory.ui.detail.inkpad.MINI_BENCH_PAD_POS,null))
+        val from=androidx.compose.ui.geometry.Offset(benchLeft+body.center.x,benchTop+body.center.y)
+        fun drag(toX:Float,toY:Float,name:String?){
+            val t0=SystemClock.uptimeMillis();var t=0L
+            fun ev(a:Int,x:Float,y:Float){MotionEvent.obtain(t0,t0+t,a,x,y,0).also {root.dispatchTouchEvent(it);it.recycle()};t+=16;tick()}
+            ev(MotionEvent.ACTION_DOWN,from.x,from.y)
+            for(k in 1..10)ev(MotionEvent.ACTION_MOVE,from.x+(toX-from.x)*k/10f,from.y+(toY-from.y)*k/10f)
+            repeat(12){tick()}
+            if(name!=null)shot(name)
+            assertTrue("손을 떼기 전에는 찍히지 않는다",vm.photoSeals.value.isEmpty())
+            ev(MotionEvent.ACTION_UP,toX,toY)
+        }
+        drag(from.x+60f,from.y+30f,"drag-outside");repeat(40){tick()}
+        assertTrue("엽서 밖에서 놓으면 찍지 않는다",vm.photoSeals.value.isEmpty());assertTrue(nodes().any {text(it)=="도장 찍기"})
+        drag(150f,290f,"drag-over-postcard")
+        await("닿는 순간 찍힘"){vm.photoSeals.value.isNotEmpty()}
+        repeat(60){tick()};shot("drag-done")
+        val seal=vm.photoSeals.value.single()
+        assertEquals(SealType.HEART,seal.type);assertEquals(0xFF252525L,seal.colorArgb);assertEquals(SealType.HEART.defaultScale,seal.scale,0f)
+        assertFalse("한 번 찍으면 도장을 내려놓는다",nodes().any {text(it)=="도장 찍기"})
+        assertTrue("찍은 도장이 골라져 있다",nodes().any {text(it)=="편집"})
+        // 큰 소인은 기존 방식: 고르면 바로 십자, `도장 찍기`로 손이 찍는다
+        val all=nodes();val tile=all.take(all.indexOfFirst {text(it)=="원형 소인"}).last {it.config.getOrNull(SemanticsActions.OnClick)!=null}
+        assertTrue(tile.config[SemanticsActions.OnClick].action!!());await("큰 소인 조준"){nodes().any {text(it)=="도장 찍기"}}
+        click("도장 찍기");await("큰 소인 찍힘"){vm.photoSeals.value.size==2};repeat(60){tick()}
+        assertEquals(SealType.CIRCLE_POSTMARK,vm.photoSeals.value.last().type);assertEquals(2,vm.photoSeals.value.size)
+        assertTrue(ShadowDialog.getLatestDialog()?.isShowing!=true)
+    }}
     private fun verifyCreationStashAndAccessibleReorder() {
         repeat(2){
             click("테이프 만들기");click("직접 디자인",dialog());click("다음",dialog());click("상자에 담기",dialog());click("담기",dialog())

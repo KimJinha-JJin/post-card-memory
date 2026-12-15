@@ -104,21 +104,13 @@ class DialogPreviewFlatContainerStructureTest {
 
     @Test
     fun sealPreview_keepsFunctionalContrastBackgroundForLegacyWhiteInk() {
-        val prefix = previewPrefix(
-            source = sealSource,
-            functionName = "SealDesignDialog",
-            previewCall = "SealPreviewContent"
-        )
-
+        // 163일차: 도장 창이 없어지고 패널에 펼쳐졌다. 고르는 줄과 찍은 도장 목록이 같은 대비 배경을 쓴다.
         assertTrue(
-            "저장된 흰 잉크 도장을 볼 수 있게 조건부 대비 배경을 유지해야 함",
-            prefix.contains(
-                "color = if (isDraftWhiteInk) NeutralLight else Color.Transparent"
-            )
+            "흰 잉크 도장을 볼 수 있게 조건부 대비 배경을 유지해야 함",
+            sealSource.contains("return if (isWhiteInk) NeutralLight else Color.Transparent")
         )
-        assertFalse(
-            "일반 잉크 Preview 뒤에 PaperField 장식 배경을 두면 안 됨",
-            prefix.contains("else PaperField")
-        )
+        assertTrue(sealSource.contains("backgroundColor = sealTileBackground(colorArgb)"))
+        assertTrue(sealSource.contains("backgroundColor = sealTileBackground(seal.colorArgb)"))
+        assertFalse("PaperField 장식 배경을 두면 안 됨", sealSource.contains("PaperField"))
     }
 }

@@ -148,4 +148,56 @@ class SealStampSessionTest {
         assertEquals(Offset(0f, 300f), clampStampCenter(Offset(-20f, 999f), size))
         assertEquals(Offset(150f, 10f), clampStampCenter(Offset(150f, 10f), size))
     }
+
+    private val card = IntSize(300, 400)
+
+    @Test
+    fun droppingInsideThePostcard_stampsExactlyThereOnce() {
+        val session = SealStampSession()
+        session.startAiming(SealType.HEART, ink, Offset(150f, 200f))
+        session.transformAim(zoom = 2f, rotationChange = 30f)
+        session.startDrag(Offset(100f, 700f), Offset.Zero, card)
+        assertEquals("엽서 밖에서는 십자가 그대로", Offset(150f, 200f), (session.phase as SealStampPhase.Aiming).center)
+        session.dragTo(Offset(80f, 90f), card)
+        assertEquals(Offset(80f, 90f), (session.phase as SealStampPhase.Aiming).center)
+
+        assertTrue(session.dropDrag(card))
+        assertFalse("두 번 놓이지 않는다", session.dropDrag(card))
+        assertNull(session.dragContact)
+        assertTrue((session.phase as SealStampPhase.Stamping).fromDrag)
+        val seal = session.takeContactSeal(baseSealSidePx = 50f)!!
+        val half = 50f * seal.scale / 2f
+        assertEquals(80f, seal.offset!!.x + half, 0.001f)
+        assertEquals(90f, seal.offset!!.y + half, 0.001f)
+        assertEquals("크기·각도는 잡아 둔 그대로", 30f, seal.rotationDegrees, 0.001f)
+        assertNull(session.takeContactSeal(baseSealSidePx = 50f))
+    }
+
+    @Test
+    fun droppingOutside_orCancelling_stampsNothingAndKeepsHolding() {
+        val session = SealStampSession()
+        session.startAiming(SealType.HEART, ink, Offset(150f, 200f))
+        session.startDrag(Offset(100f, 100f), Offset.Zero, card)
+        session.dragTo(Offset(100f, 401f), card)
+        assertFalse(session.dropDrag(card))
+        assertTrue("계속 들고 있다", session.isAiming)
+        session.startDrag(Offset(100f, 100f), Offset.Zero, card)
+        session.cancelDrag()
+        assertTrue(session.isAiming)
+        session.startDrag(Offset(100f, 100f), Offset.Zero, card)
+        assertTrue(session.cancelAiming())
+        assertNull("내려놓으면 끌기도 끝난다", session.dragContact)
+        session.dragTo(Offset(10f, 10f), card)
+        assertFalse(session.dropDrag(card))
+    }
+
+    @Test
+    fun changingInkWhileHolding_keepsPlaceSizeAndAngle() {
+        val session = SealStampSession()
+        session.startAiming(SealType.HEART, ink, Offset(50f, 60f))
+        session.transformAim(zoom = 1.5f, rotationChange = 10f)
+        val before = session.phase as SealStampPhase.Aiming
+        session.updateInk(0xFF112233L)
+        assertEquals(before.copy(colorArgb = 0xFF112233L), session.phase)
+    }
 }

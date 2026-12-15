@@ -164,6 +164,8 @@ import com.postcardmemory.utils.HandDrawnPatternCodec
 import com.postcardmemory.utils.HandDrawnPatternLayerCache
 import com.postcardmemory.utils.ResolvedHandDrawnPattern
 import com.postcardmemory.R
+import com.postcardmemory.ui.detail.inkpad.HELD_COVER_MM
+import com.postcardmemory.ui.detail.inkpad.MiniStampDragListener
 import com.postcardmemory.ui.bookmark.MemoryBookmarkStudio
 import com.postcardmemory.ui.bookmark.MemoryBookmarkViewModel
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
@@ -1890,6 +1892,34 @@ fun DetailScreen(
     BackHandler {
         navigateBackAfterPendingStyleSaves()
     }
+
+    // 인주를 묻힌 도장을 작업대에서 엽서로 끌어와 손을 떼면 그 자리에 찍는다.
+    val stampFingerOffset = with(LocalDensity.current) { SEAL_STAMP_FINGER_OFFSET.toPx() }
+    val stampDragListener =
+        remember(stampFingerOffset) {
+            object : MiniStampDragListener {
+                private fun contact(finger: Offset) =
+                    finger - Offset(0f, stampFingerOffset) - postcardPositionInRoot
+
+                override fun onStart(finger: Offset, foot: Offset) {
+                    val contact = contact(finger)
+                    val aim = sealStampSession.phase as? SealStampPhase.Aiming ?: return
+                    val side = baseSealPx * aim.scale
+                    val pxPerMm = heldMiniStampPxPerMm(side, stampFingerOffset / SEAL_STAMP_FINGER_OFFSET.value)
+                    val heldFoot =
+                        contact + Offset(0f, HELD_COVER_MM * pxPerMm - heldMiniStampLiftPx(side, pxPerMm))
+                    sealStampSession.startDrag(contact, foot - postcardPositionInRoot - heldFoot, postcardPreviewSize)
+                }
+
+                override fun onMove(finger: Offset) = sealStampSession.dragTo(contact(finger), postcardPreviewSize)
+
+                override fun onDrop() {
+                    sealStampSession.dropDrag(postcardPreviewSize)
+                }
+
+                override fun onCancel() = sealStampSession.cancelDrag()
+            }
+        }
 
     // 도장 탭을 벗어나거나 뒷면으로 바뀌면 조준을 접는다(도장 생성 없음).
     LaunchedEffect(
@@ -5752,8 +5782,12 @@ fun DetailScreen(
                                             }
                                         )
                                     },
-                                    onAddSeal = { type, colorArgb ->
-                                        if (photoSeals.size >= MAX_SEAL_COUNT) {
+                                    onHoldSeal = { type, colorArgb ->
+                                        val held = sealStampSession.phase as? SealStampPhase.Aiming
+                                        if (held?.type == type) {
+                                            // 든 채로 잉크색만 바꿈: 잡아 둔 자리·크기·각도는 그대로
+                                            sealStampSession.updateInk(colorArgb)
+                                        } else if (photoSeals.size >= MAX_SEAL_COUNT) {
                                             Toast.makeText(
                                                 context,
                                                 "도장은 엽서 한 장에 최대 ${MAX_SEAL_COUNT}개까지만 붙일 수 있어.",
@@ -5775,6 +5809,9 @@ fun DetailScreen(
                                         }
                                     },
                                     isStampAiming = sealStampSession.isAiming,
+                                    isStamping = sealStampSession.isStamping,
+                                    isStampDragging = sealStampSession.dragContact != null,
+                                    stampDragListener = stampDragListener,
                                     onStampSeal = {
                                         sealStampSession.beginStamp()
                                     },
@@ -6627,10 +6664,25 @@ fun DetailScreen(
         BackHandler(enabled=tapeWorkspace.pull!=null) {tapeWorkspace.invalidate()}
         // 신문지 손은 엽서 밖(화면 아래)에서 올라와야 하므로 엽서 clip 바깥,
         // 화면 전체 위에 그린다. 엽서 콘텐츠가 아니라 저장·export와 무관하다.
+        val draggedContact = sealStampSession.dragContact
+        val draggedAim = sealStampSession.phase as? SealStampPhase.Aiming
+        if (draggedContact != null && draggedAim != null) {
+            SealStampDragOverlay(
+                contact = postcardPositionInRoot - detailRootPositionInRoot + draggedContact,
+                grab = sealStampSession.dragGrab,
+                stampType = draggedAim.type,
+                stampColorArgb = draggedAim.colorArgb,
+                sealSide = SEAL_BASE_SIZE * draggedAim.scale
+            )
+        }
         val stamping = sealStampSession.phase as? SealStampPhase.Stamping
         if (stamping != null) {
             SealStampHandOverlay(
                 target = postcardPositionInRoot - detailRootPositionInRoot + stamping.aim.center,
+                stampType = stamping.aim.type,
+                stampColorArgb = stamping.aim.colorArgb,
+                sealSide = SEAL_BASE_SIZE * stamping.aim.scale,
+                fromDrag = stamping.fromDrag,
                 onContact = {
                     val newSeal =
                         sealStampSession.takeContactSeal(

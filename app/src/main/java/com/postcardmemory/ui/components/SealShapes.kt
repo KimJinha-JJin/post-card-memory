@@ -30,7 +30,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** 미니 스탬프(고양이 발바닥 등)는 벡터/Path 대신 res/drawable 이미지를 틴트해서 그린다. */
-private fun sealImageRes(type: SealType): Int? =
+internal fun sealImageRes(type: SealType): Int? =
     when (type) {
         SealType.DOG_PAW -> R.drawable.seal_dog_paw
         SealType.PIGEON_TRACK -> R.drawable.seal_pigeon_track
