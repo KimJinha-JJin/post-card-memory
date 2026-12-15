@@ -56,7 +56,9 @@ class RectangularDialogDay148StructureTest {
         // 160일차: 테이프 색 줄·직접 고르기 창은 공통 색 견본집(팬덱)으로 바뀌었다(아래에서 견본집 전체를 확인).
 
         val seal = read("ui/detail/PostcardSealDetailScreen.kt")
-        assertSquare("도장 디자인 창·미리보기 판", slice(seal, "private fun SealDesignDialog("), 2)
+        // 163일차: 도장 창은 없어지고 도장 탭에 바로 펼친다.
+        assertFalse("도장 팝업이 다시 생기면 안 됨", seal.contains("Dialog("))
+        assertFalse(seal.contains("RoundedCornerShape"))
 
         val detail = read("ui/detail/DetailScreen.kt")
         assertSquare(

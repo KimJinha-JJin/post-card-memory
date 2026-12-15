@@ -271,7 +271,9 @@ fun ColorFanDeckRow(
      * 창 안의 초안 색만 바꾸는 기능(도장·라벨·글씨 테두리)용: 자유색 창 조절 중 미리보기를 초안에 바로 넣고,
      * 취소·닫힘 때 자유색 창을 열기 직전 값으로 정확히 되돌린다. 저장 경로가 있는 기능에는 쓰지 않는다.
      */
-    previewThroughSelection: Boolean = false
+    previewThroughSelection: Boolean = false,
+    /** 다른 선택지와 한 줄에 놓을 때: 아이콘 아래 작은 제목만 두고 색값 글자는 뺀다(색값은 낭독에 남는다). */
+    compact: Boolean = false
 ) {
     val latestColor by rememberUpdatedState(colorArgb)
     val latestSelect by rememberUpdatedState(onColorSelected)
@@ -286,6 +288,22 @@ fun ColorFanDeckRow(
     val previewEnd: (() -> Unit)? = onFreePreviewEnd ?: if (previewThroughSelection) {
         { if (beforeFree[1] == 1L) { beforeFree[1] = 0L; latestSelect(beforeFree[0]) } }
     } else null
+    if (compact) {
+        Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+            ColorFanDeckButton(
+                colorArgb = colorArgb,
+                label = title,
+                enabled = enabled,
+                onColorSelected = select,
+                initialColorArgb = initialColorArgb,
+                onFreePreview = preview,
+                onFreePreviewEnd = previewEnd,
+                showHex = false
+            )
+            Text(text = title, color = InkPrimary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        return
+    }
     // 견본집은 회전축(아이콘)에서 오른쪽 위로 부채꼴로 펼쳐지므로 아이콘을 줄 왼쪽 끝에 둔다(목업 D1: 왼쪽 아래 회전축).
     Row(modifier = modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         ColorFanDeckButton(

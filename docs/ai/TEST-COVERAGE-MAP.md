@@ -1,4 +1,16 @@
-# 테스트 보호지도 — 최신 실행 결과는 맨 위 160일차 절
+# 테스트 보호지도 — 최신 실행 결과는 맨 위 163일차 절
+
+## 162~163일차 — 미니 도장 인주 작업대와 도장 탭 연결 (2026-12-15)
+
+- 최종 JVM XML **1656/1656**, **188 suites**, 실패·오류·skip 0(160일차 대비 +46). src/test 1593건/179파일 + src/testDebug 63건/8파일. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
+- 신규 `ui/detail/inkpad/MiniStampInkBenchStateTest` 14건: 인주를 다 묻힌 뒤에만 집을 수 있음, 고르기 → 이동 → 압착 1회 → 준비 → 복귀 상태 흐름, 이동 중 다른 도장을 고르면 누르지 않고 그 자리에서 되돌아감, 16ms 간격의 모든 전환·닫기 시점에서 햅틱 누락·중복·지연 없음.
+- 신규 `ui/detail/inkpad/MiniStampBenchLayoutTest` 5건: 폭 232·280·312·480dp에서 옮기는 동안까지 옆·아래 잘림 없음(위로는 그리기 여유 32dp 안)·가운데 정렬, 누르는 칸 비겹침·48dp 이상, 먼저 들어 올린 뒤 이동·옆 도장 비관통·압착 시작 자리와 연속, 그림자 방향과 받는 면 계산, 찍는 장면 도장 크기 = 작업대 크기(문양이 더 넓을 때만 커짐).
+- 신규 `ui/detail/SealPanelIntegrationTest` 4건(testDebug, 실제 `SealPickerPanel`): 팝업 없이 미니 4종은 몸체로·큰 소인 4종은 선택 줄에서 고름, 고르면 조준·다시 누르면 내려놓기·바꿔 들기·한 번 찍으면 내려놓기, 편집 초안의 취소·뒤로가기·저장과 잉크 ARGB 그대로 전달, 폭 320·384dp 실제 MotionEvent 선택, 찍는 장면에서 눌린 동안 네 문양이 도장 몸체에 가려짐(배율 0.55·1.5, 회전 0°). 검토용 그림은 `build/reports/inkpad-bench-day163/`.
+- `TapeDetailIntegrationTest` 3→4건(실제 DetailScreen): 384×750dp에서 큰 소인·잉크색까지 스크롤 없이 보임, 실제 MotionEvent로 인주 묻힌 도장을 끌어 엽서 밖에서 놓으면 무변경·안에서 놓으면 하나만 찍힘, 큰 소인은 `도장 찍기`로 찍힘, 종류·색은 고른 그대로.
+- `SealStampSessionTest` 10→13건: 끌어 놓은 자리에 한 번만 찍힘과 크기·각도 유지, 엽서 밖·취소·내려놓기는 찍지 않음, 든 채로 잉크색만 바꾸기.
+- 수정(건수 동일): `DialogPreviewFlatContainerStructureTest`(흰 잉크 대비 배경을 선택 줄·찍은 도장 목록에서 확인), `RectangularDialogDay148StructureTest`(도장 팝업이 다시 생기지 않음).
+- 디버그 실험실 `ui/lab/StampFeelModelTest` 18건·`StampFeelLabScreenTest` 1건(testDebug): 확정 H4 시간표·햅틱 계획·인주 화소 합성 계산과 실험 화면 표시. 실험실도 함께 커밋한다(사용자 결정).
+- 보호 밖(실기기 QA 필요): 실제 프레임 부드러움·진동 감각, 그림자 인상, 큰 글꼴에서의 창 높이, TalkBack 실제 낭독.
 
 ## 160일차 — 공통 색 견본집(팬덱) 본구현 (2026-12-12, 미커밋)
 
