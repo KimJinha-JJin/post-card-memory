@@ -28,7 +28,7 @@ class MiniStampInkBenchState(
     var activeIndex: Int? = null
         private set
 
-    /** 사용자가 마지막으로 고른 도장(null = 미니 도장이 아님). */
+    /** 사용자가 마지막으로 고른 도장(null = 고른 도장 없음). */
     var desiredIndex: Int? = null
         private set
 
@@ -135,13 +135,18 @@ class MiniStampInkBenchState(
         if (phase == InkBenchPhase.PRESSING) timeline.poseAt(nowMs - phaseStartMs) else null
 
     /** 작업대를 떠난 도장의 세계 좌표. */
-    fun activeWorld(benchPositions: List<FloatArray>, padPos: FloatArray, nowMs: Float): FloatArray? {
+    fun activeWorld(
+        benchPositions: List<FloatArray>,
+        padPos: FloatArray,
+        nowMs: Float,
+        liftMm: (Int) -> Float = { TRAVEL_LIFT_MM }
+    ): FloatArray? {
         val i = activeIndex ?: return null
         val bench = benchPositions[i]
         val elapsed = nowMs - phaseStartMs
         return when (phase) {
-            InkBenchPhase.TRAVEL -> inkpadTravelPos(bench, padPos, elapsed / TRAVEL_MS)
-            InkBenchPhase.RETURNING -> inkpadTravelPos(bench, padPos, 1f - elapsed / RETURN_MS)
+            InkBenchPhase.TRAVEL -> inkpadTravelPos(bench, padPos, elapsed / TRAVEL_MS, liftMm(i))
+            InkBenchPhase.RETURNING -> inkpadTravelPos(bench, padPos, 1f - elapsed / RETURN_MS, liftMm(i))
             InkBenchPhase.PRESSING -> inkpadPressPos(padPos, pose(nowMs))
             InkBenchPhase.READY -> inkpadPressPos(padPos, null)
             InkBenchPhase.RESTING -> floatArrayOf(bench[0], 0f, bench[1])
