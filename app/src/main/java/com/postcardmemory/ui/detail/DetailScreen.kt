@@ -18,6 +18,8 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.fadeIn
@@ -166,6 +168,7 @@ import com.postcardmemory.utils.ResolvedHandDrawnPattern
 import com.postcardmemory.R
 import com.postcardmemory.ui.detail.inkpad.HELD_COVER_MM
 import com.postcardmemory.ui.detail.inkpad.MiniStampDragListener
+import com.postcardmemory.ui.detail.inkpad.inkStampSpec
 import com.postcardmemory.ui.bookmark.MemoryBookmarkStudio
 import com.postcardmemory.ui.bookmark.MemoryBookmarkViewModel
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
@@ -285,6 +288,7 @@ private const val SEAL_MIN_VISIBLE_FRACTION = 0.30f
  */
 private val STICKER_BASE_SIZE = 120.dp
 private val SEAL_BASE_SIZE = 90.dp
+private const val SEAL_MARK_REVEAL_MS = 60
 
 /**
  * 마스킹테이프 기준(scale=1) 렌더 크기. 가로로 긴 다꾸 테이프 형태를
@@ -1901,14 +1905,15 @@ fun DetailScreen(
                 private fun contact(finger: Offset) =
                     finger - Offset(0f, stampFingerOffset) - postcardPositionInRoot
 
-                override fun onStart(finger: Offset, foot: Offset) {
+                override fun onStart(finger: Offset, foot: Offset, benchPxPerMm: Float) {
                     val contact = contact(finger)
                     val aim = sealStampSession.phase as? SealStampPhase.Aiming ?: return
                     val side = baseSealPx * aim.scale
-                    val pxPerMm = heldMiniStampPxPerMm(side, stampFingerOffset / SEAL_STAMP_FINGER_OFFSET.value)
+                    val density = stampFingerOffset / SEAL_STAMP_FINGER_OFFSET.value
+                    val pxPerMm = dragStampPxPerMm(aim.type, side, density, benchPxPerMm, approach = 0f)
                     val heldFoot =
-                        contact + Offset(0f, HELD_COVER_MM * pxPerMm - heldMiniStampLiftPx(side, pxPerMm))
-                    sealStampSession.startDrag(contact, foot - postcardPositionInRoot - heldFoot, postcardPreviewSize)
+                        contact + Offset(0f, HELD_COVER_MM * pxPerMm - heldStampLiftPx(aim.type.inkStampSpec, side, pxPerMm))
+                    sealStampSession.startDrag(contact, foot - postcardPositionInRoot - heldFoot, postcardPreviewSize, benchPxPerMm)
                 }
 
                 override fun onMove(finger: Offset) = sealStampSession.dragTo(contact(finger), postcardPreviewSize)
@@ -3783,6 +3788,13 @@ fun DetailScreen(
                             val currentSealOffset =
                                 seal.offset
 
+                            // 큰 소인이 종이를 누르는 동안 화면에서만 가렸다가 떼면서 드러낸다.
+                            val sealMarkAlpha by animateFloatAsState(
+                                targetValue = if (sealStampSession.isMarkHidden(seal.id)) 0f else 1f,
+                                animationSpec = tween(SEAL_MARK_REVEAL_MS, easing = LinearEasing),
+                                label = "sealMarkAlpha"
+                            )
+
                             val sealVisualSize = SEAL_BASE_SIZE * seal.scale
                             val sealHitAreaSize =
                                 if (isSealSelected) {
@@ -3821,6 +3833,7 @@ fun DetailScreen(
                                     .graphicsLayer {
                                         rotationZ =
                                             seal.rotationDegrees
+                                        alpha = sealMarkAlpha
                                     }
                                     .then(
                                         if (
@@ -6672,7 +6685,9 @@ fun DetailScreen(
                 grab = sealStampSession.dragGrab,
                 stampType = draggedAim.type,
                 stampColorArgb = draggedAim.colorArgb,
-                sealSide = SEAL_BASE_SIZE * draggedAim.scale
+                sealSide = SEAL_BASE_SIZE * draggedAim.scale,
+                benchPxPerMm = sealStampSession.dragBenchPxPerMm,
+                approach = sealStampSession.dragApproach
             )
         }
         val stamping = sealStampSession.phase as? SealStampPhase.Stamping
@@ -6683,6 +6698,7 @@ fun DetailScreen(
                 stampColorArgb = stamping.aim.colorArgb,
                 sealSide = SEAL_BASE_SIZE * stamping.aim.scale,
                 fromDrag = stamping.fromDrag,
+                onReleased = sealStampSession::release,
                 onContact = {
                     val newSeal =
                         sealStampSession.takeContactSeal(

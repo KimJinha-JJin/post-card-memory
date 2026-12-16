@@ -200,4 +200,50 @@ class SealStampSessionTest {
         session.updateInk(0xFF112233L)
         assertEquals(before.copy(colorArgb = 0xFF112233L), session.phase)
     }
+
+    @Test
+    fun largeMarkIsHiddenOnlyWhilePressedAndMiniMarkNever() {
+        for (type in SealType.entries) {
+            val s = SealStampSession()
+            s.startAiming(type, 0xFF252525L, Offset(100f, 100f))
+            assertTrue(s.beginStamp())
+            val seal = s.takeContactSeal(90f)!!
+            assertEquals("$type: 닿는 순간 도장 데이터는 이미 있다", type, seal.type)
+            assertEquals("$type: 눌린 동안", !type.isMiniStamp, s.isMarkHidden(seal.id))
+            assertFalse("다른 도장은 가리지 않는다", s.isMarkHidden("other"))
+            s.release()
+            assertFalse("$type: 떼면 보인다", s.isMarkHidden(seal.id))
+            assertEquals(seal.id, s.finish())
+            assertFalse(s.isMarkHidden(seal.id))
+        }
+        // 떼기 전에 끝나도 계속 가려진 채 남지 않는다
+        val s = SealStampSession()
+        s.startAiming(SealType.STAR, 0xFF252525L, Offset.Zero)
+        s.beginStamp()
+        val id = s.takeContactSeal(90f)!!.id
+        s.finish()
+        assertFalse(s.isMarkHidden(id))
+    }
+
+    @Test
+    fun dragApproachGrowsFromPickupToThePostcardEdgeAndStaysFullInside() {
+        val card = IntSize(300, 300)
+        val s = SealStampSession()
+        s.startAiming(SealType.AIR_MAIL, 0xFF252525L, Offset(150f, 150f))
+        s.startDrag(Offset(150f, 500f), Offset.Zero, card, benchPxPerMm = 2f)
+        assertEquals(0f, s.dragApproach, 0.001f)
+        assertEquals(2f, s.dragBenchPxPerMm, 0f)
+        var previous = 0f
+        for (y in 500 downTo 300 step 10) {
+            s.dragTo(Offset(150f, y.toFloat()), card)
+            assertTrue("다가갈수록 커진다", s.dragApproach >= previous)
+            assertTrue("한 번에 튀지 않는다", s.dragApproach - previous < 0.1f)
+            previous = s.dragApproach
+        }
+        assertEquals(1f, s.dragApproach, 0.001f)
+        s.dragTo(Offset(150f, 120f), card)
+        assertEquals("엽서 안에서는 찍을 크기 그대로", 1f, s.dragApproach, 0.001f)
+        s.dragTo(Offset(150f, 600f), card)
+        assertEquals("집은 자리보다 내려가도 작업대보다 작아지지 않는다", 0f, s.dragApproach, 0.001f)
+    }
 }

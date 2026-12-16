@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,14 +91,14 @@ internal fun SealPickerPanel(
     }
     BackHandler(enabled = isEditing) { editingSealId = null }
 
-    // 미니 도장은 인주를 묻힌 뒤, 큰 소인은 고르자마자 손에 든 것으로 본다 → 엽서에 바로 십자가 뜬다.
+    // 인주를 묻힌 뒤에야 손에 든 것으로 본다 → 그때 엽서에 십자가 뜬다.
     var benchReadyType by remember { mutableStateOf<SealType?>(null) }
     var heldType by remember { mutableStateOf<SealType?>(null) }
     // 찍으러 나간 도장이 작업대에 돌아올 때까지 true. 그동안은 같은 도장을 다시 든 것으로 보지 않는다.
     var stampOut by remember { mutableStateOf(false) }
     val readyType =
         newTypeDraft?.takeIf {
-            (!it.isMiniStamp || benchReadyType == it) && !isEditing && canAddSeal && enabled && !isStamping && !stampOut
+            benchReadyType == it && !isEditing && canAddSeal && enabled && !isStamping && !stampOut
         }
     LaunchedEffect(readyType, newColorDraft) {
         if (readyType != null) {
@@ -328,8 +327,8 @@ private fun SealPanelActions(
 }
 
 /**
- * 새 도장 고르기와 `편집`이 함께 쓰는 작업대. 미니 도장 4종은 도장 몸체를 직접 눌러 고르고(고르면 인주에
- * 한 번 눌린다), 큰 소인 4종은 전용 몸체가 정해질 때까지 선택 줄에서 고른다. 고른 값은 호출부의 초안이다.
+ * 새 도장 고르기와 `편집`이 함께 쓰는 작업대. 도장 8종 모두 몸체를 직접 눌러 고르고(고르면 인주에 한 번 눌린다),
+ * 잉크색은 인주통 아래에서 고른다. 고른 값은 호출부의 초안이다.
  *
  * 처음 펼칠 때와 [showKey]가 바뀔 때(편집 시작·끝)는 눌리는 움직임·진동 없이 바로 준비 상태로 보여 준다.
  */
@@ -354,64 +353,16 @@ private fun SealWorkbench(
         onStampClick = onTypeSelected,
         onReadyChange = onReadyChange,
         isStampAway = isStampAway,
-        dragListener = dragListener
-    )
-
-    Spacer(modifier = Modifier.height(6.dp))
-
-    // 도장 8종과 잉크색이 스크롤 없이 한눈에 보이게 큰 소인과 잉크색을 한 줄에 둔다.
-    // 견본집은 아이콘에서 오른쪽 위로 펼쳐지므로 잉크색이 왼쪽이다. 고른 색은 초안에만 담긴다.
-    Row(verticalAlignment = Alignment.Top) {
-        ColorFanDeckRow(
-            title = "잉크 색상",
-            colorArgb = colorArgb,
-            enabled = enabled,
-            onColorSelected = onColorSelected,
-            previewThroughSelection = true,
-            compact = true
-        )
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        SealTypeTileRow(
-            types = SealType.entries.filterNot { it.isMiniStamp },
-            selectedType = selectedType,
-            colorArgb = colorArgb,
-            enabled = enabled,
-            onTypeSelected = onTypeSelected
-        )
-    }
-}
-
-@Composable
-private fun SealTypeTileRow(
-    types: List<SealType>,
-    selectedType: SealType?,
-    colorArgb: Long,
-    enabled: Boolean,
-    onTypeSelected: (SealType) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        types.forEach { type ->
-            DecorationPresetTile(
-                onClick = { onTypeSelected(type) },
+        dragListener = dragListener,
+        inkColorPicker = {
+            ColorFanDeckRow(
+                title = "잉크 색상",
+                colorArgb = colorArgb,
                 enabled = enabled,
-                previewModifier = Modifier.size(44.dp),
-                backgroundColor = sealTileBackground(colorArgb),
-                label = type.label,
-                selected = type == selectedType
-            ) {
-                SealPreviewContent(
-                    type = type,
-                    color = Color(colorArgb),
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
+                onColorSelected = onColorSelected,
+                previewThroughSelection = true,
+                compact = true
+            )
         }
-    }
+    )
 }

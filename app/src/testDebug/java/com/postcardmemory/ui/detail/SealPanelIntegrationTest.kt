@@ -38,17 +38,21 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import com.postcardmemory.R
-import com.postcardmemory.ui.components.sealImageRes
 import com.postcardmemory.ui.detail.inkpad.InkLayerCache
 import com.postcardmemory.ui.detail.inkpad.InkLook
-import com.postcardmemory.ui.detail.inkpad.MINI_BENCH_PAD_POS
-import com.postcardmemory.ui.detail.inkpad.MINI_BENCH_POSITIONS
-import com.postcardmemory.ui.detail.inkpad.MINI_STAMP_BENCH_TYPES
+import com.postcardmemory.ui.detail.inkpad.InkPadArt
+import com.postcardmemory.ui.detail.inkpad.InkPadSpec
+import com.postcardmemory.ui.detail.inkpad.InkStampArt
 import com.postcardmemory.ui.detail.inkpad.MiniStampDragListener
 import com.postcardmemory.ui.detail.inkpad.MiniStampInkBenchState
-import com.postcardmemory.ui.detail.inkpad.drawHeldMiniStamp
+import com.postcardmemory.ui.detail.inkpad.STAMP_BENCH_PAD_POS
+import com.postcardmemory.ui.detail.inkpad.STAMP_BENCH_POSITIONS
+import com.postcardmemory.ui.detail.inkpad.STAMP_BENCH_TYPES
+import com.postcardmemory.ui.detail.inkpad.drawHeldStamp
 import com.postcardmemory.ui.detail.inkpad.drawInkpadBench
-import com.postcardmemory.ui.detail.inkpad.fitMiniBenchStage
+import com.postcardmemory.ui.detail.inkpad.fitStampBenchStage
+import com.postcardmemory.ui.detail.inkpad.inkStampLabelRes
+import com.postcardmemory.ui.detail.inkpad.inkStampSpec
 import java.io.File
 import java.time.Duration
 import org.junit.Assert.assertEquals
@@ -66,8 +70,8 @@ import org.robolectric.annotation.LooperMode
 import org.robolectric.shadows.ShadowDialog
 
 /**
- * 도장 탭에 펼친 작업대: 팝업 없이 미니 도장은 몸체를 눌러, 큰 소인은 선택 줄에서 고르고, `추가`/`저장` 전에는 아무것도 바뀌지 않는다.
- * 검토용 그림은 build/reports/inkpad-bench-day163/에 남긴다. 실제 손맛·진동은 확인하지 못한다.
+ * 도장 탭에 펼친 작업대: 팝업 없이 도장 8종 모두 몸체를 눌러 고르고, `추가`/`저장` 전에는 아무것도 바뀌지 않는다.
+ * 검토용 그림은 build/reports/stamp-bench-day164/에 남긴다. 실제 손맛·진동은 확인하지 못한다.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], manifest = Config.NONE, application = Application::class)
@@ -80,7 +84,7 @@ class SealPanelIntegrationTest {
     private var session = SealStampSession()
     private val edited = mutableListOf<Triple<String, SealType, Long>>()
     private val build = File(if (File("src/main").exists()) "build" else "app/build")
-    private val out = File(build, "reports/inkpad-bench-day163").apply { mkdirs() }
+    private val out = File(build, "reports/stamp-bench-day164").apply { mkdirs() }
 
     private fun nodes(view: View): List<SemanticsNode> {
         val found = mutableListOf<SemanticsNode>()
@@ -121,9 +125,9 @@ class SealPanelIntegrationTest {
     }
 
     private fun names() = nodes(root).map(::label)
-    private fun stamp(type: SealType) = "${type.label} 미니 도장"
+    private fun stamp(type: SealType) = "${type.label} ${if (type.isMiniStamp) "미니 도장" else "큰 소인"}"
     private fun selectedStamps() =
-        nodes(root).filter { label(it).endsWith(" 미니 도장") && it.config.getOrNull(SemanticsProperties.Selected) == true }.map(::label)
+        nodes(root).filter { (label(it).endsWith(" 미니 도장") || label(it).endsWith(" 큰 소인")) && it.config.getOrNull(SemanticsProperties.Selected) == true }.map(::label)
 
     private fun shot(name: String, v: View) {
         val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888)
@@ -160,7 +164,7 @@ class SealPanelIntegrationTest {
                     isStampAiming = session.isAiming,
                     isStamping = session.isStamping,
                     stampDragListener = object : MiniStampDragListener {
-                        override fun onStart(finger: Offset, foot: Offset) = Unit
+                        override fun onStart(finger: Offset, foot: Offset, benchPxPerMm: Float) = Unit
                         override fun onMove(finger: Offset) = Unit
                         override fun onDrop() = Unit
                         override fun onCancel() = Unit
@@ -183,8 +187,9 @@ class SealPanelIntegrationTest {
 
     @Test
     fun pickingAStampInksItAndHoldsItWithoutDialogOrAddButton() = screen {
-        MINI_STAMP_BENCH_TYPES.forEach { assertEquals(1, names().count { n -> n == stamp(it) }) }
-        SealType.entries.filterNot { it.isMiniStamp }.forEach { assertEquals(it.label, 1, names().count { n -> n == it.label }) }
+        STAMP_BENCH_TYPES.forEach { assertEquals(1, names().count { n -> n == stamp(it) }) }
+        assertEquals("선택 줄은 없다", 0, names().count { n -> SealType.entries.any { it.label == n } })
+        assertEquals(1, names().count { it == "잉크 색상" })
         assertTrue("처음에는 아무것도 안 들려 있다", selectedStamps().isEmpty())
         click(stamp(SealType.HEART), root)
         assertEquals(listOf(stamp(SealType.HEART)), selectedStamps())
@@ -201,9 +206,11 @@ class SealPanelIntegrationTest {
         assertEquals("다시 누르면 내려놓는다", null, held())
         assertTrue(selectedStamps().isEmpty())
 
-        click(SealType.AIR_MAIL.label, root)
-        tick()
-        assertEquals("큰 소인은 고르자마자 조준", SealType.AIR_MAIL to 0xFF252525L, held())
+        for (type in SealType.entries.filterNot { it.isMiniStamp }) {
+            click(stamp(type), root)
+            tick(260)
+            assertEquals(type to 0xFF252525L, held())
+        }
         click("도장 찍기", root)
         assertTrue(session.isStamping)
         session.finish()
@@ -247,8 +254,11 @@ class SealPanelIntegrationTest {
     @Test
     fun realTouchesOnNarrowScreensHitTheRightStamp() {
         for (w in listOf(320, 384)) screen(w = w) {
-            val cells = MINI_STAMP_BENCH_TYPES.map { t -> t to nodes(root).first { label(it) == stamp(t) } }
-            cells.zipWithNext { a, b -> assertTrue("칸이 겹침", a.second.boundsInRoot.right <= b.second.boundsInRoot.left + 1f) }
+            val cells = STAMP_BENCH_TYPES.map { t -> t to nodes(root).first { label(it) == stamp(t) } }
+            for (a in cells.indices) for (b in a + 1 until cells.size) {
+                val o = cells[a].second.boundsInRoot.deflate(1f).intersect(cells[b].second.boundsInRoot.deflate(1f))
+                assertTrue("칸이 겹침 ${cells[a].first} ${cells[b].first}", o.width <= 0f || o.height <= 0f)
+            }
             cells.forEach { (type, node) ->
                 assertTrue("$w: ${node.boundsInRoot}", node.boundsInRoot.width >= 48f && node.boundsInRoot.height >= 48f)
                 val c = node.boundsInRoot.center
@@ -268,13 +278,16 @@ class SealPanelIntegrationTest {
     fun renderReviewSheets() = screen {
         fun img(id: Int) =
             BitmapFactory.decodeResource(activity.resources, id, BitmapFactory.Options().apply { inScaled = false }).asImageBitmap()
-        val body = img(R.drawable.inkpad_bench_mini_stamp_body)
-        val pad = img(R.drawable.inkpad_bench_pad_body)
-        val cache = InkLayerCache(img(R.drawable.inkpad_bench_ink_shade), img(R.drawable.inkpad_bench_ink_gloss))
-        val patterns = MINI_STAMP_BENCH_TYPES.map { img(sealImageRes(it)!!) }
+        val stamps = STAMP_BENCH_TYPES.map { InkStampArt(it.inkStampSpec, img(it.inkStampSpec.bodyRes), img(it.inkStampLabelRes)) }
+        stamps.forEach {
+            assertEquals("이미지 크기와 치수표가 같다", IntSize(it.spec.imageWidth, it.spec.imageHeight), IntSize(it.body.width, it.body.height))
+        }
+        val padBody = img(R.drawable.inkpad_bench_wide_pad_body)
+        val cache = InkLayerCache(img(R.drawable.inkpad_bench_wide_ink_shade), img(R.drawable.inkpad_bench_wide_ink_gloss))
+        val patterns = stamps.take(4).map { it.pattern }
         fun sheet(name: String, index: Int, ink: Long, atMs: Float?): Bitmap {
-            val stage = fitMiniBenchStage(312f * 3f, 3f)
-            val state = MiniStampInkBenchState(4)
+            val stage = fitStampBenchStage(316f * 3f, 3f)
+            val state = MiniStampInkBenchState(STAMP_BENCH_TYPES.size)
             if (atMs != null) {
                 state.select(index, 0f)
                 state.update(MiniStampInkBenchState.TRAVEL_MS.coerceAtMost(atMs))
@@ -283,9 +296,9 @@ class SealPanelIntegrationTest {
             val bmp = ImageBitmap(stage.width.toInt(), stage.height.toInt())
             CanvasDrawScope().draw(Density(3f), LayoutDirection.Ltr, androidx.compose.ui.graphics.Canvas(bmp), Size(stage.width, stage.height)) {
                 drawInkpadBench(
-                    stage, MINI_BENCH_POSITIONS, state.activeIndex,
-                    state.activeWorld(MINI_BENCH_POSITIONS, MINI_BENCH_PAD_POS, atMs ?: 0f), state.pose(atMs ?: 0f),
-                    body, pad, cache.get(ink, InkLook.CONFIRMED), patterns, Color(ink)
+                    stage, stamps, STAMP_BENCH_POSITIONS, state.activeIndex,
+                    state.activeWorld(STAMP_BENCH_POSITIONS, STAMP_BENCH_PAD_POS, atMs ?: 0f) { stamps[it].spec.liftMm }, state.pose(atMs ?: 0f),
+                    InkPadArt(InkPadSpec.WIDE, padBody, cache.get(ink, InkLook.CONFIRMED)), Color(ink)
                 )
             }
             File(out, "$name.png").outputStream().use { bmp.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -294,7 +307,7 @@ class SealPanelIntegrationTest {
         val red = 0xFFB33A32L
         val rest = sheet("0-rest", 0, red, null)
         listOf("1-lift" to 190f, "2-move" to 320f, "3-over" to 480f, "4-contact" to 750f, "5-hold" to 1300f, "6-ready" to 2200f)
-            .forEach { (n, t) -> sheet("a$n", 0, red, t); sheet("d$n", 3, red, t) }
+            .forEach { (n, t) -> STAMP_BENCH_TYPES.forEachIndexed { i, type -> if (i == 0 || i >= 3) sheet("${type.name}-$n", i, red, t) } }
         listOf("pink" to 0xFFF2B8C3L, "black" to 0xFF252525L, "navy" to 0xFF30415FL, "white" to 0xFFFFFFFFL).forEach { (n, c) -> sheet("c-$n", 0, c, null) }
         // 엽서에 찍는 장면: 찍힌 문양(정사각형 한 변 90dp×배율) 위에 같은 도장을 올려 크기·접촉 위치·그림자를 본다
         val d = 3f
@@ -310,12 +323,12 @@ class SealPanelIntegrationTest {
                         dstSize = IntSize(side.toInt(), side.toInt()),
                         colorFilter = ColorFilter.tint(Color(red))
                     )
-                    if (gap >= 0f) drawHeldMiniStamp(body, patterns[2], Color(red), heldMiniStampPxPerMm(side, d), gap)
+                    if (gap >= 0f) drawHeldStamp(stamps[2], Color(red), heldStampPxPerMm(stamps[2].spec, side, d), gap)
                 }
             }
             File(out, "$name.png").outputStream().use { bmp.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
-        // 눌린 동안 네 문양 모두 도장 몸체에 완전히 가려진다(문양을 그리든 안 그리든 화면이 같다)
+        // 눌린 동안 미니 문양 넷은 모두 도장 몸체에 완전히 가려진다(문양을 그리든 안 그리든 화면이 같다)
         for (scale in listOf(0.55f, 1.5f)) for (i in patterns.indices) {
             fun contact(withMark: Boolean): Bitmap {
                 val side = 90f * scale * d
@@ -331,7 +344,7 @@ class SealPanelIntegrationTest {
                                 colorFilter = ColorFilter.tint(Color(red))
                             )
                         }
-                        drawHeldMiniStamp(body, patterns[i], Color(red), heldMiniStampPxPerMm(side, d), 0f)
+                        drawHeldStamp(stamps[i], Color(red), heldStampPxPerMm(stamps[i].spec, side, d), 0f)
                     }
                 }
                 return bmp.asAndroidBitmap()
@@ -340,7 +353,7 @@ class SealPanelIntegrationTest {
             val without = contact(false)
             var exposed = 0
             for (y in 0 until 900) for (x in 0 until 900) if (with.getPixel(x, y) != without.getPixel(x, y)) exposed++
-            assertTrue("${MINI_STAMP_BENCH_TYPES[i]} 배율 $scale: 삐져나온 픽셀 $exposed", exposed <= 4)
+            assertTrue("${STAMP_BENCH_TYPES[i]} 배율 $scale: 삐져나온 픽셀 $exposed", exposed <= 4)
         }
         assertTrue("인주색은 그림일 뿐 원본 값은 그대로", sheet("c-red", 0, red, null).sameAs(rest))
     }

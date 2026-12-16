@@ -39,11 +39,14 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.postcardmemory.R
 import com.postcardmemory.ui.components.SealPreviewContent
-import com.postcardmemory.ui.detail.inkpad.HELD_BODY_BELOW_MM
+import com.postcardmemory.ui.detail.inkpad.HELD_COVER_MM
+import com.postcardmemory.ui.detail.inkpad.InkStampSpec
 import com.postcardmemory.ui.detail.inkpad.InkpadGeo
 import com.postcardmemory.ui.detail.inkpad.MAX_DP_PER_MM
-import com.postcardmemory.ui.detail.inkpad.drawHeldMiniStamp
-import com.postcardmemory.ui.detail.inkpad.rememberHeldMiniStampImages
+import com.postcardmemory.ui.detail.inkpad.cosineEase
+import com.postcardmemory.ui.detail.inkpad.drawHeldStamp
+import com.postcardmemory.ui.detail.inkpad.inkStampSpec
+import com.postcardmemory.ui.detail.inkpad.rememberHeldStampArt
 import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.utils.SealInkWearRenderer
 import java.util.UUID
@@ -81,7 +84,9 @@ internal sealed interface SealStampPhase {
         /** 손이 종이에 닿아 실제 도장이 만들어졌는지. */
         val stamped: Boolean = false,
         /** 작업대에서 끌어와 놓았는지. 그러면 화면 아래가 아니라 든 자리에서 바로 내려온다. */
-        val fromDrag: Boolean = false
+        val fromDrag: Boolean = false,
+        /** 눌렀던 도장을 종이에서 뗐는지. */
+        val released: Boolean = false
     ) : SealStampPhase
 }
 
@@ -94,13 +99,19 @@ internal class SealStampSession {
         private set
 
     /**
-     * 작업대에서 끌고 있는 미니 도장이 닿을 자리(엽서 좌상단 기준 px, 엽서 밖일 수 있다). 끌지 않으면 null.
+     * 작업대에서 끌고 있는 도장이 닿을 자리(엽서 좌상단 기준 px, 엽서 밖일 수 있다). 끌지 않으면 null.
      * [dragGrab]은 집는 순간 도장이 있던 자리와 손가락을 따라갈 자리의 차이로, 집을 때 튀지 않게 이어 준다.
      */
     var dragContact: Offset? by mutableStateOf(null)
         private set
     var dragGrab: Offset = Offset.Zero
         private set
+    /** 집는 순간 작업대의 도장 배율(px/mm)과, 엽서로 다가간 정도(0 = 집은 자리, 1 = 엽서 위). 큰 소인이 서서히 커지는 데 쓴다. */
+    var dragBenchPxPerMm: Float = 0f
+        private set
+    var dragApproach: Float = 1f
+        private set
+    private var dragStartY = 0f
 
     val isAiming: Boolean get() = phase is SealStampPhase.Aiming
     val isStamping: Boolean get() = phase is SealStampPhase.Stamping
@@ -126,15 +137,20 @@ internal class SealStampSession {
         phase = current.copy(colorArgb = colorArgb)
     }
 
-    fun startDrag(contact: Offset, grab: Offset, postcardSize: IntSize) {
+    fun startDrag(contact: Offset, grab: Offset, postcardSize: IntSize, benchPxPerMm: Float = 0f) {
         if (!isAiming) return
         dragGrab = grab
+        dragBenchPxPerMm = benchPxPerMm
+        dragStartY = contact.y
         dragTo(contact, postcardSize)
     }
 
     /** 끄는 자리가 엽서 안이면 십자도 따라온다. 밖이면 마지막 자리에 남는다. */
     fun dragTo(contact: Offset, postcardSize: IntSize) {
         if (!isAiming) return
+        // 작업대는 늘 엽서 아래에 있다. 집은 자리에서 엽서 아래 끝까지 올라온 만큼 다가간 것으로 본다
+        val distance = dragStartY - postcardSize.height
+        dragApproach = if (distance <= 0f) 1f else cosineEase((dragStartY - contact.y) / distance)
         dragContact = contact
         if (isInsidePostcard(contact, postcardSize)) moveAim(contact)
     }
@@ -207,6 +223,21 @@ internal class SealStampSession {
             )
         phase = current.copy(stamped = true)
         return seal
+    }
+
+    /** 종이를 누르던 도장을 뗀 순간. 이때부터 가려 둔 문양이 보인다. */
+    fun release() {
+        val current = phase as? SealStampPhase.Stamping ?: return
+        phase = current.copy(released = true)
+    }
+
+    /**
+     * 큰 소인은 비스듬히 본 도장 밖으로 정면 문양이 비어져 나오므로, 눌려 있는 동안 화면에서만 문양을 가린다.
+     * 도장 데이터는 닿는 순간 이미 만들어져 있고 저장·내보내기에는 영향이 없다.
+     */
+    fun isMarkHidden(sealId: String): Boolean {
+        val current = phase as? SealStampPhase.Stamping ?: return false
+        return current.aim.sealId == sealId && !current.aim.type.isMiniStamp && !current.released
     }
 
     /** 손이 다 빠졌을 때. 찍힌 도장 id(선택 표시용)를 돌려주고 상태를 비운다. */
@@ -338,10 +369,10 @@ internal fun SealStampAimLayer(
  * 아니라 도장 바닥 중심([SEAL_STAMP_HAND_ANCHOR_X]/[SEAL_STAMP_HAND_ANCHOR_Y])이
  * 정확히 그 점에 닿는다. 연출 중에는 아래 화면 입력을 막는다.
  *
- * [stampType]이 미니 도장이면 손 대신 작업대에서 인주를 묻힌 그 나무 도장이 같은 움직임·같은 시각으로
- * 찍는다(163일차). [fromDrag]면 끌고 온 높이에서 그대로 내려온다. 큰 소인과 앱 첫 화면(null)은 기존 손 그대로다. [sealSide]는 찍힐 문양의 한 변이다.
+ * [stampType]을 주면 손 대신 작업대에서 인주를 묻힌 그 도장이 같은 움직임·같은 시각으로 찍는다.
+ * [fromDrag]면 끌고 온 높이에서 그대로 내려온다. 앱 첫 화면(null)은 기존 손 그대로다. [sealSide]는 찍힐 문양의 한 변이다.
  *
- * 손이 닿는 프레임에 [onContact] 한 번, 다 빠진 뒤 [onFinished] 한 번 부른다.
+ * 닿는 프레임에 [onContact], 눌렀다 뗀 순간 [onReleased], 다 빠진 뒤 [onFinished]를 한 번씩 부른다.
  */
 @Composable
 internal fun SealStampHandOverlay(
@@ -352,12 +383,14 @@ internal fun SealStampHandOverlay(
     stampType: SealType? = null,
     stampColorArgb: Long = 0xFF000000L,
     sealSide: Dp = 0.dp,
-    fromDrag: Boolean = false
+    fromDrag: Boolean = false,
+    onReleased: () -> Unit = {}
 ) {
-    val miniStamp = rememberHeldMiniStampImages(stampType)
+    val heldStamp = rememberHeldStampArt(stampType)
     val hand: ImageBitmap? =
-        if (miniStamp == null) ImageBitmap.imageResource(R.drawable.seal_stamp_hand) else null
+        if (heldStamp == null) ImageBitmap.imageResource(R.drawable.seal_stamp_hand) else null
     val currentOnContact by rememberUpdatedState(onContact)
+    val currentOnReleased by rememberUpdatedState(onReleased)
     val currentOnFinished by rememberUpdatedState(onFinished)
 
     // 1 = 화면 아래(카메라 가까이), 0 = 종이에 닿음.
@@ -370,15 +403,19 @@ internal fun SealStampHandOverlay(
     LaunchedEffect(Unit) {
         if (fromDrag) lowering.animateTo(0f, tween(SEAL_STAMP_DROP_MS, easing = SealStampEnterEasing))
         // 쑤욱: 빠르게 올라와 종이 가까이에서 길게 감속한다(넘침·반동 없음).
-        travel.animateTo(
-            targetValue = 0f,
-            animationSpec = tween(SEAL_STAMP_ENTER_MS, easing = SealStampEnterEasing)
-        )
+        // 끌어 놓은 큰 소인은 이미 종이에 닿아 있으므로 기다리지 않는다(미니 도장은 163일차 확정 박자 그대로).
+        if (!fromDrag || stampType?.isMiniStamp != false) {
+            travel.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(SEAL_STAMP_ENTER_MS, easing = SealStampEnterEasing)
+            )
+        }
         currentOnContact()
         // 콩: 반동 없이 짧게 눌렀다가 그대로 뗀다.
         press.animateTo(1f, tween(SEAL_STAMP_PRESS_IN_MS, easing = LinearEasing))
         delay(SEAL_STAMP_HOLD_MS)
         press.animateTo(0f, tween(SEAL_STAMP_PRESS_OUT_MS, easing = LinearEasing))
+        currentOnReleased()
         travel.animateTo(
             targetValue = 1f,
             animationSpec = tween(SEAL_STAMP_EXIT_MS, easing = SealStampExitEasing)
@@ -407,17 +444,20 @@ internal fun SealStampHandOverlay(
         val handScale =
             1f + SEAL_STAMP_APPROACH_SCALE * t - SEAL_STAMP_PRESS_SCALE * press.value
 
-        // 출발점: 손 이미지 윗부분까지 화면 아래로 완전히 숨는 거리.
+        val pxPerMm = heldStamp?.spec?.let { heldStampPxPerMm(it, sealSide.toPx(), density) } ?: 0f
+
+        // 출발점: 손(문양을 키웠으면 함께 커진 도장) 윗부분까지 화면 아래로 완전히 숨는 거리.
+        val stampAbove =
+            heldStamp?.spec?.let { (it.imageFoot.y / InkpadGeo.ASSET_PX_PER_MM - HELD_COVER_MM) * pxPerMm } ?: 0f
         val hiddenDistance =
-            (size.height - target.y) + anchorY * (1f + SEAL_STAMP_APPROACH_SCALE) +
+            (size.height - target.y) + maxOf(anchorY, stampAbove) * (1f + SEAL_STAMP_APPROACH_SCALE) +
                     SEAL_STAMP_HAND_OFFSCREEN_MARGIN.toPx()
         val dx = SEAL_STAMP_HAND_DRIFT_X * side * t
         val dy = hiddenDistance * t
         // 빳빳한 종이 한 장처럼 아주 작은 기울기만.
         val tilt = SEAL_STAMP_HAND_TILT_DEGREES * t
 
-        val pxPerMm = heldMiniStampPxPerMm(sealSide.toPx(), density)
-        val heldLift = heldMiniStampLiftPx(sealSide.toPx(), pxPerMm) * lowering.value
+        val heldLift = heldStamp?.spec?.let { heldStampLiftPx(it, sealSide.toPx(), pxPerMm) * lowering.value } ?: 0f
 
         translate(left = target.x + dx, top = target.y + dy - heldLift) {
             rotate(degrees = tilt, pivot = Offset.Zero) {
@@ -429,10 +469,9 @@ internal fun SealStampHandOverlay(
                             dstSize = IntSize(side.roundToInt(), side.roundToInt()),
                             filterQuality = FilterQuality.Medium
                         )
-                    } else if (miniStamp != null) {
-                        drawHeldMiniStamp(
-                            stampBody = miniStamp.body,
-                            pattern = miniStamp.pattern,
+                    } else if (heldStamp != null) {
+                        drawHeldStamp(
+                            art = heldStamp,
                             ink = Color(stampColorArgb),
                             pxPerMm = pxPerMm,
                             gapMm = SEAL_STAMP_MINI_LIFT_MM * t + heldLift / (InkpadGeo.camU[1] * pxPerMm)
@@ -445,18 +484,26 @@ internal fun SealStampHandOverlay(
 }
 
 /**
- * 찍는 장면의 도장 배율. 평소에는 작업대에서 본 크기 그대로이고, 문양을 키웠으면 도장 면(25mm)이
- * 문양보다 작아지지 않게만 함께 커진다.
+ * 찍는 장면의 도장 배율. 평소에는 작업대에서 본 크기 이상이고, 도장 면이 문양보다 작아지지 않게 함께 커진다.
  */
-internal fun heldMiniStampPxPerMm(sealSidePx: Float, density: Float): Float =
-    maxOf(MAX_DP_PER_MM * density, sealSidePx / (2f * InkpadGeo.F_HALF_MM))
+internal fun heldStampPxPerMm(spec: InkStampSpec, sealSidePx: Float, density: Float): Float =
+    maxOf(MAX_DP_PER_MM * density, sealSidePx / (2f * spec.baseHalfMm))
 
 /** 끄는 동안 몸체를 띄우는 높이. 찍힐 문양과 십자가 도장에 가려지지 않는 만큼이다. */
-internal fun heldMiniStampLiftPx(sealSidePx: Float, pxPerMm: Float): Float =
-    HELD_BODY_BELOW_MM * pxPerMm + sealSidePx / 2f
+internal fun heldStampLiftPx(spec: InkStampSpec, sealSidePx: Float, pxPerMm: Float): Float =
+    spec.heldBelowMm * pxPerMm + sealSidePx / 2f
 
 /**
- * 작업대에서 집은 미니 도장이 손가락을 따라오는 모습. [contact]는 이 overlay 좌상단 기준 닿을 자리이고,
+ * 끄는 동안의 도장 배율. 큰 소인은 작업대 크기([benchPxPerMm])에서 엽서에 다가갈수록([approach] 0→1) 문양 크기에
+ * 맞게 서서히 커진다(164일차 확정). 미니 도장은 작업대 크기와 거의 같아 처음부터 찍는 크기다.
+ */
+internal fun dragStampPxPerMm(type: SealType, sealSidePx: Float, density: Float, benchPxPerMm: Float, approach: Float): Float {
+    val full = heldStampPxPerMm(type.inkStampSpec, sealSidePx, density)
+    return if (type.isMiniStamp || benchPxPerMm <= 0f) full else benchPxPerMm + (full - benchPxPerMm) * approach
+}
+
+/**
+ * 작업대에서 집은 도장이 손가락을 따라오는 모습. [contact]는 이 overlay 좌상단 기준 닿을 자리이고,
  * 몸체는 그 위에 떠 있어 엽서의 십자와 문양 미리보기가 보인다. 화면 연출일 뿐 저장되지 않는다.
  */
 @Composable
@@ -466,18 +513,20 @@ internal fun SealStampDragOverlay(
     stampType: SealType,
     stampColorArgb: Long,
     sealSide: Dp,
+    benchPxPerMm: Float,
+    approach: Float,
     modifier: Modifier = Modifier
 ) {
-    val images = rememberHeldMiniStampImages(stampType) ?: return
+    val art = rememberHeldStampArt(stampType) ?: return
     val pickUp = remember { Animatable(1f) }
     LaunchedEffect(Unit) { pickUp.animateTo(0f, tween(SEAL_STAMP_PICK_UP_MS, easing = SealStampEnterEasing)) }
     Canvas(modifier = modifier.fillMaxSize()) {
         val side = sealSide.toPx()
-        val pxPerMm = heldMiniStampPxPerMm(side, density)
-        val lift = heldMiniStampLiftPx(side, pxPerMm)
+        val pxPerMm = dragStampPxPerMm(stampType, side, density, benchPxPerMm, approach)
+        val lift = heldStampLiftPx(art.spec, side, pxPerMm)
         val at = contact + grab * pickUp.value
         translate(left = at.x, top = at.y - lift) {
-            drawHeldMiniStamp(images.body, images.pattern, Color(stampColorArgb), pxPerMm, lift / (InkpadGeo.camU[1] * pxPerMm))
+            drawHeldStamp(art, Color(stampColorArgb), pxPerMm, lift / (InkpadGeo.camU[1] * pxPerMm))
         }
     }
 }

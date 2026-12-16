@@ -70,7 +70,11 @@ import com.postcardmemory.R
 import com.postcardmemory.ui.detail.inkpad.PressPhase
 import com.postcardmemory.ui.detail.inkpad.InkLayerCache
 import com.postcardmemory.ui.detail.inkpad.InkLook
+import com.postcardmemory.ui.detail.inkpad.InkPadArt
+import com.postcardmemory.ui.detail.inkpad.InkPadSpec
+import com.postcardmemory.ui.detail.inkpad.InkStampArt
 import com.postcardmemory.ui.detail.inkpad.InkpadGeo
+import com.postcardmemory.ui.detail.inkpad.MINI_STAMP_SPEC
 import com.postcardmemory.ui.detail.inkpad.InkpadStage
 import com.postcardmemory.ui.detail.inkpad.PressCurve
 import com.postcardmemory.ui.detail.inkpad.PressMotion
@@ -585,14 +589,12 @@ internal fun DrawScope.drawStage(
     val active = session.activeStamp
     drawInkpadBench(
         stage,
+        patterns.map { InkStampArt(MINI_STAMP_SPEC, fBody, it) },
         STAMP_BENCH_POS,
         active,
         active?.let { stampWorldPos(it, session, nowMs) },
         pose,
-        fBody,
-        padBody,
-        inkLayer,
-        patterns,
+        InkPadArt(InkPadSpec.P1, padBody, inkLayer),
         ink
     )
 }

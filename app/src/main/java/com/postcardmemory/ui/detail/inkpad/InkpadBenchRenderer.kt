@@ -82,12 +82,6 @@ open class InkpadStage(
 
     fun project(x: Float, y: Float, z: Float): Offset = origin + rawProject(x, y, z)
 
-    fun stampRect(x: Float, y: Float, z: Float, img: ImageBitmap): Rect {
-        val foot = project(x, y, z)
-        val tl = foot - InkpadGeo.fFoot * imageScale
-        return Rect(tl, Size(img.width * imageScale, img.height * imageScale))
-    }
-
     /** 작업대에 놓인 도장 블록이 화면에서 차지하는 대략적인 사각형. */
     fun stampBounds(bench: FloatArray): Rect {
         val top = project(bench[0], InkpadGeo.F_HEIGHT_MM, bench[1])
@@ -103,14 +97,14 @@ open class InkpadStage(
  * 작업대 자리 → 인주 위 떠 있는 자리(0..1). 먼저 제자리에서 곧게 들어 올린 뒤 인주통 위로 옮긴다(163일차 확정).
  * 앞쪽(z)으로 먼저 빠지고 옆(x)으로는 조금 늦게 움직여 옆 도장 몸체를 뚫고 지나가지 않는다.
  */
-fun inkpadTravelPos(bench: FloatArray, padPos: FloatArray, fraction: Float): FloatArray {
+fun inkpadTravelPos(bench: FloatArray, padPos: FloatArray, fraction: Float, liftMm: Float = TRAVEL_LIFT_MM): FloatArray {
     val f = fraction.coerceIn(0f, 1f)
     val lift = cosineEase(f / TRAVEL_LIFT_END)
     val move = cosineEase((f - TRAVEL_MOVE_START) / (1f - TRAVEL_MOVE_START))
     val hover = InkpadGeo.INK_TOP_MM + PressTimeline.HOVER_MM
     return floatArrayOf(
         bench[0] + (padPos[0] - bench[0]) * move.pow(TRAVEL_SIDE_LAG),
-        TRAVEL_LIFT_MM * lift + (hover - TRAVEL_LIFT_MM) * move,
+        liftMm * lift + (hover - liftMm) * move,
         bench[1] + (padPos[1] - bench[1]) * move
     )
 }
@@ -133,14 +127,12 @@ fun inkpadPressPos(padPos: FloatArray, pose: PressPose?): FloatArray {
  */
 fun DrawScope.drawInkpadBench(
     stage: InkpadStage,
+    stamps: List<InkStampArt>,
     benchPositions: List<FloatArray>,
     activeIndex: Int?,
     activeWorld: FloatArray?,
     pose: PressPose?,
-    stampBody: ImageBitmap,
-    padBody: ImageBitmap,
-    inkLayer: ImageBitmap,
-    patterns: List<ImageBitmap>,
+    pad: InkPadArt,
     ink: Color,
     background: Boolean = true
 ) {
@@ -149,32 +141,35 @@ fun DrawScope.drawInkpadBench(
         drawRect(Brush.verticalGradient(listOf(Color(0xFFF3ECDF), Color(0xFFE6DAC4))))
     }
     val padPos = stage.padPos
-    val resting = benchPositions.mapIndexedNotNull { i, p -> if (activeIndex == i) null else floatArrayOf(p[0], 0f, p[1]) }
-    val active = if (activeIndex != null) activeWorld else null
+    val resting =
+        benchPositions.mapIndexedNotNull { i, p -> if (activeIndex == i) null else PlacedStamp(stamps[i], floatArrayOf(p[0], 0f, p[1])) }
+    val active = if (activeIndex != null && activeWorld != null) PlacedStamp(stamps[activeIndex], activeWorld) else null
 
     // 바닥 그림자는 모든 물체보다 먼저 — 옆 도장·인주통 몸체 위로 덧칠되지 않는다
-    drawCastShadow(stage, resting.map { shadowOnLevel(stage, it, 0f) }, 0f)
-    if (active != null) drawCastShadow(stage, listOf(shadowOnLevel(stage, active, 0f)), active[1])
+    drawCastShadow(stage, resting.flatMap { shadowsOnLevel(stage, it.spec, it.world, 0f) }, 0f)
+    if (active != null) drawCastShadow(stage, shadowsOnLevel(stage, active.spec, active.world, 0f), active.world[1])
 
     data class Item(val depth: Float, val draw: () -> Unit)
     val items = mutableListOf<Item>()
-    items += Item(dot(floatArrayOf(padPos[0], 8f, padPos[1]), InkpadGeo.toCamera)) {
-        drawPad(stage, padBody, inkLayer, ink, pose, active)
-    }
-    benchPositions.forEachIndexed { i, p ->
-        if (activeIndex == i) return@forEachIndexed
-        val w = floatArrayOf(p[0], 0f, p[1])
-        items += Item(dot(floatArrayOf(p[0], 12f, p[1]), InkpadGeo.toCamera)) {
-            val casters = resting.filter { it[0] != w[0] || it[2] != w[2] } + listOfNotNull(active)
-            drawStamp(stage, stampBody, patterns[i], ink, w, casters, clipSink = false)
+    val padDepth = if (pad.spec.drawFirst) Float.NEGATIVE_INFINITY else dot(floatArrayOf(padPos[0], 8f, padPos[1]), InkpadGeo.toCamera)
+    items += Item(padDepth) { drawPad(stage, pad, ink, pose, active) }
+    resting.forEach { stamp ->
+        items += Item(dot(floatArrayOf(stamp.world[0], 12f, stamp.world[2]), InkpadGeo.toCamera)) {
+            drawStamp(stage, stamp, ink, resting.filter { it !== stamp } + listOfNotNull(active), sunkIn = null)
         }
     }
     items.sortedBy { it.depth }.forEach { it.draw() }
 
-    if (activeIndex != null && active != null) {
-        val overPad = abs(active[0] - padPos[0]) < InkpadGeo.PAD_HALF_MM && abs(active[2] - padPos[1]) < InkpadGeo.PAD_HALF_MM
-        drawStamp(stage, stampBody, patterns[activeIndex], ink, active, resting, clipSink = overPad && active[1] < InkpadGeo.INK_TOP_MM)
+    if (active != null) {
+        val w = active.world
+        val overPad = abs(w[0] - padPos[0]) < pad.spec.halfMm && abs(w[2] - padPos[1]) < pad.spec.halfMm
+        drawStamp(stage, active, ink, resting, sunkIn = pad.spec.takeIf { overPad && w[1] < InkpadGeo.INK_TOP_MM })
     }
+}
+
+/** 세계 좌표 [world](x, y, z)에 놓인 도장. */
+private class PlacedStamp(val art: InkStampArt, val world: FloatArray) {
+    val spec get() = art.spec
 }
 
 private fun dot(a: FloatArray, b: FloatArray) = a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -202,15 +197,16 @@ class InkLayerCache(shade: ImageBitmap, gloss: ImageBitmap) {
 
 private fun DrawScope.drawPad(
     stage: InkpadStage,
-    padBody: ImageBitmap,
-    inkLayer: ImageBitmap,
+    pad: InkPadArt,
     ink: Color,
     pose: PressPose?,
-    activeStamp: FloatArray?
+    active: PlacedStamp?
 ) {
     val padPos = stage.padPos
+    val padBody = pad.body
+    val inkLayer = pad.inkLayer
     val foot = stage.project(padPos[0], 0f, padPos[1])
-    val tl = foot - InkpadGeo.p1Foot * stage.imageScale
+    val tl = foot - pad.spec.imageFoot * stage.imageScale
     val dstOffset = IntOffset(tl.x.roundToInt(), tl.y.roundToInt())
     val dstSize = IntSize((padBody.width * stage.imageScale).roundToInt(), (padBody.height * stage.imageScale).roundToInt())
     val q = FilterQuality.High
@@ -218,18 +214,15 @@ private fun DrawScope.drawPad(
     // 인주: 평평한 원색 → 명암(요철 세기) → 어두운 색 보정 → 광택
     drawImage(inkLayer, IntOffset.Zero, IntSize(inkLayer.width, inkLayer.height), dstOffset, dstSize, filterQuality = q)
 
-    if (activeStamp != null) drawStampShadowOnPad(stage, activeStamp)
-    if (pose == null) return
+    if (active != null) drawStampShadowOnPad(stage, pad.spec, active)
+    if (pose == null || active == null) return
     val maxDent = PressTimeline.MAX_DEPTH_MM * PressTimeline.A3_DEPTH_FACTOR
     val dentRatio = (pose.dentMm / maxDent).coerceIn(0f, 1f)
-    val half = InkpadGeo.F_RUBBER_HALF_MM.coerceAtMost(InkpadGeo.INK_HALF_MM) - 0.3f
+    val dent = active.spec.dent
     fun ip(x: Float, z: Float, y: Float = InkpadGeo.INK_TOP_MM) = stage.project(padPos[0] + x, y, padPos[1] + z)
     val foot2 =
         Path().apply {
-            moveTo(ip(-half, -half).x, ip(-half, -half).y)
-            lineTo(ip(half, -half).x, ip(half, -half).y)
-            lineTo(ip(half, half).x, ip(half, half).y)
-            lineTo(ip(-half, half).x, ip(-half, half).y)
+            dent.forEachIndexed { i, p -> ip(p.x, p.y).let { if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) } }
             close()
         }
     if (dentRatio > 0.001f) {
@@ -242,23 +235,40 @@ private fun DrawScope.drawPad(
         val top = InkpadGeo.INK_TOP_MM + pose.heightMm
         val strandColor = ink.copy(alpha = 0.85f * pose.tack)
         val w = 0.28f * stage.pxPerMm
-        listOf(-7f, 0.5f, 7.5f).forEach { x -> drawLine(strandColor, ip(x, half), ip(x, half, top), strokeWidth = w) }
-        listOf(5f, -4f).forEach { z -> drawLine(strandColor, ip(half, z), ip(half, z, top), strokeWidth = w) }
+        active.spec.strandX.forEach { x ->
+            val z = frontEdge(dent, x)
+            drawLine(strandColor, ip(x, z), ip(x, z, top), strokeWidth = w)
+        }
+        active.spec.strandZ.forEach { z ->
+            val x = rightEdge(dent, z)
+            drawLine(strandColor, ip(x, z), ip(x, z, top), strokeWidth = w)
+        }
         drawPath(foot2, Color.White.copy(alpha = 0.18f * pose.tack), style = Stroke(width = 0.6f * stage.pxPerMm))
     }
 }
 
+/** 윤곽에서 x = [x]인 앞쪽(z가 큰) 가장자리. */
+internal fun frontEdge(outline: List<Offset>, x: Float): Float =
+    outline.indices.mapNotNull { i ->
+        val a = outline[i]
+        val b = outline[(i + 1) % outline.size]
+        if (a.x == b.x || (a.x - x) * (b.x - x) > 0f) null else a.y + (b.y - a.y) * (x - a.x) / (b.x - a.x)
+    }.maxOrNull() ?: 0f
+
+/** 윤곽에서 z = [z]인 오른쪽(x가 큰) 가장자리. */
+private fun rightEdge(outline: List<Offset>, z: Float): Float = frontEdge(outline.map { Offset(it.y, it.x) }, z)
+
 private fun DrawScope.drawStamp(
     stage: InkpadStage,
-    stampBody: ImageBitmap,
-    pattern: ImageBitmap,
+    stamp: PlacedStamp,
     ink: Color,
-    w: FloatArray,
     /** 이 도장에 그림자를 드리울 수 있는 다른 도장들. */
-    casters: List<FloatArray>,
-    clipSink: Boolean
+    casters: List<PlacedStamp>,
+    /** 인주에 눌려 들어간 상태면 그 인주통. */
+    sunkIn: InkPadSpec?
 ) {
-    val rect = stage.stampRect(w[0], w[1], w[2], stampBody)
+    val rect = stampImageBounds(stage, stamp.spec, stamp.world)
+    val stampBody = stamp.art.body
     val body = {
         drawImage(
             stampBody,
@@ -268,25 +278,19 @@ private fun DrawScope.drawStamp(
             IntSize(rect.width.roundToInt(), rect.height.roundToInt()),
             filterQuality = FilterQuality.High
         )
-        drawLabelPattern(stage, pattern, ink, w)
-        casters.forEach { drawStampShadowOnStamp(stage, it, w) }
+        drawLabelPattern(stage, stamp, ink)
+        casters.forEach { drawStampShadowOnStamp(stage, it, stamp) }
     }
-    if (clipSink) {
-        // 인주 윗면 앞쪽 두 모서리 아래로 들어간 부분은 인주 패드에 가려진다(눌려 들어감)
-        val padPos = stage.padPos
-        val h = InkpadGeo.INK_HALF_MM
-        val bl = stage.project(padPos[0] - h, InkpadGeo.INK_TOP_MM, padPos[1] + h)
-        val br = stage.project(padPos[0] + h, InkpadGeo.INK_TOP_MM, padPos[1] + h)
-        val tr = stage.project(padPos[0] + h, InkpadGeo.INK_TOP_MM, padPos[1] - h)
+    if (sunkIn != null) {
+        // 인주 윗면에 닿은 앞쪽 가장자리 아래로 들어간 부분은 인주에 가려진다(눌려 들어감)
+        val edge = sinkEdge(stage, stamp.spec, sunkIn)
         val clip =
             Path().apply {
                 moveTo(-10_000f, -10_000f)
                 lineTo(10_000f, -10_000f)
-                lineTo(10_000f, tr.y)
-                lineTo(tr.x, tr.y)
-                lineTo(br.x, br.y)
-                lineTo(bl.x, bl.y)
-                lineTo(-10_000f, bl.y)
+                lineTo(10_000f, edge.first().y)
+                edge.forEach { lineTo(it.x, it.y) }
+                lineTo(-10_000f, edge.last().y)
                 close()
             }
         clipPath(clip) { body() }
@@ -295,35 +299,50 @@ private fun DrawScope.drawStamp(
     }
 }
 
+/** 인주 윗면에 닿은 바닥 윤곽 중 화면 아래쪽 가장자리(오른쪽 끝 → 왼쪽 끝). 인주보다 넓은 바닥은 인주 가장자리까지만 본다. */
+internal fun sinkEdge(stage: InkpadStage, spec: InkStampSpec, pad: InkPadSpec): List<Offset> {
+    val h = pad.inkHalfMm
+    val hull =
+        convexHull(
+            spec.base.map { stage.project(stage.padPos[0] + it.x.coerceIn(-h, h), InkpadGeo.INK_TOP_MM, stage.padPos[1] + it.y.coerceIn(-h, h)) }
+        )
+    val left = hull.minBy { it.x }
+    val right = hull.maxBy { it.x }
+    val below = hull.filter { it != left && it != right && (it.y - left.y) * (right.x - left.x) > (right.y - left.y) * (it.x - left.x) }
+    return listOf(right) + below.sortedByDescending { it.x } + left
+}
+
 /**
- * 작업대와 같은 미니 도장 한 개를 (0, 0)에 찍힐 문양을 덮도록 그린다(엽서에 찍는 장면용).
+ * 작업대와 같은 도장 한 개를 (0, 0)에 찍힐 문양을 덮도록 그린다(엽서에 찍는 장면용).
  * 엽서의 문양은 정면, 도장은 비스듬히 본 그림이라 발바닥 중심을 그대로 맞추면 눌린 동안 문양 아래쪽이
  * 삐져나온다. 그래서 몸체를 [HELD_COVER_MM]만큼 아래에 둔다. 찍히는 자리와는 무관하다.
  * 몸체 이미지에는 바닥 그림자가 없으므로 작업대와 같은 빛의 그림자를 한 번만 그린다.
  * [gapMm]은 종이에서 떠 있는 높이로, 그림자만 그만큼 아래로 떨어지고 옅어진다.
  */
-internal fun DrawScope.drawHeldMiniStamp(stampBody: ImageBitmap, pattern: ImageBitmap, ink: Color, pxPerMm: Float, gapMm: Float) {
+internal fun DrawScope.drawHeldStamp(art: InkStampArt, ink: Color, pxPerMm: Float, gapMm: Float) {
     val stage = InkpadStage(0f, 0f, pxPerMm, floatArrayOf(0f, 0f, 0f), floatArrayOf(0f, 0f))
-    val drop = -stage.project(0f, gapMm, 0f).y
-    val outline = shadowOnLevel(stage, floatArrayOf(0f, gapMm, 0f), 0f).map { it + Offset(0f, drop) }
+    val drop = Offset(0f, -stage.project(0f, gapMm, 0f).y)
+    val outlines = shadowsOnLevel(stage, art.spec, floatArrayOf(0f, gapMm, 0f), 0f).map { outline -> outline.map { it + drop } }
     translate(top = HELD_COVER_MM * pxPerMm) {
-        drawCastShadow(stage, listOf(outline), gapMm)
-        drawStamp(stage, stampBody, pattern, ink, floatArrayOf(0f, 0f, 0f), emptyList(), clipSink = false)
+        drawCastShadow(stage, outlines, gapMm)
+        drawStamp(stage, PlacedStamp(art, floatArrayOf(0f, 0f, 0f)), ink, emptyList(), sunkIn = null)
     }
 }
 
 internal const val HELD_COVER_MM = 9f
-/** 든 도장의 기준점에서 몸체 맨 아래까지(내려 둔 만큼 + 발바닥 앞 모서리 7.8mm + 틈). */
+/** 든 미니 도장의 기준점에서 몸체 맨 아래까지(내려 둔 만큼 + 발바닥 앞 모서리 7.8mm + 틈). */
 internal const val HELD_BODY_BELOW_MM = HELD_COVER_MM + 9f
 
-/** 윗면 종이 라벨의 문양 — 엽서에 찍히는 것과 같은 도장 이미지를 잉크색으로 칠한다. */
-private fun DrawScope.drawLabelPattern(stage: InkpadStage, pattern: ImageBitmap, ink: Color, w: FloatArray) {
-    val y = w[1] + InkpadGeo.F_HEIGHT_MM
-    val h = InkpadGeo.F_LABEL_INNER_HALF_MM
-    val tl = stage.project(w[0] - h, y, w[2] - h)
-    val tr = stage.project(w[0] + h, y, w[2] - h)
-    val bl = stage.project(w[0] - h, y, w[2] + h)
-    val bmp = pattern.asAndroidBitmap()
+/** 윗면 종이 라벨의 문양을 잉크색으로 칠한다. */
+private fun DrawScope.drawLabelPattern(stage: InkpadStage, stamp: PlacedStamp, ink: Color) {
+    val w = stamp.world
+    val y = w[1] + stamp.spec.labelY
+    val z = w[2] + stamp.spec.labelZ
+    val h = stamp.spec.labelHalfMm
+    val tl = stage.project(w[0] - h, y, z - h)
+    val tr = stage.project(w[0] + h, y, z - h)
+    val bl = stage.project(w[0] - h, y, z + h)
+    val bmp = stamp.art.pattern.asAndroidBitmap()
     // 문양 비율을 지키며 정사각 칸 안 가운데에 둔다
     val side = maxOf(bmp.width, bmp.height).toFloat()
     val ox = (side - bmp.width) / 2f
@@ -348,29 +367,52 @@ private fun DrawScope.drawLabelPattern(stage: InkpadStage, pattern: ImageBitmap,
 // 이미지 자원을 구운 빛(InkpadGeo.light, 왼쪽 위 앞)과 같은 방향으로 블록을 각 면에 투사한다.
 // 받는 면(바닥, 인주통 세 단, 옆 도장 윗면·앞면)마다 그 면 안에만 그려 떠다니는 얼룩이 없다.
 
-/** 블록 [w]에서 [minY]보다 높고 [minZ]보다 빛 쪽에 있는 부분의 꼭짓점. 그런 부분이 없으면 null. */
-private fun casterCorners(w: FloatArray, minY: Float, minZ: Float): List<FloatArray>? {
-    val half = InkpadGeo.F_HALF_MM - 0.4f
-    val y0 = maxOf(w[1], minY)
-    val y1 = w[1] + InkpadGeo.F_HEIGHT_MM
-    val z0 = maxOf(w[2] - half, minZ)
-    val z1 = w[2] + half
-    if (y1 <= y0 || z1 <= z0) return null
-    return listOf(y0, y1).flatMap { y -> listOf(-half, half).flatMap { dx -> listOf(z0, z1).map { z -> floatArrayOf(w[0] + dx, y, z) } } }
+/** 윤곽에서 z가 [minZ] 이상인 부분. */
+private fun inFrontOf(outline: List<Offset>, minZ: Float): List<Offset> =
+    outline.indices.flatMap { i ->
+        val a = outline[i]
+        val b = outline[(i + 1) % outline.size]
+        listOfNotNull(
+            a.takeIf { it.y >= minZ },
+            if ((a.y - minZ) * (b.y - minZ) < 0f) Offset(a.x + (b.x - a.x) * (minZ - a.y) / (b.y - a.y), minZ) else null
+        )
+    }
+
+/** [w]에 놓인 부품의 꼭짓점 중 [minY]보다 높고 [minZ]보다 빛 쪽에 있는 부분. 없으면 빈 목록. */
+private fun casterPoints(part: StampPart, w: FloatArray, minY: Float, minZ: Float): List<FloatArray> {
+    val y0 = maxOf(w[1] + part.y0, minY)
+    val y1 = w[1] + part.y1
+    if (y1 <= y0) return emptyList()
+    return listOf(y0 to part.lower, y1 to part.upper).flatMap { (y, outline) ->
+        val points = if (minZ == Float.NEGATIVE_INFINITY) outline else inFrontOf(outline, minZ - w[2])
+        points.map { floatArrayOf(w[0] + it.x, y, w[2] + it.y) }
+    }
 }
 
-/** 높이 [level]의 수평면에 떨어지는 그림자 윤곽(화면 좌표). */
-internal fun shadowOnLevel(stage: InkpadStage, w: FloatArray, level: Float): List<Offset> {
+/** 높이 [level]의 수평면에 떨어지는 그림자 윤곽들(화면 좌표, 부품마다 하나). */
+internal fun shadowsOnLevel(stage: InkpadStage, spec: InkStampSpec, w: FloatArray, level: Float): List<List<Offset>> {
     val l = InkpadGeo.light
-    val pts = casterCorners(w, level, Float.NEGATIVE_INFINITY) ?: return emptyList()
-    return convexHull(pts.map { p -> ((p[1] - level) / l[1]).let { t -> stage.project(p[0] - l[0] * t, level, p[2] - l[2] * t) } })
+    return spec.parts
+        .map { part ->
+            convexHull(
+                casterPoints(part, w, level, Float.NEGATIVE_INFINITY)
+                    .map { p -> ((p[1] - level) / l[1]).let { t -> stage.project(p[0] - l[0] * t, level, p[2] - l[2] * t) } }
+            )
+        }
+        .filter { it.size >= 3 }
 }
 
-/** z = [faceZ]인 앞면에 떨어지는 그림자 윤곽(화면 좌표). */
-internal fun shadowOnFront(stage: InkpadStage, w: FloatArray, faceZ: Float): List<Offset> {
+/** z = [faceZ]인 앞면에 떨어지는 그림자 윤곽들(화면 좌표, 부품마다 하나). */
+internal fun shadowsOnFront(stage: InkpadStage, spec: InkStampSpec, w: FloatArray, faceZ: Float): List<List<Offset>> {
     val l = InkpadGeo.light
-    val pts = casterCorners(w, Float.NEGATIVE_INFINITY, faceZ) ?: return emptyList()
-    return convexHull(pts.map { p -> ((p[2] - faceZ) / l[2]).let { t -> stage.project(p[0] - l[0] * t, p[1] - l[1] * t, faceZ) } })
+    return spec.parts
+        .map { part ->
+            convexHull(
+                casterPoints(part, w, Float.NEGATIVE_INFINITY, faceZ)
+                    .map { p -> ((p[2] - faceZ) / l[2]).let { t -> stage.project(p[0] - l[0] * t, p[1] - l[1] * t, faceZ) } }
+            )
+        }
+        .filter { it.size >= 3 }
 }
 
 private fun polygon(points: List<Offset>) =
@@ -382,11 +424,18 @@ private fun polygon(points: List<Offset>) =
 /** 낙서 도구에 맞춘 옅은 그림자. [gapMm]만큼 떠 있을수록 옅고 부드럽다. 여러 윤곽은 한 덩어리로 칠해 겹친 곳이 진해지지 않는다. */
 private fun DrawScope.drawCastShadow(stage: InkpadStage, outlines: List<List<Offset>>, gapMm: Float, clip: android.graphics.Path? = null) {
     val path = android.graphics.Path()
-    outlines.filter { it.size >= 3 }.forEach { path.op(polygon(it), android.graphics.Path.Op.UNION) }
+    outlines.forEach { path.op(polygon(it), android.graphics.Path.Op.UNION) }
     if (path.isEmpty) return
     val gap = gapMm.coerceAtLeast(0f)
     val alpha = (0.30f - gap * 0.012f).coerceIn(0.08f, 0.30f)
     val blur = (1.0f + gap * 0.18f) * stage.pxPerMm
+    if (clip != null) {
+        // 받는 면에 닿지 않는 그림자는 그리지 않는다(도장이 여럿이라 대부분 여기서 끝난다)
+        val from = android.graphics.RectF().also { path.computeBounds(it, true) }
+        val onto = android.graphics.RectF().also { clip.computeBounds(it, true) }
+        from.inset(-2f * blur, -2f * blur)
+        if (!android.graphics.RectF.intersects(from, onto)) return
+    }
     val paint =
         android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             color = android.graphics.Color.argb((alpha * 255).roundToInt(), 0x3B, 0x2D, 0x20)
@@ -401,36 +450,54 @@ private fun DrawScope.drawCastShadow(stage: InkpadStage, outlines: List<List<Off
     }
 }
 
-private fun levelSquare(stage: InkpadStage, cx: Float, cz: Float, half: Float, y: Float) =
-    polygon(listOf(-half to -half, half to -half, half to half, -half to half).map { (x, z) -> stage.project(cx + x, y, cz + z) })
+private fun levelOutline(stage: InkpadStage, cx: Float, cz: Float, outline: List<Offset>, y: Float) =
+    polygon(outline.map { stage.project(cx + it.x, y, cz + it.y) })
+
+/** 인주통 단(뚜껑·몸체·인주)마다 모서리를 깎은 폭(mm). 두 인주통 이미지가 같은 값으로 만들어졌다. */
+private val PAD_TIER_BEVELS = floatArrayOf(1.6f, 2.2f, 1f)
+
+/** 깎인 모서리 때문에 배경이 보이는 뒤·왼쪽과 두 귀퉁이를 뺀 단의 윗면. 그림자가 인주통 밖에 떠 보이지 않게 한다. */
+private fun tierTopOutline(half: Float, bevel: Float): List<Offset> {
+    val inner = half - bevel
+    return listOf(
+        Offset(-inner, -inner), Offset(inner, -inner), Offset(half, -inner + 0.82f * bevel),
+        Offset(half, half), Offset(-inner + 0.4f * bevel, half), Offset(-inner, inner)
+    )
+}
 
 /** 인주통의 뚜껑 윗면·몸체 윗면·인주 윗면에 단마다 나눠 떨어지는 그림자(위 단에 가려진 곳은 뺀다). */
-private fun DrawScope.drawStampShadowOnPad(stage: InkpadStage, stamp: FloatArray) {
+private fun DrawScope.drawStampShadowOnPad(stage: InkpadStage, pad: InkPadSpec, stamp: PlacedStamp) {
     val (px, pz) = stage.padPos
-    InkpadGeo.PAD_TIERS.forEachIndexed { i, (half, top) ->
-        val outline = shadowOnLevel(stage, stamp, top)
-        if (outline.size < 3) return@forEachIndexed
-        val clip = levelSquare(stage, px, pz, half, top)
-        InkpadGeo.PAD_TIERS.getOrNull(i + 1)?.let { (upperHalf, upperTop) ->
+    pad.tiers.forEachIndexed { i, (half, top) ->
+        val outlines = shadowsOnLevel(stage, stamp.spec, stamp.world, top)
+        if (outlines.isEmpty()) return@forEachIndexed
+        val clip = levelOutline(stage, px, pz, tierTopOutline(half, PAD_TIER_BEVELS[i]), top)
+        pad.tiers.getOrNull(i + 1)?.let { (upperHalf, upperTop) ->
             val corners = listOf(-upperHalf, upperHalf).flatMap { x -> listOf(-upperHalf, upperHalf).map { z -> x to z } }
             val silhouette = convexHull(corners.flatMap { (x, z) -> listOf(top, upperTop).map { y -> stage.project(px + x, y, pz + z) } })
             clip.op(polygon(silhouette), android.graphics.Path.Op.DIFFERENCE)
         }
-        drawCastShadow(stage, listOf(outline), stamp[1] - top, clip)
+        drawCastShadow(stage, outlines, stamp.world[1] - top, clip)
     }
 }
 
-/** 다른 도장 [caster]가 도장 [w]의 윗면과 앞면에 드리우는 그림자. 오른쪽 면은 빛을 등져 이미지에 이미 어둡다. */
-private fun DrawScope.drawStampShadowOnStamp(stage: InkpadStage, caster: FloatArray, w: FloatArray) {
-    val half = InkpadGeo.F_HALF_MM - 0.5f
-    val top = w[1] + InkpadGeo.F_HEIGHT_MM
-    val sideGap = (maxOf(abs(caster[0] - w[0]), abs(caster[2] - w[2])) - 2f * InkpadGeo.F_HALF_MM).coerceAtLeast(0f)
-    drawCastShadow(stage, listOf(shadowOnLevel(stage, caster, top)), caster[1] - top, levelSquare(stage, w[0], w[2], half, top))
-    val faceZ = w[2] + InkpadGeo.F_HALF_MM
-    val face =
-        listOf(-half to 0.3f, half to 0.3f, half to InkpadGeo.F_HEIGHT_MM - 0.8f, -half to InkpadGeo.F_HEIGHT_MM - 0.8f)
-            .map { (x, y) -> stage.project(w[0] + x, w[1] + y, faceZ) }
-    drawCastShadow(stage, listOf(shadowOnFront(stage, caster, faceZ)), sideGap, polygon(face))
+/** 다른 도장 [caster]가 도장 [stamp]의 윗면과 앞면에 드리우는 그림자. 오른쪽 면은 빛을 등져 이미지에 이미 어둡다. */
+private fun DrawScope.drawStampShadowOnStamp(stage: InkpadStage, caster: PlacedStamp, stamp: PlacedStamp) {
+    val c = caster.world
+    val w = stamp.world
+    stamp.spec.top?.let { (height, outline) ->
+        val top = w[1] + height
+        drawCastShadow(stage, shadowsOnLevel(stage, caster.spec, c, top), c[1] - top, levelOutline(stage, w[0], w[2], outline, top))
+    }
+    stamp.spec.front?.let { front ->
+        val sideGap =
+            (maxOf(abs(c[0] - w[0]), abs(c[2] - w[2])) - caster.spec.baseHalfMm - stamp.spec.baseHalfMm).coerceAtLeast(0f)
+        val faceZ = w[2] + front.z
+        val face =
+            listOf(-front.halfX to front.y0, front.halfX to front.y0, front.halfX to front.y1, -front.halfX to front.y1)
+                .map { (x, y) -> stage.project(w[0] + x, w[1] + y, faceZ) }
+        drawCastShadow(stage, shadowsOnFront(stage, caster.spec, c, faceZ), sideGap, polygon(face))
+    }
 }
 
 internal fun convexHull(points: List<Offset>): List<Offset> {
