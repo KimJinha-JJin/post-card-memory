@@ -10,5 +10,14 @@
             android:label="도장 조작감 실험실"
             android:screenOrientation="portrait"
             android:theme="@style/Theme.PostCardMemory" />
+
+        <!-- 165일차 스티커 박리 실험실.
+             실행: adb shell am start -n com.postcardmemory/.ui.lab.StickerPeelLabActivity -->
+        <activity
+            android:name=".ui.lab.StickerPeelLabActivity"
+            android:exported="true"
+            android:label="스티커 박리 실험실"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.PostCardMemory" />
     </application>
 </manifest>
