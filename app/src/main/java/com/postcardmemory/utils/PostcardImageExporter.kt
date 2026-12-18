@@ -682,7 +682,7 @@ object PostcardImageExporter {
      * (Modifier.photoStickerPaper)와 똑같이 종이만 대칭을 되돌려 그리고, 사진은
      * 거울상 창 안에 대칭된 채로 그린다. 모양 값은 PhotoStickerPaperSpec 하나에서 온다.
      */
-    private fun drawPaperStyledSticker(
+    internal fun drawPaperStyledSticker(
         canvas: Canvas,
         bitmap: Bitmap,
         stickerBounds: RectF,
@@ -1588,7 +1588,7 @@ object PostcardImageExporter {
         canvas.drawPath(path, starPaint)
     }
 
-    private fun drawFitCenteredBitmap(
+    internal fun drawFitCenteredBitmap(
         canvas: Canvas,
         bitmap: Bitmap,
         destinationRect: RectF,
@@ -1642,7 +1642,7 @@ object PostcardImageExporter {
         )
     }
 
-    private fun drawCenterCroppedBitmap(
+    internal fun drawCenterCroppedBitmap(
         canvas: Canvas,
         bitmap: Bitmap,
         destinationRect: RectF

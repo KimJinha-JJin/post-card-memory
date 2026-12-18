@@ -317,4 +317,54 @@ class PhotoStickerPlaceSessionTest {
         assertEquals(58f, photoStickerGripDistance(stickerSidePx = 120f, gripInsetPx = 2f), 0f)
         assertEquals(0f, photoStickerGripDistance(stickerSidePx = 2f, gripInsetPx = 5f), 0f)
     }
+
+    // ---- 166일차: 이형지에서 떼기 · 쓸어 붙이기 ----
+
+    private fun freshlyCut(): PhotoStickerPlaceSession<String> =
+        aimingSession().also {
+            it.toggleAimBackground()
+            it.applyAimBackgroundRemoval(aim(it).stickerId, "cut", emptyList())
+        }
+
+    @Test
+    fun freshCutout_waitsOnTheReleasePaper_untilPeeledOnce() {
+        val session = freshlyCut()
+        assertTrue(aim(session).needsPeel)
+        session.finishPeel("다른 조준")
+        assertTrue(aim(session).needsPeel)
+        session.finishPeel(aim(session).stickerId)
+        assertFalse(aim(session).needsPeel)
+        // 원본복원 뒤 같은 누끼를 다시 켜도 다시 떼지 않는다
+        session.toggleAimBackground()
+        session.toggleAimBackground()
+        assertTrue(aim(session).isBackgroundRemoved)
+        assertFalse(aim(session).needsPeel)
+    }
+
+    @Test
+    fun restoringTheOriginal_orStashedCutout_needsNoPeel() {
+        val session = freshlyCut()
+        session.toggleAimBackground()
+        assertFalse(aim(session).needsPeel)
+        val stashed = PhotoStickerPlaceSession<String>()
+        stashed.startAiming("a", postcard, base, removedBgSource = "cut", isBackgroundRemoved = true)
+        assertFalse(aim(stashed).needsPeel)
+    }
+
+    @Test
+    fun backWhileSweeping_returnsToTheSameAim_andCreatesNothing() {
+        val session = freshlyCut()
+        val before = aim(session)
+        assertTrue(session.beginPlace())
+        session.returnToAiming()
+        assertEquals(before.copy(needsPeel = false), aim(session))
+        assertNull(session.takeContactPlacement(base))
+        // 다시 붙이면 하나만 생기고, 붙은 뒤의 뒤로가기는 되돌리지 않는다
+        assertTrue(session.beginPlace())
+        assertTrue(session.takeContactPlacement(base) != null)
+        session.returnToAiming()
+        assertTrue(session.isPlacing)
+        assertNull(session.takeContactPlacement(base))
+        assertEquals(before.stickerId, session.finish())
+    }
 }

@@ -188,6 +188,7 @@ import com.postcardmemory.ui.components.SealPreviewContent
 import com.postcardmemory.ui.components.TEXT_STICKER_BASE_FONT_SIZE_SP
 import com.postcardmemory.ui.components.TextStickerContent
 import com.postcardmemory.data.FUTURE_MAIL_STATE_SENT
+import com.postcardmemory.ui.detail.stickerpaper.PhotoStickerLook
 import com.postcardmemory.ui.futuremail.daysUntilFutureMail
 import com.postcardmemory.ui.futuremail.isFutureMailArrived
 import com.postcardmemory.ui.futuremail.isSelectableFutureMailDate
@@ -1707,6 +1708,8 @@ fun DetailScreen(
     val sealStampSession = remember { SealStampSession() }
     // 사진 스티커 붙이기(조준 + 핀셋 손) 연출 상태. 도장과 같이 화면에만 있는 상태다.
     val photoStickerPlaceSession = remember { PhotoStickerPlaceSession<Uri>() }
+    // 떠 있는 종이 스티커가 그려지기 시작하면 조준 미리보기를 걷는다(준비 전에는 그대로 보임).
+    var isPhotoStickerSweepReady by remember { mutableStateOf(false) }
     // 라벨 스티커 붙이기(조준 + 핀셋 손) 연출 상태. 사진 스티커와 같은 문법이다.
     val labelStickerPlaceSession = remember { LabelStickerPlaceSession() }
     // 텍스트 스티커 붙이기(조준 + 핀셋 손) 연출 상태. 미리보기가 잰 실제 크기를 함께 둔다.
@@ -2243,13 +2246,16 @@ fun DetailScreen(
         }
     }
 
-    // 도장과 같은 규칙: 조준 중 뒤로가기는 조준만 취소하고, 핀셋 손이 움직이는
-    // 짧은 동안에는 뒤로가기를 흘려보낸다.
+    // 조준 중 뒤로가기는 조준만 취소하고, 쓸어 붙이는 중에는 자리 잡기로 돌아간다.
     BackHandler(
         enabled = photoStickerPlaceSession.isAiming || photoStickerPlaceSession.isPlacing
     ) {
-        photoStickerPlaceSession.cancelAiming()
-            .forEach(::discardPhotoStickerAimOriginal)
+        if (photoStickerPlaceSession.isPlacing) {
+            photoStickerPlaceSession.returnToAiming()
+        } else {
+            photoStickerPlaceSession.cancelAiming()
+                .forEach(::discardPhotoStickerAimOriginal)
+        }
     }
 
     // 미래로 발송된 엽서는 직접 detail/{id} 딥링크로 들어오더라도 편집
@@ -4800,17 +4806,27 @@ fun DetailScreen(
                             )
                         }
 
-                        // 사진 스티커 조준: 조준 중에는 조작 가능한 미리보기 + 십자,
-                        // 핀셋이 오는 동안에는 목표 자리 표시만. 닿는 순간 사라진다.
+                        // 사진 스티커 조준: 조준 중에는 조작 가능한 미리보기 + 십자.
+                        // 방금 배경을 지웠으면 먼저 이형지에서 떼고, 쓸어 붙이는 동안에는 걷는다.
                         val stickerPlacePhase = photoStickerPlaceSession.phase
                         val stickerAim =
                             when (stickerPlacePhase) {
                                 is PhotoStickerPlacePhase.Aiming -> stickerPlacePhase
                                 is PhotoStickerPlacePhase.Placing ->
-                                    stickerPlacePhase.aim.takeIf { !stickerPlacePhase.placed }
+                                    stickerPlacePhase.aim.takeIf {
+                                        !stickerPlacePhase.placed && !isPhotoStickerSweepReady
+                                    }
                                 PhotoStickerPlacePhase.Idle -> null
                             }
-                        if (stickerAim != null) {
+                        if (stickerAim != null && stickerAim.needsPeel) {
+                            PhotoStickerPeelLayer(
+                                aim = stickerAim,
+                                stickerBaseSize = STICKER_BASE_SIZE,
+                                onPeeled = {
+                                    photoStickerPlaceSession.finishPeel(stickerAim.stickerId)
+                                }
+                            )
+                        } else if (stickerAim != null) {
                             PhotoStickerAimLayer(
                                 aim = stickerAim,
                                 stickerBaseSize = STICKER_BASE_SIZE,
@@ -5324,6 +5340,7 @@ fun DetailScreen(
                                                 PhotoStickerAimBackgroundState(
                                                     isRemoved = aim.isBackgroundRemoved,
                                                     isRemoving = aim.isRemovingBackground,
+                                                    needsPeel = aim.needsPeel,
                                                     error = photoStickerAimBackgroundError
                                                 )
                                             },
@@ -6719,18 +6736,30 @@ fun DetailScreen(
             )
         }
 
-        // 핀셋 손도 도장 손과 같이 엽서 clip 바깥, 화면 전체 위에 그린다.
+        // 쓸어 붙이는 스티커도 도장 손과 같이 엽서 clip 바깥, 화면 전체 위에 그린다.
         val placingSticker = photoStickerPlaceSession.phase as? PhotoStickerPlacePhase.Placing
         if (placingSticker != null) {
-            PhotoStickerTweezerHandOverlay(
-                stickerUri = placingSticker.aim.displayedSource,
-                isBackgroundRemoved = placingSticker.aim.isBackgroundRemoved,
-                cutoutSilhouette = placingSticker.aim.activeCutoutSilhouette,
+            val stashedShape =
+                pendingStashedStickerShape?.takeIf {
+                    it.aimStickerId == placingSticker.aim.stickerId
+                }
+            PhotoStickerSweepAttachOverlay(
+                look =
+                    PhotoStickerLook(
+                        uri = placingSticker.aim.displayedSource,
+                        isBackgroundRemoved = placingSticker.aim.isBackgroundRemoved,
+                        rotationDegrees = placingSticker.aim.rotationDegrees,
+                        flipHorizontal = stashedShape?.flipHorizontal ?: false,
+                        flipVertical = stashedShape?.flipVertical ?: false,
+                        edgeStyle = stashedShape?.edgeStyle ?: PhotoStickerEdgeStyle.DEFAULT,
+                        edgeSeed = stashedShape?.edgeSeed ?: 0L
+                    ),
                 stickerCenter =
                     postcardPositionInRoot - detailRootPositionInRoot + placingSticker.aim.center,
                 stickerSide = STICKER_BASE_SIZE * placingSticker.aim.scale,
-                stickerRotationDegrees = placingSticker.aim.rotationDegrees,
-                onContact = {
+                onReady = { isPhotoStickerSweepReady = true },
+                onBackToAim = photoStickerPlaceSession::returnToAiming,
+                onAttached = {
                     val newSticker =
                         photoStickerPlaceSession.takeContactPlacement(
                             baseStickerSidePx = baseStickerPx
@@ -6753,6 +6782,10 @@ fun DetailScreen(
                     photoStickerPlaceSession.finish()
                 }
             )
+        }
+
+        LaunchedEffect(placingSticker == null) {
+            if (placingSticker == null) isPhotoStickerSweepReady = false
         }
 
         val placingText = textStickerPlaceSession.phase as? TextStickerPlacePhase.Placing

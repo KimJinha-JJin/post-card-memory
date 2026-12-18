@@ -1,5 +1,8 @@
 package com.postcardmemory.ui.lab
 
+import com.postcardmemory.ui.detail.stickerpaper.StickerPeelGeometry
+import com.postcardmemory.ui.detail.stickerpaper.StickerPeelSession
+import com.postcardmemory.ui.detail.stickerpaper.StickerPeelSurface
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import kotlin.math.abs
