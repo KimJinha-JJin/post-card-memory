@@ -58,6 +58,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.postcardmemory.R
+import com.postcardmemory.ui.detail.stickerpaper.StickerPeelGeometry
+import com.postcardmemory.ui.detail.stickerpaper.StickerPeelSession
+import com.postcardmemory.ui.detail.stickerpaper.StickerPeelSurface
+import com.postcardmemory.ui.detail.stickerpaper.stickerSurface
 import com.postcardmemory.ui.gallery.rememberSystemReducedMotion
 import java.nio.ByteBuffer
 import kotlinx.coroutines.channels.Channel
@@ -98,14 +102,7 @@ internal class StickerPeelArt(
 
     init {
         val size = StickerPeelGeometry.SPAN * scale
-        val turned = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
-        NativeCanvas(turned).apply {
-            translate(size / 2f, size / 2f)
-            rotate(-ANGLE_DEG)
-            drawBitmap(print, null, RectF(-size / 2f, -size / 2f, size / 2f, size / 2f), smooth)
-        }
-        surface = StickerPeelSurface(scale, IntArray(size * size).also { turned.getPixels(it, 0, size, 0, 0, size, size) })
-        turned.recycle()
+        surface = stickerSurface(print, scale)
         face = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         shadeBuffer = ByteBuffer.wrap(surface.shade)
         check(shade.rowBytes == StickerPeelSurface.SHADE_SIZE) { "그림자 비트맵 줄 너비" }
@@ -172,7 +169,7 @@ internal class StickerPeelArt(
     }
 }
 
-private val INK = Color(0xFF263F34)
+internal val INK = Color(0xFF263F34)
 
 @Composable
 internal fun StickerPeelLabScreen(session: StickerPeelSession = remember { StickerPeelSession() }) {
@@ -284,7 +281,7 @@ internal fun StickerPeelLabScreen(session: StickerPeelSession = remember { Stick
 private const val IDLE = "가장자리를 잡아 봐"
 
 @Composable
-private fun PeelLabButton(label: String, onClick: () -> Unit) {
+internal fun PeelLabButton(label: String, onClick: () -> Unit) {
     Box(
         Modifier
             .clickable(role = Role.Button, onClick = onClick)

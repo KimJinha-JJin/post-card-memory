@@ -205,6 +205,42 @@ fun PhotoStickerPickerPanel(
             horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            // 166일차: 스크롤 없이 바로 보이도록 선택한 스티커의 동작을 맨 윗줄에 둔다.
+            if (selectedSticker != null && !isPlaceAiming) {
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .horizontalScroll(rememberScrollState()),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    EditorTextAction(
+                        text = "복제",
+                        onClick = { onDuplicateSticker(selectedSticker.id) },
+                        enabled = enabled
+                    )
+
+                    EditorActionDivider()
+
+                    // 110일차: 엽서의 스티커는 그대로 두고 통 전용 복사본만 만든다.
+                    if (onStashSticker != null) {
+                        EditorTextAction(
+                            text = "통에 넣기",
+                            onClick = { onStashSticker(selectedSticker.id) },
+                            enabled = enabled
+                        )
+
+                        EditorActionDivider()
+                    }
+
+                    EditorTextAction(
+                        text = "삭제",
+                        onClick = { onDeleteSticker(selectedSticker.id) },
+                        enabled = enabled,
+                        contentColor = GalleryDangerRed
+                    )
+                }
+            }
+
             EditorUndoRedoButtons(
                 canUndo = canUndoSticker,
                 canRedo = canRedoSticker,
@@ -233,7 +269,12 @@ fun PhotoStickerPickerPanel(
                 placeAimBackgroundState?.isRemoving == true
 
             EditorQuietHint(
-                text = "엽서를 눌러 자리를 고르고, 두 손가락으로 돌리거나 크기를 바꿔봐."
+                text =
+                    if (placeAimBackgroundState?.needsPeel == true) {
+                        "들린 끝을 잡고 왼쪽 위로 당겨서 떼어 봐. 바로 붙이기를 눌러도 돼."
+                    } else {
+                        "엽서를 눌러 자리를 고르고, 두 손가락으로 돌리거나 크기를 바꿔봐."
+                    }
             )
 
             Spacer(modifier = Modifier.height(10.dp))
@@ -343,15 +384,6 @@ fun PhotoStickerPickerPanel(
         if (selectedSticker != null) {
             Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = "선택한 스티커",
-                color = BrutalBlack,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             StickerEditModeToolbar(
                 sticker = selectedSticker,
                 isRemovingBackground = isRemovingBackground,
@@ -366,14 +398,6 @@ fun PhotoStickerPickerPanel(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            PhotoStickerEdgeStyleRow(
-                sticker = selectedSticker,
-                enabled = enabled,
-                onSelectEdgeStyle = onSelectEdgeStyle
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
             backgroundRemovalError?.let { errorMessage ->
                 Text(
                     text = errorMessage,
@@ -384,33 +408,11 @@ fun PhotoStickerPickerPanel(
                 Spacer(modifier = Modifier.height(8.dp))
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EditorTextAction(
-                    text = "복제",
-                    onClick = { onDuplicateSticker(selectedSticker.id) },
-                    enabled = enabled
-                )
-
-                EditorActionDivider()
-
-                // 110일차: 엽서의 스티커는 그대로 두고 통 전용 복사본만 만든다.
-                if (onStashSticker != null) {
-                    EditorTextAction(
-                        text = "통에 넣기",
-                        onClick = { onStashSticker(selectedSticker.id) },
-                        enabled = enabled
-                    )
-
-                    EditorActionDivider()
-                }
-
-                EditorTextAction(
-                    text = "삭제",
-                    onClick = { onDeleteSticker(selectedSticker.id) },
-                    enabled = enabled,
-                    contentColor = GalleryDangerRed
-                )
-            }
+            PhotoStickerEdgeStyleRow(
+                sticker = selectedSticker,
+                enabled = enabled,
+                onSelectEdgeStyle = onSelectEdgeStyle
+            )
         } else if (photoStickers.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
 
@@ -451,5 +453,7 @@ fun PhotoStickerPickerPanel(
 data class PhotoStickerAimBackgroundState(
     val isRemoved: Boolean,
     val isRemoving: Boolean,
-    val error: String?
+    val error: String?,
+    /** 배경제거가 끝났지만 아직 이형지에서 떼지 않았다. */
+    val needsPeel: Boolean = false
 )

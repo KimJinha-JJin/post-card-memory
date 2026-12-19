@@ -99,7 +99,7 @@ class StickerStashWiringStructureTest {
 
     @Test
     fun placedStashedSticker_getsItsShapeAtContact() {
-        val start = detail.indexOf("PhotoStickerTweezerHandOverlay(")
+        val start = detail.indexOf("PhotoStickerSweepAttachOverlay(")
         val body = detail.substring(start, detail.indexOf("onFinished", start))
         assertTrue(body.contains("pendingStashedStickerShape?.applyTo(placed) ?: placed"))
     }

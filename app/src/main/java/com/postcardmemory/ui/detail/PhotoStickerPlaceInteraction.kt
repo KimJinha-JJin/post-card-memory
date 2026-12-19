@@ -77,7 +77,9 @@ internal sealed interface PhotoStickerPlacePhase<out S : Any> {
         val isBackgroundRemoved: Boolean = false,
         val isRemovingBackground: Boolean = false,
         /** 배경제거 결과의 불투명 표본점([photoStickerCutoutSilhouette]). 핀셋이 집을 자리를 정한다. */
-        val cutoutSilhouette: List<Offset>? = null
+        val cutoutSilhouette: List<Offset>? = null,
+        /** 방금 만든 누끼가 아직 사진(이형지)에 붙어 있다. 떼어 내야 자리를 옮길 수 있다. */
+        val needsPeel: Boolean = false
     ) : PhotoStickerPlacePhase<S> {
         /** 지금 미리보기·실제 스티커에 쓰일 그림. */
         val displayedSource: S
@@ -241,6 +243,7 @@ internal class PhotoStickerPlaceSession<S : Any> {
                 phase =
                     current.copy(
                         isBackgroundRemoved = false,
+                        needsPeel = false,
                         center =
                             if (postcardSize == IntSize.Zero) {
                                 current.center
@@ -283,9 +286,16 @@ internal class PhotoStickerPlaceSession<S : Any> {
                 removedBgSource = removedBgSource,
                 isBackgroundRemoved = true,
                 isRemovingBackground = false,
-                cutoutSilhouette = cutoutSilhouette
+                cutoutSilhouette = cutoutSilhouette,
+                needsPeel = true
             )
         return null
+    }
+
+    /** 누끼를 이형지에서 다 떼었거나 떼기를 건너뛸 때. 같은 조준일 때만 푼다. */
+    fun finishPeel(stickerId: String) {
+        val current = phase as? PhotoStickerPlacePhase.Aiming<S> ?: return
+        if (current.stickerId == stickerId && current.needsPeel) phase = current.copy(needsPeel = false)
     }
 
     /** 배경제거 실패. 같은 조준이면 처리 중 표시만 푼다. */
@@ -306,8 +316,15 @@ internal class PhotoStickerPlaceSession<S : Any> {
     fun beginPlace(): Boolean {
         val current = phase as? PhotoStickerPlacePhase.Aiming<S> ?: return false
         if (current.isRemovingBackground) return false
-        phase = PhotoStickerPlacePhase.Placing(aim = current)
+        // 떼지 않고 바로 붙이기를 누르면 떼기는 건너뛴다.
+        phase = PhotoStickerPlacePhase.Placing(aim = current.copy(needsPeel = false))
         return true
+    }
+
+    /** 쓸어 붙이다 그만두면 조준으로 돌아간다. 이미 붙었으면 아무 일도 없다. */
+    fun returnToAiming() {
+        val current = phase as? PhotoStickerPlacePhase.Placing<S> ?: return
+        if (!current.placed) phase = current.aim
     }
 
     /**

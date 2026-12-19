@@ -17,6 +17,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import com.postcardmemory.ui.detail.stickerpaper.StickerPeelGeometry
+import com.postcardmemory.ui.detail.stickerpaper.StickerPeelSession
 import java.io.File
 import java.time.Duration
 import org.junit.Assert.assertEquals
