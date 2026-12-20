@@ -68,8 +68,7 @@ internal fun PhotoStickerEdgeStyleRow(
                                 .photoStickerPaper(
                                     spec = paperSpec,
                                     flipHorizontal = false,
-                                    flipVertical = false,
-                                    selectionColor = null
+                                    flipVertical = false
                                 )
                         } else {
                             // 편집 미리보기와 같은 비율(16dp / 120dp)의 둥근 모서리.

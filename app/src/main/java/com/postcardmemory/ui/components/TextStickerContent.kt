@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.detail.DEFAULT_TEXT_STICKER_OUTLINE_COLOR_ARGB
 
 /** 텍스트 스티커 흰색 외곽선 두께 = 글자 크기(px)의 이 비율. */
-private const val TEXT_STICKER_OUTLINE_WIDTH_RATIO = 0.14f
+internal const val TEXT_STICKER_OUTLINE_WIDTH_RATIO = 0.14f
 
 /** 텍스트 스티커 기본(scale=1.0) 글자 크기. */
 val TEXT_STICKER_BASE_FONT_SIZE_SP = 32f
