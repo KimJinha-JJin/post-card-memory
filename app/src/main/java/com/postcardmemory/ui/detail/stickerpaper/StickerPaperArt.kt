@@ -172,7 +172,7 @@ internal class StickerPaperArt private constructor(
          * 이형지: 사진이 있던 자리는 배경이 옅게 비치는 종이가 되고, 누끼 가장자리를 따라 칼선이 난다.
          * 배경제거 결과는 원본과 같은 크기라 두 그림을 같은 칸에 맞추면 윤곽이 겹친다.
          */
-        fun paintLiner(canvas: Canvas, original: Bitmap, cutout: Bitmap, rotationDegrees: Float, cell: RectF, cutLinePx: Float) {
+        fun paintLiner(canvas: Canvas, original: Bitmap, cutout: Bitmap, look: PhotoStickerLook, cell: RectF, cutLinePx: Float) {
             val fit = min(cell.width() / original.width, cell.height() / original.height)
             val sheet = RectF(
                 cell.centerX() - original.width * fit / 2f, cell.centerY() - original.height * fit / 2f,
@@ -181,7 +181,11 @@ internal class StickerPaperArt private constructor(
             val flags = Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG
             fun tint(color: Int) = Paint(flags).apply { colorFilter = PorterDuffColorFilter(color, PorterDuff.Mode.SRC_IN) }
             canvas.save()
-            canvas.rotate(rotationDegrees, cell.centerX(), cell.centerY())
+            canvas.rotate(look.rotationDegrees, cell.centerX(), cell.centerY())
+            canvas.scale(
+                if (look.flipHorizontal) -1f else 1f, if (look.flipVertical) -1f else 1f,
+                cell.centerX(), cell.centerY()
+            )
             canvas.drawRect(sheet, Paint(flags).apply { color = LINER_PAPER })
             canvas.drawBitmap(original, null, sheet, Paint(flags).apply { alpha = LINER_PHOTO_ALPHA })
             val line = tint(CUT_LINE)
@@ -219,7 +223,7 @@ internal class StickerPaperArt private constructor(
             val cell = cellPx(sidePx)
             val print = spanBitmap(cell) { canvas, rect -> paintSticker(canvas, cutout, look, rect, 0f) }
             val liner = spanBitmap(cell) { canvas, rect ->
-                paintLiner(canvas, original, cutout, look.rotationDegrees, rect, max(1f, cell * .0045f))
+                paintLiner(canvas, original, cutout, look, rect, max(1f, cell * .0045f))
             }
             return StickerPaperArt(print, liner, surfaceScale(sidePx))
         }

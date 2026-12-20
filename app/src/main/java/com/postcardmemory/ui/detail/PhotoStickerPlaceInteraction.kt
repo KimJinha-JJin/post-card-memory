@@ -49,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
@@ -79,7 +80,12 @@ internal sealed interface PhotoStickerPlacePhase<out S : Any> {
         /** 배경제거 결과의 불투명 표본점([photoStickerCutoutSilhouette]). 핀셋이 집을 자리를 정한다. */
         val cutoutSilhouette: List<Offset>? = null,
         /** 방금 만든 누끼가 아직 사진(이형지)에 붙어 있다. 떼어 내야 자리를 옮길 수 있다. */
-        val needsPeel: Boolean = false
+        val needsPeel: Boolean = false,
+        /** 스티커 통에서 꺼낸 조각의 모양. 조준 때부터 붙은 뒤와 똑같이 보여 준다. */
+        val flipHorizontal: Boolean = false,
+        val flipVertical: Boolean = false,
+        val edgeStyle: PhotoStickerEdgeStyle = PhotoStickerEdgeStyle.DEFAULT,
+        val edgeSeed: Long = 0L
     ) : PhotoStickerPlacePhase<S> {
         /** 지금 미리보기·실제 스티커에 쓰일 그림. */
         val displayedSource: S
@@ -88,6 +94,18 @@ internal sealed interface PhotoStickerPlacePhase<out S : Any> {
         /** 핀셋이 집을 자리 계산에 쓸 표본점. 배경제거를 끈 상태면 null(사각형 아래 변). */
         val activeCutoutSilhouette: List<Offset>?
             get() = cutoutSilhouette.takeIf { isBackgroundRemoved }
+
+        /**
+         * 칸 중심([center])에서 눈에 보이는 그림의 중심까지(px). 누끼는 칸 안에 투명 여백이 있어
+         * 둘이 다를 수 있다. 십자와 탭은 보이는 그림을 기준으로 삼는다.
+         */
+        fun visibleCenterShift(stickerSidePx: Float): Offset {
+            val extent =
+                activeCutoutSilhouette?.let {
+                    cutoutStickerVisibleExtent(it, stickerSidePx, rotationDegrees, flipHorizontal, flipVertical)
+                } ?: return Offset.Zero
+            return Offset((extent.left + extent.right) / 2f, (extent.top + extent.bottom) / 2f)
+        }
     }
 
     /** `붙이기`를 누른 뒤 핀셋 손이 스티커를 들고 와 놓고 빠지는 동안. 조준 값은 고정된다. */
@@ -159,7 +177,11 @@ internal class PhotoStickerPlaceSession<S : Any> {
         baseStickerSidePx: Float,
         removedBgSource: S? = null,
         isBackgroundRemoved: Boolean = false,
-        cutoutSilhouette: List<Offset>? = null
+        cutoutSilhouette: List<Offset>? = null,
+        flipHorizontal: Boolean = false,
+        flipVertical: Boolean = false,
+        edgeStyle: PhotoStickerEdgeStyle = PhotoStickerEdgeStyle.DEFAULT,
+        edgeSeed: Long = 0L
     ): List<S> {
         if (isPlacing) return listOfNotNull(source, removedBgSource)
         val replaced =
@@ -174,14 +196,18 @@ internal class PhotoStickerPlaceSession<S : Any> {
                 source = source,
                 center = clampPhotoStickerAimCenter(
                     center = Offset(postcardSize.width / 2f, postcardSize.height / 2f),
-                    stickerSidePx = baseStickerSidePx * scale,
+                    stickerSidePx = photoStickerSidePx(baseStickerSidePx, scale, postcardSize),
                     postcardSize = postcardSize
                 ),
                 scale = scale,
                 rotationDegrees = 0f,
                 removedBgSource = removedBgSource,
                 isBackgroundRemoved = isBackgroundRemoved && removedBgSource != null,
-                cutoutSilhouette = cutoutSilhouette.takeIf { removedBgSource != null }
+                cutoutSilhouette = cutoutSilhouette.takeIf { removedBgSource != null },
+                flipHorizontal = flipHorizontal,
+                flipVertical = flipVertical,
+                edgeStyle = edgeStyle,
+                edgeSeed = edgeSeed
             )
         return replaced
     }
@@ -192,10 +218,12 @@ internal class PhotoStickerPlaceSession<S : Any> {
             current.copy(
                 center = clampPhotoStickerAimCenter(
                     center = center,
-                    stickerSidePx = baseStickerSidePx * current.scale,
+                    stickerSidePx = photoStickerSidePx(baseStickerSidePx, current.scale, postcardSize),
                     postcardSize = postcardSize,
                     cutoutSilhouette = current.activeCutoutSilhouette,
-                    rotationDegrees = current.rotationDegrees
+                    rotationDegrees = current.rotationDegrees,
+                    flipHorizontal = current.flipHorizontal,
+                    flipVertical = current.flipVertical
                 )
             )
     }
@@ -219,10 +247,12 @@ internal class PhotoStickerPlaceSession<S : Any> {
                 // 붙인 스티커를 끌 때와 같은 기준이라 조준 = 착지.
                 center = clampPhotoStickerAimCenter(
                     center = current.center,
-                    stickerSidePx = baseStickerSidePx * scale,
+                    stickerSidePx = photoStickerSidePx(baseStickerSidePx, scale, postcardSize),
                     postcardSize = postcardSize,
                     cutoutSilhouette = current.activeCutoutSilhouette,
-                    rotationDegrees = rotationDegrees
+                    rotationDegrees = rotationDegrees,
+                    flipHorizontal = current.flipHorizontal,
+                    flipVertical = current.flipVertical
                 )
             )
     }
@@ -250,7 +280,8 @@ internal class PhotoStickerPlaceSession<S : Any> {
                             } else {
                                 clampPhotoStickerAimCenter(
                                     center = current.center,
-                                    stickerSidePx = baseStickerSidePx * current.scale,
+                                    stickerSidePx =
+                                        photoStickerSidePx(baseStickerSidePx, current.scale, postcardSize),
                                     postcardSize = postcardSize
                                 )
                             }
@@ -331,12 +362,15 @@ internal class PhotoStickerPlaceSession<S : Any> {
      * 스티커가 종이에 닿은 순간 추가할 스티커 모습을 돌려준다. 같은 붙이기에서 두 번째
      * 호출부터는 null이라 스티커·undo 기록이 중복되지 않는다.
      */
-    fun takeContactPlacement(baseStickerSidePx: Float): PhotoStickerPlacement<S>? {
+    fun takeContactPlacement(
+        baseStickerSidePx: Float,
+        postcardSize: IntSize = IntSize.Zero
+    ): PhotoStickerPlacement<S>? {
         val current = phase as? PhotoStickerPlacePhase.Placing<S> ?: return null
         if (current.placed) return null
 
         val aim = current.aim
-        val side = baseStickerSidePx * aim.scale
+        val side = photoStickerSidePx(baseStickerSidePx, aim.scale, postcardSize)
         val placement =
             PhotoStickerPlacement(
                 stickerId = aim.stickerId,
@@ -379,6 +413,15 @@ internal class PhotoStickerPlaceSession<S : Any> {
 }
 
 /**
+ * 엽서 위에서 실제로 그려지는 스티커 칸 한 변(px). 붙은 스티커의 칸은 엽서 안에 놓여 엽서보다
+ * 커지지 못하므로, 조준·쓸어 붙이기·착지 계산도 같은 크기를 써야 중심이 어긋나지 않는다.
+ */
+internal fun photoStickerSidePx(baseStickerSidePx: Float, scale: Float, postcardSize: IntSize): Float {
+    val side = baseStickerSidePx * scale
+    return if (postcardSize == IntSize.Zero) side else min(side, min(postcardSize.width, postcardSize.height).toFloat())
+}
+
+/**
  * 조준 중심을 붙인 스티커를 끌 때와 같은 규칙([clampPhotoStickerOffset])으로 가둔다 —
  * 기본 모양은 회전 전 사각형이 엽서 안, 누끼([cutoutSilhouette])는 보이는 부분만 엽서 안.
  * 그래서 조준한 자리와 실제로 놓이는 자리가 어긋나지 않는다.
@@ -388,7 +431,9 @@ internal fun clampPhotoStickerAimCenter(
     stickerSidePx: Float,
     postcardSize: IntSize,
     cutoutSilhouette: List<Offset>? = null,
-    rotationDegrees: Float = 0f
+    rotationDegrees: Float = 0f,
+    flipHorizontal: Boolean = false,
+    flipVertical: Boolean = false
 ): Offset {
     val side = stickerSidePx.roundToInt()
     if (cutoutSilhouette == null) {
@@ -402,7 +447,9 @@ internal fun clampPhotoStickerAimCenter(
             stickerSize = IntSize(side, side),
             isBackgroundRemoved = true,
             cutoutSilhouette = cutoutSilhouette,
-            rotationDegrees = rotationDegrees
+            rotationDegrees = rotationDegrees,
+            flipHorizontal = flipHorizontal,
+            flipVertical = flipVertical
         )
     return Offset(topLeft.x + half, topLeft.y + half)
 }
@@ -531,6 +578,7 @@ internal fun photoStickerGripOffset(
 internal fun PhotoStickerAimLayer(
     aim: PhotoStickerPlacePhase.Aiming<Uri>,
     stickerBaseSize: Dp,
+    postcardSize: IntSize,
     interactive: Boolean,
     onMoveAim: (Offset) -> Unit,
     onTransformAim: (zoom: Float, rotationChange: Float) -> Unit,
@@ -539,6 +587,10 @@ internal fun PhotoStickerAimLayer(
     val currentOnMoveAim by rememberUpdatedState(onMoveAim)
     val currentOnTransformAim by rememberUpdatedState(onTransformAim)
     val currentCenter by rememberUpdatedState(aim.center)
+    val density = LocalDensity.current
+    val sidePx = photoStickerSidePx(with(density) { stickerBaseSize.toPx() }, aim.scale, postcardSize)
+    val visibleShift = aim.visibleCenterShift(sidePx)
+    val currentVisibleShift by rememberUpdatedState(visibleShift)
 
     Box(
         modifier = modifier
@@ -549,7 +601,7 @@ internal fun PhotoStickerAimLayer(
                         coroutineScope {
                             launch {
                                 detectTapGestures(
-                                    onTap = { position -> currentOnMoveAim(position) }
+                                    onTap = { position -> currentOnMoveAim(position - currentVisibleShift) }
                                 )
                             }
                             launch {
@@ -565,28 +617,32 @@ internal fun PhotoStickerAimLayer(
                 }
             )
     ) {
-        val stickerSide = stickerBaseSize * aim.scale
+        val stickerSide = with(density) { sidePx.toDp() }
         Box(
             modifier = Modifier
                 .offset {
-                    val halfPx = stickerSide.toPx() / 2f
+                    val halfPx = sidePx / 2f
                     IntOffset(
                         (aim.center.x - halfPx).roundToInt(),
                         (aim.center.y - halfPx).roundToInt()
                     )
                 }
                 .size(stickerSide)
-                .graphicsLayer { alpha = PHOTO_STICKER_PREVIEW_ALPHA }
         ) {
             PhotoStickerPlacingImage(
                 uri = aim.displayedSource,
                 isBackgroundRemoved = aim.isBackgroundRemoved,
-                rotationDegrees = aim.rotationDegrees
+                rotationDegrees = aim.rotationDegrees,
+                flipHorizontal = aim.flipHorizontal,
+                flipVertical = aim.flipVertical,
+                edgeStyle = aim.edgeStyle,
+                edgeSeed = aim.edgeSeed,
+                alpha = PHOTO_STICKER_PREVIEW_ALPHA
             )
         }
 
         if (interactive) {
-            StickerPlaceCrosshair(center = aim.center)
+            StickerPlaceCrosshair(center = aim.center + visibleShift)
         }
     }
 }
@@ -620,14 +676,29 @@ internal fun StickerPlaceCrosshair(center: Offset) {
 
 /**
  * 새 스티커를 엽서에 붙은 것과 같은 modifier 순서로 그린다(DetailScreen의 스티커 그리기):
- * 기본 모양 = fillMaxSize → clip(16dp) → 회전, Crop / 누끼 = fillMaxSize → 회전, Fit.
+ * 기본 모양 = fillMaxSize → clip(16dp) → 회전, Crop / 누끼 = fillMaxSize → 회전, Fit /
+ * 오린 종이 = fillMaxSize → 회전 → 종이, Crop. 뒤집기는 회전과 같은 layer.
  */
 @Composable
 private fun PhotoStickerPlacingImage(
     uri: Uri,
     isBackgroundRemoved: Boolean,
-    rotationDegrees: Float
+    rotationDegrees: Float,
+    flipHorizontal: Boolean = false,
+    flipVertical: Boolean = false,
+    edgeStyle: PhotoStickerEdgeStyle = PhotoStickerEdgeStyle.DEFAULT,
+    edgeSeed: Long = 0L,
+    alpha: Float = 1f
 ) {
+    val paperModifier =
+        remember(isBackgroundRemoved, edgeStyle, edgeSeed, flipHorizontal, flipVertical) {
+            if (isBackgroundRemoved) {
+                null
+            } else {
+                photoStickerPaperSpec(edgeStyle, edgeSeed)
+                    ?.let { Modifier.photoStickerPaper(it, flipHorizontal, flipVertical) }
+            }
+        }
     AsyncImage(
         model = uri,
         contentDescription = null,
@@ -635,13 +706,20 @@ private fun PhotoStickerPlacingImage(
         modifier = Modifier
             .fillMaxSize()
             .then(
-                if (isBackgroundRemoved) {
+                if (isBackgroundRemoved || paperModifier != null) {
                     Modifier
                 } else {
                     Modifier.clip(RoundedCornerShape(16.dp))
                 }
             )
-            .graphicsLayer { rotationZ = rotationDegrees }
+            .graphicsLayer {
+                // 반투명 layer는 자기 칸 밖을 자른다. 회전과 같은 layer에 두어야 돌린 모서리가 안 잘린다.
+                this.alpha = alpha
+                rotationZ = rotationDegrees
+                scaleX = if (flipHorizontal) -1f else 1f
+                scaleY = if (flipVertical) -1f else 1f
+            }
+            .then(paperModifier ?: Modifier)
     )
 }
 
