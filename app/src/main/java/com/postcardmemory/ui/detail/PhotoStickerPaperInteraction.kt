@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -111,13 +112,14 @@ private suspend fun PointerInputScope.trackPaperTouch(
 internal fun PhotoStickerPeelLayer(
     aim: PhotoStickerPlacePhase.Aiming<Uri>,
     stickerBaseSize: Dp,
+    postcardSize: IntSize,
     onPeeled: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val reducedMotion = rememberSystemReducedMotion()
     val currentOnPeeled by rememberUpdatedState(onPeeled)
-    val sidePx = with(LocalDensity.current) { (stickerBaseSize * aim.scale).toPx() }
+    val sidePx = photoStickerSidePx(with(LocalDensity.current) { stickerBaseSize.toPx() }, aim.scale, postcardSize)
     var art by remember(aim.stickerId) { mutableStateOf<StickerPaperArt?>(null) }
     val fade = remember(aim.stickerId) { Animatable(0f) }
 
@@ -126,7 +128,9 @@ internal fun PhotoStickerPeelLayer(
             StickerPaperArt.loadForPeel(
                 context = context,
                 original = aim.source,
-                look = PhotoStickerLook(aim.displayedSource, true, aim.rotationDegrees),
+                look = PhotoStickerLook(
+                    aim.displayedSource, true, aim.rotationDegrees, aim.flipHorizontal, aim.flipVertical
+                ),
                 sidePx = sidePx
             )
         if (loaded == null) currentOnPeeled() else art = loaded
@@ -138,6 +142,7 @@ internal fun PhotoStickerPeelLayer(
         PhotoStickerAimLayer(
             aim = aim.copy(isBackgroundRemoved = false),
             stickerBaseSize = stickerBaseSize,
+            postcardSize = postcardSize,
             interactive = false,
             onMoveAim = {},
             onTransformAim = { _, _ -> },

@@ -1775,6 +1775,10 @@ fun DetailScreen(
             baseLabelStickerFontPx = baseLabelStickerFontPx
         )
     }
+    val dieLineCache = remember { DieLineCache() }
+    val textStickerBaseFontDp =
+        with(LocalDensity.current) { TEXT_STICKER_BASE_FONT_SIZE_SP.sp.toDp().value }
+
     val stickerScaleHandleTouchSize = 44.dp
     val stickerScaleHandleVisibleSize = 24.dp
     val stickerScaleHandleTouchPx = with(LocalDensity.current) {
@@ -2116,7 +2120,11 @@ fun DetailScreen(
                 baseStickerSidePx = baseStickerPx,
                 removedBgSource = cutoutUri,
                 isBackgroundRemoved = isBackgroundRemoved,
-                cutoutSilhouette = cutoutSilhouette
+                cutoutSilhouette = cutoutSilhouette,
+                flipHorizontal = stashed.flipHorizontal,
+                flipVertical = stashed.flipVertical,
+                edgeStyle = stashed.edgeStyle,
+                edgeSeed = stashed.edgeSeed
             )
             .forEach(::discardPhotoStickerAimOriginal)
         pendingStashedStickerShape =
@@ -2941,18 +2949,7 @@ fun DetailScreen(
                                     }
                                     .onSizeChanged { size ->
                                         maskingTapeSizes += (tape.id to size)
-                                    }
-                                    .then(
-                                        if (isMaskingTapeVisuallySelected) {
-                                            Modifier.border(
-                                                width = 2.dp,
-                                                color = GraphiteAccent,
-                                                shape = RoundedCornerShape(4.dp)
-                                            )
-                                        } else {
-                                            Modifier
-                                        }
-                                    ),
+                                    },
                                 contentAlignment = Alignment.Center
                             ) {
                                 MaskingTapeContent(
@@ -2964,6 +2961,9 @@ fun DetailScreen(
                                             tape.rotationDegrees
                                         )
                                 )
+                                if (isMaskingTapeVisuallySelected) {
+                                    DecorationDieLine(maskingTapeDieLine(tape), dieLineCache)
+                                }
                             }
                         }
 
@@ -3022,20 +3022,13 @@ fun DetailScreen(
                                 remember(
                                     paperSpec,
                                     sticker.flipHorizontal,
-                                    sticker.flipVertical,
-                                    isVisuallySelected
+                                    sticker.flipVertical
                                 ) {
                                     if (paperSpec != null) {
                                         Modifier.photoStickerPaper(
                                             spec = paperSpec,
                                             flipHorizontal = sticker.flipHorizontal,
-                                            flipVertical = sticker.flipVertical,
-                                            selectionColor =
-                                                if (isVisuallySelected) {
-                                                    GraphiteAccent
-                                                } else {
-                                                    null
-                                                }
+                                            flipVertical = sticker.flipVertical
                                         )
                                     } else {
                                         Modifier
@@ -3046,25 +3039,8 @@ fun DetailScreen(
                                 when {
                                     paperSpec != null ->
                                         Modifier.fillMaxSize()
-                                    sticker.isBackgroundRemoved && isVisuallySelected ->
-                                        Modifier
-                                            .fillMaxSize()
-                                            .border(
-                                                width = 3.dp,
-                                                color = GraphiteAccent,
-                                                shape = RoundedCornerShape(16.dp)
-                                            )
                                     sticker.isBackgroundRemoved ->
                                         Modifier.fillMaxSize()
-                                    isVisuallySelected ->
-                                        Modifier
-                                            .fillMaxSize()
-                                            .clip(RoundedCornerShape(16.dp))
-                                            .border(
-                                                width = 3.dp,
-                                                color = GraphiteAccent,
-                                                shape = RoundedCornerShape(16.dp)
-                                            )
                                     else ->
                                         Modifier
                                             .fillMaxSize()
@@ -3425,6 +3401,23 @@ fun DetailScreen(
                                         )
                                         .then(paperModifier)
                                 )
+
+                                if (isVisuallySelected) {
+                                    DecorationDieLine(
+                                        source = photoStickerDieLine(sticker),
+                                        cache = dieLineCache,
+                                        // 기본 모양은 칸이 돌지 않고 안의 사진만 돌므로 선도 돌지 않는다.
+                                        modifier = Modifier.graphicsLayer {
+                                            if (paperSpec != null || sticker.isBackgroundRemoved) {
+                                                rotationZ = sticker.rotationDegrees
+                                            }
+                                            if (sticker.isBackgroundRemoved) {
+                                                scaleX = if (sticker.flipHorizontal) -1f else 1f
+                                                scaleY = if (sticker.flipVertical) -1f else 1f
+                                            }
+                                        }
+                                    )
+                                }
 
                                 if (isVisuallySelected && perStickerEditMode == StickerEditMode.Rotate) {
                                     Box(
@@ -4023,31 +4016,7 @@ fun DetailScreen(
                                         .size(sealVisualSize)
                                         .onSizeChanged { size ->
                                             sealSizes += (seal.id to size)
-                                        }
-                                        .then(
-                                            if (isSealVisuallySelected) {
-                                                val selectionShape =
-                                                    when (seal.type) {
-                                                        SealType.CIRCLE_POSTMARK,
-                                                        SealType.STAR,
-                                                        SealType.DOG_PAW,
-                                                        SealType.PIGEON_TRACK,
-                                                        SealType.HEART,
-                                                        SealType.STAR_STAMP -> CircleShape
-                                                        SealType.WAVE_CANCEL,
-                                                        SealType.AIR_MAIL ->
-                                                            RoundedCornerShape(8.dp)
-                                                    }
-
-                                                Modifier.border(
-                                                    width = 2.dp,
-                                                    color = GraphiteAccent,
-                                                    shape = selectionShape
-                                                )
-                                            } else {
-                                                Modifier
-                                            }
-                                        ),
+                                        },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     // 도장 id에서 결정론적으로 만든 잉크 결손 지도 —
@@ -4065,6 +4034,9 @@ fun DetailScreen(
                                         modifier = Modifier.fillMaxSize(),
                                         inkEraseMask = inkEraseMask
                                     )
+                                    if (isSealVisuallySelected) {
+                                        DecorationDieLine(sealDieLine(seal.type), dieLineCache)
+                                    }
                                 }
                             }
                         }
@@ -4233,17 +4205,6 @@ fun DetailScreen(
                                         } else {
                                             Modifier
                                         }
-                                    )
-                                    .then(
-                                        if (isTextStickerVisuallySelected) {
-                                            Modifier.border(
-                                                width = 2.dp,
-                                                color = GraphiteAccent,
-                                                shape = RoundedCornerShape(6.dp)
-                                            )
-                                        } else {
-                                            Modifier
-                                        }
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -4259,6 +4220,12 @@ fun DetailScreen(
                                         textSticker.rotationDegrees
                                     )
                                 )
+                                if (isTextStickerVisuallySelected) {
+                                    DecorationDieLine(
+                                        DieLineSource.Text(textSticker.text, textStickerBaseFontDp),
+                                        dieLineCache
+                                    )
+                                }
                             }
                         }
 
@@ -4763,17 +4730,6 @@ fun DetailScreen(
                                         } else {
                                             Modifier
                                         }
-                                    )
-                                    .then(
-                                        if (isLabelStickerVisuallySelected) {
-                                            Modifier.border(
-                                                width = 2.dp,
-                                                color = GraphiteAccent,
-                                                shape = RoundedCornerShape(4.dp)
-                                            )
-                                        } else {
-                                            Modifier
-                                        }
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -4790,6 +4746,9 @@ fun DetailScreen(
                                         labelSticker.rotationDegrees
                                     )
                                 )
+                                if (isLabelStickerVisuallySelected) {
+                                    DecorationDieLine(LabelDieLine, dieLineCache)
+                                }
                             }
                         }
 
@@ -4822,6 +4781,7 @@ fun DetailScreen(
                             PhotoStickerPeelLayer(
                                 aim = stickerAim,
                                 stickerBaseSize = STICKER_BASE_SIZE,
+                                postcardSize = postcardPreviewSize,
                                 onPeeled = {
                                     photoStickerPlaceSession.finishPeel(stickerAim.stickerId)
                                 }
@@ -4830,6 +4790,7 @@ fun DetailScreen(
                             PhotoStickerAimLayer(
                                 aim = stickerAim,
                                 stickerBaseSize = STICKER_BASE_SIZE,
+                                postcardSize = postcardPreviewSize,
                                 interactive = stickerPlacePhase is PhotoStickerPlacePhase.Aiming,
                                 onMoveAim = { center ->
                                     photoStickerPlaceSession.moveAim(
@@ -6739,30 +6700,30 @@ fun DetailScreen(
         // 쓸어 붙이는 스티커도 도장 손과 같이 엽서 clip 바깥, 화면 전체 위에 그린다.
         val placingSticker = photoStickerPlaceSession.phase as? PhotoStickerPlacePhase.Placing
         if (placingSticker != null) {
-            val stashedShape =
-                pendingStashedStickerShape?.takeIf {
-                    it.aimStickerId == placingSticker.aim.stickerId
-                }
             PhotoStickerSweepAttachOverlay(
                 look =
                     PhotoStickerLook(
                         uri = placingSticker.aim.displayedSource,
                         isBackgroundRemoved = placingSticker.aim.isBackgroundRemoved,
                         rotationDegrees = placingSticker.aim.rotationDegrees,
-                        flipHorizontal = stashedShape?.flipHorizontal ?: false,
-                        flipVertical = stashedShape?.flipVertical ?: false,
-                        edgeStyle = stashedShape?.edgeStyle ?: PhotoStickerEdgeStyle.DEFAULT,
-                        edgeSeed = stashedShape?.edgeSeed ?: 0L
+                        flipHorizontal = placingSticker.aim.flipHorizontal,
+                        flipVertical = placingSticker.aim.flipVertical,
+                        edgeStyle = placingSticker.aim.edgeStyle,
+                        edgeSeed = placingSticker.aim.edgeSeed
                     ),
                 stickerCenter =
                     postcardPositionInRoot - detailRootPositionInRoot + placingSticker.aim.center,
-                stickerSide = STICKER_BASE_SIZE * placingSticker.aim.scale,
+                stickerSide =
+                    with(LocalDensity.current) {
+                        photoStickerSidePx(baseStickerPx, placingSticker.aim.scale, postcardPreviewSize).toDp()
+                    },
                 onReady = { isPhotoStickerSweepReady = true },
                 onBackToAim = photoStickerPlaceSession::returnToAiming,
                 onAttached = {
                     val newSticker =
                         photoStickerPlaceSession.takeContactPlacement(
-                            baseStickerSidePx = baseStickerPx
+                            baseStickerSidePx = baseStickerPx,
+                            postcardSize = postcardPreviewSize
                         )?.toPhotoStickerItem()?.let { placed ->
                             pendingStashedStickerShape?.applyTo(placed) ?: placed
                         }

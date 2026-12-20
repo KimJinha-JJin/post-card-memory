@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.dp
 import com.postcardmemory.utils.PhotoStickerHalftoneRenderer
 import kotlin.math.roundToInt
 
@@ -37,8 +36,7 @@ import kotlin.math.roundToInt
 internal fun Modifier.photoStickerPaper(
     spec: PhotoStickerPaperSpec,
     flipHorizontal: Boolean,
-    flipVertical: Boolean,
-    selectionColor: Color?
+    flipVertical: Boolean
 ): Modifier =
     this
         .drawWithCache {
@@ -95,37 +93,6 @@ internal fun Modifier.photoStickerPaper(
                             inkArgb = halftone.photoInkArgb,
                             alpha = halftone.photoAlpha
                         )
-                    }
-                }
-
-                if (selectionColor != null) {
-                    val strokeWidth = 3.dp.toPx()
-                    scale(
-                        scaleX = if (flipHorizontal) -1f else 1f,
-                        scaleY = if (flipVertical) -1f else 1f,
-                        pivot = center
-                    ) {
-                        if (outlinePath != null) {
-                            drawPath(
-                                path = outlinePath,
-                                color = selectionColor,
-                                style = Stroke(width = strokeWidth)
-                            )
-                        } else {
-                            val radius =
-                                (spec.paperCornerRadius * size.width - strokeWidth / 2f)
-                                    .coerceAtLeast(0f)
-                            drawRoundRect(
-                                color = selectionColor,
-                                topLeft = Offset(strokeWidth / 2f, strokeWidth / 2f),
-                                size = Size(
-                                    size.width - strokeWidth,
-                                    size.height - strokeWidth
-                                ),
-                                cornerRadius = CornerRadius(radius, radius),
-                                style = Stroke(width = strokeWidth)
-                            )
-                        }
                     }
                 }
             }
