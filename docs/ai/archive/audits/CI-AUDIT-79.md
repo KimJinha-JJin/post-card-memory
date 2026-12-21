@@ -24,7 +24,7 @@
 
 - 현재 작업트리에는 `.github/` 자체가 없어. 현재 HEAD와 로컬 `origin/main`의 Git 트리에도 `.github` 파일이 없어.
 - Git 추적 파일에서 GitHub Actions, Jenkins, GitLab CI, CircleCI, Azure Pipelines, Bitrise, Buildkite, Travis, AppVeyor, TeamCity, Codemagic 등 이름의 설정과 YAML·shell·PowerShell·batch 자동화 파일을 검색했지만 찾지 못했어.
-- [루트 Gradle](../../build.gradle.kts), [settings](../../settings.gradle.kts), [앱 Gradle](../../app/build.gradle.kts), [README](../../README.md)를 확인했어. 테스트 dependency와 Android test runner는 있지만 push를 계기로 실행하는 설정은 없어.
+- [루트 Gradle](../../../../build.gradle.kts), [settings](../../../../settings.gradle.kts), [앱 Gradle](../../../../app/build.gradle.kts), [README](../../../../README.md)를 확인했어. 테스트 dependency와 Android test runner는 있지만 push를 계기로 실행하는 설정은 없어.
 - 로컬 Git의 별도 hooksPath 설정은 없고, `.git/hooks`에도 sample 이외 실행 hook은 없어.
 - GitHub API로 Actions workflow 목록, 실행 이력, 최신 HEAD의 check-runs·commit status, 현재 브랜치 보호 여부를 읽기 전용으로 확인했어. 원격 설정은 변경하지 않았어.
 
@@ -68,8 +68,8 @@ Actions 실행 이력은 총 4건이고 모두 이 과거 workflow의 push 실�
 
 실제 instrumentation 실행은 별도 emulator 환경을 준비한 뒤 다음 단계로 분리할 수 있어. **위 3단계만으로 Android 실제 실행까지 보호된다고 표현하면 안 돼.**
 
-환경 준비 시 저장소에 Gradle Wrapper 실행 스크립트와 jar가 없다는 점을 고려해야 해. 현재 [wrapper properties](../../gradle/wrapper/gradle-wrapper.properties)는 Gradle 9.4.1을 가리키고, 앱 설정은 JDK 17·compileSdk 37 기준이야. 단순히 `./gradlew`만 적으면 된다고 가정하지 말고, 기존 버전에 맞는 실행 환경 확보 방법부터 정해야 해. 이번에는 Gradle·SDK 설치나 dependency·workflow 변경을 하지 않았어.
+환경 준비 시 저장소에 Gradle Wrapper 실행 스크립트와 jar가 없다는 점을 고려해야 해. 현재 [wrapper properties](../../../../gradle/wrapper/gradle-wrapper.properties)는 Gradle 9.4.1을 가리키고, 앱 설정은 JDK 17·compileSdk 37 기준이야. 단순히 `./gradlew`만 적으면 된다고 가정하지 말고, 기존 버전에 맞는 실행 환경 확보 방법부터 정해야 해. 이번에는 Gradle·SDK 설치나 dependency·workflow 변경을 하지 않았어.
 
 ## 오늘 실행하지 않은 것
 
-테스트·빌드·instrumentation 재실행, emulator·SDK 설치, CI 파일 작성·수정, GitHub 설정 변경은 전부 하지 않았어. 기존 JVM 성공 기록과 instrumentation 컴파일 기록은 [테스트 보호지도](TEST-COVERAGE-MAP.md)에서 최신 실제 실행 여부와 나눠 설명했어.
+테스트·빌드·instrumentation 재실행, emulator·SDK 설치, CI 파일 작성·수정, GitHub 설정 변경은 전부 하지 않았어. 기존 JVM 성공 기록과 instrumentation 컴파일 기록은 [테스트 보호지도](../../TEST-COVERAGE-MAP.md)에서 최신 실제 실행 여부와 나눠 설명했어.

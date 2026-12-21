@@ -5,7 +5,7 @@
 ## 현재 결과
 
 - [테스트 보호지도](TEST-COVERAGE-MAP.md): 16개 기능을 강함·중간·약함으로 정리했어. 실제 production 직접 검사, Fake/replica, 구조 검사, Android·Compose 검사를 구분하고 수동 확인 지점을 적었어.
-- [CI 조사](CI-AUDIT-79.md): 현재 feature/photo-sticker push 시 JVM·앱 빌드·Android 테스트 빌드·instrumentation 자동 실행은 없어. 삭제된 과거 일회성 코드 수정 workflow 기록과 현재 테스트 CI 부재를 구분했어.
+- [CI 조사](audits/CI-AUDIT-79.md): 현재 feature/photo-sticker push 시 JVM·앱 빌드·Android 테스트 빌드·instrumentation 자동 실행은 없어. 삭제된 과거 일회성 코드 수정 workflow 기록과 현재 테스트 CI 부재를 구분했어.
 - 기존 누적 HANDOFF는 [79일차 마감 전 원문](archive/HANDOFF-through-2026-09-20-before-close.md)에 보존했어. 과거의 미커밋·다음 행동 문구는 당시 기록이지 현재 승인이나 Git 상태가 아니야. 원문의 상대 링크는 원래 docs/ai/HANDOFF.md 위치 기준으로 작성됐다는 점에 유의해.
 - 이전 사고·복구와 미검증 이력은 삭제하거나 완료로 바꾸지 않았어. [9월 12일까지 원문](archive/HANDOFF-through-2026-09-12.md) 등 기존 archive도 그대로야.
 

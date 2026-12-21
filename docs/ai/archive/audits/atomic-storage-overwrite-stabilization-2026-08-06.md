@@ -3,7 +3,7 @@
 - 대작업: DetailScreen·DetailViewModel 구조 감사 및 단계적 안정화
 - 종류: 제2차 후속 수정 (renameTo() 기반 저장 덮어쓰기 구현의 플랫폼 독립적 교체)
 - 실제 작업일: 2026-08-06
-- 관련 선행 문서: `docs/storage-overwrite-test-failure-investigation-2026-08-06.md` (원인 조사)
+- 관련 선행 문서: `docs/ai/archive/audits/storage-overwrite-test-failure-investigation-2026-08-06.md` (원인 조사)
 
 ---
 

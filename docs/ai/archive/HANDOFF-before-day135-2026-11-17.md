@@ -44,7 +44,7 @@
 
 ## 이번 승인과 작성 시점 상태
 
-- 브랜치 `chore/day133-security-followup`, HEAD는 위 기준 SHA. 이 기록은 commit 전 상태야. 검사 스크립트 2개·[상세 보안 보고서](DAY-133-SECURITY-FOLLOWUP.md)·이 HANDOFF 총 4파일만 Git 마감 대상이야.
+- 브랜치 `chore/day133-security-followup`, HEAD는 위 기준 SHA. 이 기록은 commit 전 상태야. 검사 스크립트 2개·[상세 보안 보고서](audits/DAY-133-SECURITY-FOLLOWUP.md)·이 HANDOFF 총 4파일만 Git 마감 대상이야.
 - 사용자가 GitHub 이메일 비공개·개인 이메일 push 차단 두 설정을 모두 ON으로 바꿨다고 확인했고, 로컬 이메일 설정·commit·push·PR·CI 진행을 명시 승인했어. main 병합·과거 이력 재작성·force push·Ruleset 변경·옛 Clone 삭제는 승인하지 않았어.
 - 기존 GitHub commit의 noreply를 읽어 현재 인증 계정 id·login·GitHub Author 연결과 대조한 뒤 프로젝트 로컬 `user.email`에만 설정했어. 기존 값과 같았어. 실제 Author·Committer 모두 그 주소와 같고 이메일 환경 변수 override는 없어. 전역 설정·계정 설정을 작업자가 변경하지 않았어. 웹 설정 ON은 사용자 확인이고 새 웹 병합을 만들어 시험하지 않았어.
 
@@ -1155,7 +1155,7 @@
 ## 마감 범위와 남은 과제
 
 - 비교/시작 기준은 `feature/photo-sticker`, HEAD `4b865dfe55fb787e12625fdfb23ecee815fdc13c`. fetch 후 local/origin0/0 확인. 정상111일차 구현·테스트·자산·문서·목업을 명시 경로로 stage해. 보호 설정/로그/기존 PNG·기존 보호 파우치 목업은 제외해.
-- 현재 근거: [달력 구현·실기기 QA](DAY-111-CALENDAR-AUDIT.md#device-qa), [파우치 조사·A안 판단](DAY-111-STICKER-POUCH-ASSET-PLAN.md), [자산 지도](IMAGE-ASSET-MAP.md), [테스트 지도](TEST-COVERAGE-MAP.md), [봉투 목업](mockups/visit-calendar-envelope-mockup.html), [111일차 파우치 비교](mockups/sticker-pouch-comparison-day111.html).
+- 현재 근거: [달력 구현·실기기 QA](audits/DAY-111-CALENDAR-AUDIT.md#device-qa), [파우치 조사·A안 판단](audits/DAY-111-STICKER-POUCH-ASSET-PLAN.md), [자산 지도](IMAGE-ASSET-MAP.md), [테스트 지도](TEST-COVERAGE-MAP.md), [봉투 목업](mockups/visit-calendar-envelope-mockup.html), [111일차 파우치 비교](mockups/sticker-pouch-comparison-day111.html).
 - **미검증:** 다른 기기 및 큰 글꼴, 장시간 메모리/GPU 캐시, 저장·복사 실패 및 취소 조건의 실제 기기 재현. 원본 사진 전체 복사와 다른 엽서 재사용 시 추가 복사의 저장공간 비용은 그대로야.
 - **후속 과제(이번 마감 포함 아님): 스티커 통 60개 보관 시 실제 저장공간 실측, 원본 사진 복사 비용 확인 후 이미지 압축/축소 여부 결정.** 60개 파일 채우기·저장 방식·상한·Room 변경은 하지 않아. 파우치 PNG 교체도 승인되지 않았어.
 
@@ -1170,11 +1170,11 @@
 - **시작 기준:** `feature/photo-sticker`, HEAD `4b865dfe55fb787e12625fdfb23ecee815fdc13c`, 로컬 origin 추적 ref 대비 0/0, tracked/staged clean. 전일 지시서의 `86b0b3f` 뒤에는 HANDOFF/기존 목업 보존 커밋만 있었고 사용자가 `4b865df`를 기준으로 인정했어. 최신 원격 직접 조회는 네트워크 실패라 미확인. Git 전역 ignore 접근 경고도 있었고 설정은 변경하지 않았어.
 - **이번 직접 지시:** 단순 HEAD 차이·설명 가능한 문서 변경은 자동 STOP하지 않고 실제 데이터·보호 파일·미승인 수정 위험으로 판단해. 기존 승인 안의 읽기 전용 조사·계획과 독립 달력 HTML은 추가 진행 승인을 묻지 않아. 파우치 이미지 적용/프로덕션 달력 적용/Git 마감 승인은 각각 별도야. 이 기준으로 1차 이미지 적용 대기와 독립적인 2차 감사·목업을 진행했어.
 - **규칙 확인:** AGENTS/CLAUDE, canonical workflow의 Codex 실행·UI/UX·이미지·공통 마감, IMAGE-ASSET-STANDARD/MAP, DECISIONS, 관련 test와 CI YAML을 읽었어. canonical `%USERPROFILE%/plugins/post-card-memory-workflow/skills/post-card-memory-workflow`와 현재 Codex 캐시의 전체 15개 파일은 해시 일치야. 아래 과거 '설치 차이' 기록과 구분해. 단계 추적 전용 도구는 없어서 대화·문서에 진행 상태를 기록했어.
-- **1차 조사 결과:** [스티커 통 구조와 자산 계획](DAY-111-STICKER-POUCH-ASSET-PLAN.md). 파우치는 132×88dp, 뒷판→30dp 조각 최대 3개→앞판→앱 글자 구조. 닫힌 파우치용 PNG 2장(각 594×396px RGBA nodpi)을 권장했어. 3x 밀도 가정×1.5 해상도 여유 산정이며 현재 기기 밀도를 잰 값이 아니야. 원점·전체 캔버스·입구/중앙 홈 좌표를 보존하고 개별 alpha trim 금지. 독립 제작 프롬프트 2개를 문서에 완성했어. 자산 생성·추가·리사이즈·적용은 하지 않았어.
+- **1차 조사 결과:** [스티커 통 구조와 자산 계획](audits/DAY-111-STICKER-POUCH-ASSET-PLAN.md). 파우치는 132×88dp, 뒷판→30dp 조각 최대 3개→앞판→앱 글자 구조. 닫힌 파우치용 PNG 2장(각 594×396px RGBA nodpi)을 권장했어. 3x 밀도 가정×1.5 해상도 여유 산정이며 현재 기기 밀도를 잰 값이 아니야. 원점·전체 캔버스·입구/중앙 홈 좌표를 보존하고 개별 alpha trim 금지. 독립 제작 프롬프트 2개를 문서에 완성했어. 자산 생성·추가·리사이즈·적용은 하지 않았어.
   - 보관함 상단 90% 크기 파우치는 `open=true`라 외곽이 달라. 최소안은 닫힌 자산 2장만 바꾸고 보관함 상단 코드 그림은 유지하는 것이며 사용자 검토 대상이야. 열린 파우치 자산·큰 sheet 자산을 자동으로 추가하지 않아.
   - 원본 전체 decode 두 장은 약 1.79MiB, 현재 3x 크기 baking 두 장보다 약1MiB 증가 가능. 실제 RAM/APK·GPU 비용은 미측정. 통의 원본 사진 복사·재사용 추가 복사·60개 상한·실제 저장공간 미측정 위험은 그대로야.
   - outgoing 달력 파우치에는 `!showStickerStash`가 직접 전달되지 않아 보관함 전환 약170ms 동안 흔들림이 남을 가능성이 있어. 전환 종료 뒤 보관함 조각은 정적. 수정하지 않았고 실제 감각은 미검증이야.
-- **2차 감사·목업:** [방문 달력 감사](DAY-111-CALENDAR-AUDIT.md), [독립 HTML 비교](mockups/visit-calendar-envelope-mockup.html). 연도는 decade 앞2+10+뒤4년, 월은 해당 연도1~12+다음 해1~4월의 4×4 구조야. 왼쪽 현재 자투리/오른쪽 봉투를 연도·월 각각 같은304px 폭으로 비교해. 셀40px 높이·연도12px/월13px·기존 선택과 현재 표시를 유지하고 숫자 뒤 별도 라벨을 만들지 않았어. 선택/오늘이 같거나 다른 경우와 좁은 공간280px 가정 비교가 있어. 실제 navigation/date/방문 저장 로직은 연결·복제하지 않았고 애니메이션 없음. 기존 `visit_calendar_paper.png`를 상대 경로로 읽어 새 PNG는 없어.
+- **2차 감사·목업:** [방문 달력 감사](audits/DAY-111-CALENDAR-AUDIT.md), [독립 HTML 비교](mockups/visit-calendar-envelope-mockup.html). 연도는 decade 앞2+10+뒤4년, 월은 해당 연도1~12+다음 해1~4월의 4×4 구조야. 왼쪽 현재 자투리/오른쪽 봉투를 연도·월 각각 같은304px 폭으로 비교해. 셀40px 높이·연도12px/월13px·기존 선택과 현재 표시를 유지하고 숫자 뒤 별도 라벨을 만들지 않았어. 선택/오늘이 같거나 다른 경우와 좁은 공간280px 가정 비교가 있어. 실제 navigation/date/방문 저장 로직은 연결·복제하지 않았고 애니메이션 없음. 기존 `visit_calendar_paper.png`를 상대 경로로 읽어 새 PNG는 없어.
   - `showStickerStash`와 `navLevel`은 별도 상태, `SaveableStateProvider`가 월·picker 연도를 보존해. 재열기 때만 CALENDAR/달력 장면으로 초기화하며 displayedMonth는 건드리지 않아. 직접 덮어쓰기 충돌은 발견 못 했지만 실제 runtime 복원 검증은 이번에 하지 않았어. 일반 remember인 방문 cache·보관함 선택 id의 재생성은 월 saveable 보존과 별개야.
 - **로컬 정적 검증: 실행·통과.** Node로 HTML script 구문, id중복 없음(12개), 내부 SVG 참조5개, 기존 이미지 경로1개, 정적 연도16/월16 샘플과 인접 범위, 문서 링크9개, 새 파일 공백 검사와 `git diff --check`. 이는 실제 브라우저 동작 검증이 아니야.
 - **브라우저 시각 검수: 실행 불가.** CUA inventory의 browser 목록은 비었고 iab 열기는 `Browser is not available: iab`로 실패했어. 실제 HTML 렌더링·키보드/탭 동작·좁은 화면 표시를 확인했다고 말하지 않아. HTML의 현재 모습은 코드 기반 근사이며 실기기 스크린샷이 아니야.
@@ -1901,7 +1901,7 @@
 
 - **위치:** `DetailViewModel.isStickerFileStillReferenced`(사진 스티커 원본·누끼)와 `isMaskingTapePhotoStillReferenced`(사진 테이프 사진)가 "현재 목록 + undo/redo 스택"만 참조로 본다. `confirmedStickersBaseline`·`confirmedMaskingTapesBaseline`과 디스크의 확정 상태 파일은 참조 판정에 들어가지 않는다. 최종 삭제 함수 `PhotoStickerImageStorage.deleteOriginalIfUnreferenced`·`MaskingTapePhotoStorage.deleteIfUnreferenced`도 넘겨받은 목록만 본다. 확정 저장은 사진 테이프 파일을 다른 위치로 옮기지 않으므로 확정 상태와 편집 중 상태가 같은 `masking_tape_photos/` 파일을 공유한다.
 - **재현 경로(코드 추적, 실기기 미재현):** 확정 저장된 사진 스티커/사진 테이프를 편집 화면에서 삭제(삭제 직전 스냅샷이 undo 스택에 들어가 정리 후보로 보류) → 같은 세션에서 같은 종류를 스티커 30회(`STICKER_HISTORY_LIMIT`)/테이프 50회(`MASKING_TAPE_HISTORY_LIMIT`) 넘게 편집해 그 스냅샷이 스택에서 밀려남 → sweep이 원본 파일을 **실제 삭제**. 이후 "원래대로"(`revertToConfirmedState`)를 누르거나 완료 없이 확정본이 쓰이는 곳에서 그 사진이 깨진다. 파일 삭제라 되돌릴 수 없다.
-- **기존 기록과의 관계:** 스티커 쪽은 `docs/detail-structure-audit-2026-08-06.md` §12 위험 1에 "되돌리기 후 깨진 이미지 표시, 낮음(파일 자체 손상 아님)"으로 기록돼 있었다. 이번 조사로 ① 실제로는 확정본이 참조하는 **파일 삭제**이고 ② 이후 추가된 사진 마스킹테이프에도 같은 구조가 있음을 확인했다.
+- **기존 기록과의 관계:** 스티커 쪽은 `docs/ai/archive/audits/detail-structure-audit-2026-08-06.md` §12 위험 1에 "되돌리기 후 깨진 이미지 표시, 낮음(파일 자체 손상 아님)"으로 기록돼 있었다. 이번 조사로 ① 실제로는 확정본이 참조하는 **파일 삭제**이고 ② 이후 추가된 사진 마스킹테이프에도 같은 구조가 있음을 확인했다.
 - **보호 현황:** JVM·structure·androidTest 모두 없음. `MaskingTapePhotoStorage`·`PhotoStickerImageStorage` 삭제 함수 직접 테스트도 없음.
 - **수정 시 고려점(설계 미확정):** 참조 집합에 확정 baseline을 포함하는 것이 최소 후보지만 삭제 정책 변경이라 별도 승인 필요. 확정 저장 성공 후 baseline 갱신 시점, 다른 엽서·초안의 공유 여부, `OrphanFileDiagnostics`와의 관계를 함께 확인해야 한다. DB/schema 무관.
 - **재개 조건:** 사용자가 공백 A 수정 작업을 별도로 승인할 것. 그전까지 production 무변경.

@@ -259,7 +259,7 @@ fun SaveResultAlertDialog(
 
 현재 커밋 대기 중인 변경은 다음 두 그룹으로, **이미 명확히 분리돼 있다**(하나로 섞이지 않음):
 
-- **커밋 후보 1** — 문서만: `docs/detail-structure-audit-2026-08-06.md`(제1차), `docs/detail-structure-audit-phase2-2026-08-06.md`(제2차, 이 파일)
+- **커밋 후보 1** — 문서만: `docs/ai/archive/audits/detail-structure-audit-2026-08-06.md`(제1차), `docs/ai/archive/audits/detail-structure-audit-phase2-2026-08-06.md`(제2차, 이 파일)
 - **커밋 후보 2** — 테스트만: `app/src/test/java/com/postcardmemory/ui/detail/SaveErrorDialogStructureTest.kt`
 
 사용자가 확인 후 "커밋해줘"라고 지시하면, 작업지시서 §16이 제시한 커밋 메시지(`Document detail editor structure audit`, `Lock save error dialog behavior with tests`)로 두 커밋을 순서대로 만들고 각 커밋 후 `git status`와 테스트 결과(가능한 범위에서)를 다시 보고할 준비가 되어 있다.

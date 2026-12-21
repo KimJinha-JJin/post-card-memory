@@ -4,13 +4,13 @@
 
 **최신 상태: A안 코드 파우치 유지,실기기 사용자 QA 정상 확인 완료.** 파우치 production·저장 구조·자산은 그대로야. 닫힌/열린 PNG는 도입하지 않았어. 별도 승인된 달력 봉투도 데이터 보존 설치와 사용자 확인을 마쳤어. 아래 최초 조사와 PNG2장 명세는 역사/조건부 대안으로 유지해.
 
-기존 [111일차 파우치 A/B 비교 HTML](mockups/sticker-pouch-comparison-day111.html)은 보존했어. 달력55+구조13+통 wiring11+통 저장13+재사용 조준7의 관련99건과 전체992건이 통과했고, APK·instrumentation 컴파일도 성공했어. 이번 SM-S936N에서 목록·원본/누끼·선택/해제·월/연도 선택 중 보관함 진입/복귀·상태 유지·흔들림을 사용자가 모두 정상으로 확인했어. 새 QA 엽서의 재사용·이동·크기·회전·저장·재진입도 정상 확인했어. 기존 조각/엽서 삭제·60개 파일 채우기·파괴적 계측은 하지 않았어. 설치 전후74개 파일 메타데이터/DB5개 해시 보존과 실행 로그 결과는 [달력 문서의 기기 QA 절](DAY-111-CALENDAR-AUDIT.md#device-qa)에 기록했어. 아래 이전의 'QA 대기'는 당시 이력이야. QA 중 추가 production 수정은 없고, 이후 최종 마감 지시로 HANDOFF 추가 기록과 승인 파일 commit·push·CI 전체를 승인받았어. 60개 저장공간 실측·원본 복사 비용·압축 여부 결정은 후속 과제로 남겨.
+기존 [111일차 파우치 A/B 비교 HTML](../../mockups/sticker-pouch-comparison-day111.html)은 보존했어. 달력55+구조13+통 wiring11+통 저장13+재사용 조준7의 관련99건과 전체992건이 통과했고, APK·instrumentation 컴파일도 성공했어. 이번 SM-S936N에서 목록·원본/누끼·선택/해제·월/연도 선택 중 보관함 진입/복귀·상태 유지·흔들림을 사용자가 모두 정상으로 확인했어. 새 QA 엽서의 재사용·이동·크기·회전·저장·재진입도 정상 확인했어. 기존 조각/엽서 삭제·60개 파일 채우기·파괴적 계측은 하지 않았어. 설치 전후74개 파일 메타데이터/DB5개 해시 보존과 실행 로그 결과는 [달력 문서의 기기 QA 절](DAY-111-CALENDAR-AUDIT.md#device-qa)에 기록했어. 아래 이전의 'QA 대기'는 당시 이력이야. QA 중 추가 production 수정은 없고, 이후 최종 마감 지시로 HANDOFF 추가 기록과 승인 파일 commit·push·CI 전체를 승인받았어. 60개 저장공간 실측·원본 복사 비용·압축 여부 결정은 후속 과제로 남겨.
 
 ## 시작과 진행 상태
 
 - 시작 tracked/staged clean, 로컬 origin 추적 ref와 0/0. 최신 원격 직접 조회는 네트워크 실패로 미확인.
 - `86b0b3f` 이후 `4b865df`는 HANDOFF와 기존 파우치 목업만 추가한 문서 커밋. 사용자가 현재 HEAD를 시작 기준으로 인정했어.
-- 보호 파일 6종과 `mockups/sticker-pouch-mockup.html`은 수정·삭제·stage하지 않았어.
+- 보호 파일 6종과 `../../mockups/sticker-pouch-mockup.html`은 수정·삭제·stage하지 않았어.
 - canonical `%USERPROFILE%/plugins/post-card-memory-workflow/skills/post-card-memory-workflow`와 이 세션 Codex 설치 캐시의 15개 파일은 모두 해시가 같았어. 전일 HANDOFF 아래 과거의 설치 차이 기록은 현재 비교 결과가 아니야.
 - STEP 1 구조 조사와 STEP 2 자산 계획 작성 완료. 정식 이미지 적용과 실기기 QA는 대기. 독립적인 달력 조사·목업은 사용자의 후속 직접 지시에 따라 별도로 진행해.
 - AGENTS, CLAUDE, workflow의 Codex 실행·이미지·UI/UX·공통 마감 규칙, IMAGE-ASSET-STANDARD/MAP, DECISIONS, 관련 테스트와 CI YAML을 확인했어. 단계 추적 전용 도구가 없어 대화와 문서로 상태를 남겨.
@@ -174,7 +174,7 @@ post-card-memory Android 앱의 달력 사이드바에 쓰는 닫힌 스티커 �
 
 ### 2. 새 비교 목업에서 볼 것
 
-파일은 [sticker-pouch-comparison-day111.html](mockups/sticker-pouch-comparison-day111.html)이야. 기존 `sticker-pouch-mockup.html`은 수정하지 않았어.
+파일은 [sticker-pouch-comparison-day111.html](../../mockups/sticker-pouch-comparison-day111.html)이야. 기존 `sticker-pouch-mockup.html`은 수정하지 않았어.
 
 - **A안:** 현 코드의 색·132×88 크기·앞뒤 꼭짓점·30dp 조각 슬롯·기본 회전·글자 위치를 재현해. 원형 망점과 인쇄 줄도 비슷한 규격으로 그려. 브라우저 난수·글자 metrics는 Kotlin/Android와 달라 픽셀 일치본은 아니야.
 - **B안:** 기존 `gallery_paper_tile.png`를 같은 앞/뒤 실루엣에 clip하고 중성 톤·아주 작은 잡지 인쇄 가정을 겹쳐. 이는 **이미지 자산을 도입했을 때의 표현을 비교하는 시안**이지,정식 앞판/뒷판 PNG가 있는 상태가 아니야. SVG와 CSS로 모양을 맞췄기 때문에 실제 생성 자산도 정합된다고 증명하지 않아.

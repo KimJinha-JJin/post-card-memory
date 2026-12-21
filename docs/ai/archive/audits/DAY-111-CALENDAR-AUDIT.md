@@ -2,7 +2,7 @@
 
 작업일: 2026-10-22 / 담당: Codex / 기준 HEAD: `4b865df` / 수동 표준 모드.
 
-**최신 상태: 봉투 UI 구현·로컬 검증·SM-S936N 데이터 보존 설치·앱 실행·사용자 QA 정상 확인 완료. 최종 Git 마감 승인 완료. 실제 commit/push/CI 결과는 Git/Actions와 최종 완료보고로 확인해.** 아래 `device-qa`가 현재 기기 기록, `approved-implementation`이 구현 결과야. 최초 구조 감사·시안·재설계 기록은 보존 이력이며, 당시의 '앱 무변경/미승인/미실행'은 현재 상태를 뜻하지 않아. [독립 목업](mockups/visit-calendar-envelope-mockup.html)은 승인된 모습 그대로 보존했어.
+**최신 상태: 봉투 UI 구현·로컬 검증·SM-S936N 데이터 보존 설치·앱 실행·사용자 QA 정상 확인 완료. 최종 Git 마감 승인 완료. 실제 commit/push/CI 결과는 Git/Actions와 최종 완료보고로 확인해.** 아래 `device-qa`가 현재 기기 기록, `approved-implementation`이 구현 결과야. 최초 구조 감사·시안·재설계 기록은 보존 이력이며, 당시의 '앱 무변경/미승인/미실행'은 현재 상태를 뜻하지 않아. [독립 목업](../../mockups/visit-calendar-envelope-mockup.html)은 승인된 모습 그대로 보존했어.
 
 <a id="device-qa"></a>
 
@@ -81,7 +81,7 @@ APK SHA-256은 `bac760fe9466453fc318fe83f8b6a6713e8264f045f2f61af1641b2b49eb98fd
 
 ## 파일·함수와 선택 경로
 
-아래 별도 표기가 없는 함수는 [VisitCalendarDrawer.kt](../../app/src/main/java/com/postcardmemory/ui/gallery/VisitCalendarDrawer.kt)에 있어.
+아래 별도 표기가 없는 함수는 [VisitCalendarDrawer.kt](../../../../app/src/main/java/com/postcardmemory/ui/gallery/VisitCalendarDrawer.kt)에 있어.
 
 | 영역 | 함수·상태 | 조사 결과 |
 |---|---|---|
@@ -102,12 +102,12 @@ APK SHA-256은 `bac760fe9466453fc318fe83f8b6a6713e8264f045f2f61af1641b2b49eb98fd
 
 ## 방문 기록·오늘 표시 연결
 
-1. [MainActivity.kt](../../app/src/main/java/com/postcardmemory/MainActivity.kt)의 시작 `LaunchedEffect`가 `VisitRecordStorage.recordTodayVisit` 결과를 전달하고 관측 날짜를 `VisitHistoryStorage.recordDate`로 기록한 뒤 현재 월 `loadMonth`를 읽어. 여기만 봐도 **달력을 여는 것/탐색하는 것과 방문 기록 생성은 다른 경로**야.
-2. `MainActivity`의 `PostcardApp` → [GalleryScreen.kt](../../app/src/main/java/com/postcardmemory/ui/gallery/GalleryScreen.kt) `GalleryScreen` → `VisitCalendarDrawer` → `MonthlyVisitCalendar`로 `visitedEpochDays/totalVisitDays`가 전달돼.
-3. `MonthlyVisitCalendar`는 현재 달 이외에는 `LaunchedEffect(displayedMonth, todayYearMonth)` → IO에서 [VisitHistoryStorage.kt](../../app/src/main/java/com/postcardmemory/utils/VisitHistoryStorage.kt) `loadMonth(filesDir, displayedMonth)`를 읽고 세션 내 `loadedVisitsByMonth`에 보관해. 읽기 전용이며 날짜를 새로 만들지 않아.
+1. [MainActivity.kt](../../../../app/src/main/java/com/postcardmemory/MainActivity.kt)의 시작 `LaunchedEffect`가 `VisitRecordStorage.recordTodayVisit` 결과를 전달하고 관측 날짜를 `VisitHistoryStorage.recordDate`로 기록한 뒤 현재 월 `loadMonth`를 읽어. 여기만 봐도 **달력을 여는 것/탐색하는 것과 방문 기록 생성은 다른 경로**야.
+2. `MainActivity`의 `PostcardApp` → [GalleryScreen.kt](../../../../app/src/main/java/com/postcardmemory/ui/gallery/GalleryScreen.kt) `GalleryScreen` → `VisitCalendarDrawer` → `MonthlyVisitCalendar`로 `visitedEpochDays/totalVisitDays`가 전달돼.
+3. `MonthlyVisitCalendar`는 현재 달 이외에는 `LaunchedEffect(displayedMonth, todayYearMonth)` → IO에서 [VisitHistoryStorage.kt](../../../../app/src/main/java/com/postcardmemory/utils/VisitHistoryStorage.kt) `loadMonth(filesDir, displayedMonth)`를 읽고 세션 내 `loadedVisitsByMonth`에 보관해. 읽기 전용이며 날짜를 새로 만들지 않아.
 4. `visitedDaysForMonth`는 그려지는 장의 month에 맞는 집합만 골라 `VisitCalendarMonthPage` → `VisitCalendarMonthGrid`로 넘겨. 다른 달 기록을 대신 쓰지 않아.
 5. `VisitCalendarMonthGrid`는 `toEpochDay()` 포함 여부로 방문 표시를 결정해. 방문일은 `visitDayGelPenMark`의 민트 `#16A7A1`, 실제 오늘 방문은 `#117E7A`, 오늘 숫자에는 방문 여부와 관계없이 `visitTodayPenCircle`을 써. 날짜 계산·주말색·카오모지·6주 높이는 이번 변경 범위 밖이야.
-6. 오늘 기준은 [GalleryCurrentDate.kt](../../app/src/main/java/com/postcardmemory/ui/gallery/GalleryCurrentDate.kt)의 `rememberTodayDate`에서 받고, 저장·집계 기준은 [VisitRecord.kt](../../app/src/main/java/com/postcardmemory/utils/VisitRecord.kt)에 있어. 방문 총횟수와 달력에 실제 관측된 날짜 개수는 서로 다른 값일 수 있어. 이번 목업의 '111번'은 고정 샘플일 뿐이야.
+6. 오늘 기준은 [GalleryCurrentDate.kt](../../../../app/src/main/java/com/postcardmemory/ui/gallery/GalleryCurrentDate.kt)의 `rememberTodayDate`에서 받고, 저장·집계 기준은 [VisitRecord.kt](../../../../app/src/main/java/com/postcardmemory/utils/VisitRecord.kt)에 있어. 방문 총횟수와 달력에 실제 관측된 날짜 개수는 서로 다른 값일 수 있어. 이번 목업의 '111번'은 고정 샘플일 뿐이야.
 
 ## 스티커 통과의 상태 관계
 
@@ -125,7 +125,7 @@ APK SHA-256은 `bac760fe9466453fc318fe83f8b6a6713e8264f045f2f61af1641b2b49eb98fd
 
 ## 최초 목업 내용과 적용 후보 — 외형 반려, 이력 보존
 
-- 파일: [visit-calendar-envelope-mockup.html](mockups/visit-calendar-envelope-mockup.html).
+- 파일: [visit-calendar-envelope-mockup.html](../../mockups/visit-calendar-envelope-mockup.html).
 - 연도 선택 비교와 월 선택 비교를 각각 **왼쪽 현재 / 오른쪽 봉투안**으로 배치했어. 기본 바깥 폭304px, padding24px, 내용256px, 4×4·셀40px 높이는 동일해. 좁은 화면에서는 두 패널 비교 줄을 가로로 스크롤해 원래 비율을 보존해.
 - 좁은 공간 280px 옵션은 공간 제약 관찰용 가정이야. 실제 drawer 폭304dp를280dp로 바꾸자는 제안이 아니야.
 - 작은 봉투는 위쪽에 얕은 접힘선, 하단 양끝에 짧은 접힌 선만 둬서 숫자 주변의 넓은 전면을 비워. 그림은 56×32px, 중앙 숫자는 연도12px·월13px. 별도 라벨·버튼 판·두꺼운 외곽·추가 그림자는 없어.
