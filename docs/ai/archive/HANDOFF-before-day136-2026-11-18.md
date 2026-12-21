@@ -1,6 +1,6 @@
 # HANDOFF — 2026-11-17 135일차: C안 중심 우표 윤곽 비교 / 앱 적용·병합 대기
 
-패코(Codex), 수동 표준 모드야. [구조 조사·비교 보고](DAY-135-STAMP-EDGE-STUDY.md)와 [독립 HTML](../mockups/day135-stamp-edge-study/index.html)을 먼저 봐 줘. 이전 HANDOFF 원문은 [작성 전 보존 이력](archive/HANDOFF-before-day135-2026-11-17.md)에 바이트 그대로 보존했어.
+패코(Codex), 수동 표준 모드야. [구조 조사·비교 보고](audits/DAY-135-STAMP-EDGE-STUDY.md)와 [독립 HTML](../mockups/day135-stamp-edge-study/index.html)을 먼저 봐 줘. 이전 HANDOFF 원문은 [작성 전 보존 이력](archive/HANDOFF-before-day135-2026-11-17.md)에 바이트 그대로 보존했어.
 
 ## 현재 승인과 Git 기준
 

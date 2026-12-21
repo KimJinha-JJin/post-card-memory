@@ -68,7 +68,7 @@
 ## 현재 결과
 
 - 신규: [`.github/workflows/android-ci.yml`](../../.github/workflows/android-ci.yml). push/PR 시 `testDebugUnitTest` → `assembleDebug` → `assembleDebugAndroidTest`를 자동 실행하고, **실제 GitHub Actions에서 3단계 모두 성공을 확인**했어.
-- 79일차 결론("CI 없음")은 [CI-AUDIT-79.md](CI-AUDIT-79.md)에 그대로 보존했고, 80일차 CI 도입 + emulator instrumentation 실행 + migration 버그 수정 전 과정은 [CI-AUDIT-80.md](CI-AUDIT-80.md)에 기록했어.
+- 79일차 결론("CI 없음")은 [CI-AUDIT-79.md](audits/CI-AUDIT-79.md)에 그대로 보존했고, 80일차 CI 도입 + emulator instrumentation 실행 + migration 버그 수정 전 과정은 [CI-AUDIT-80.md](audits/CI-AUDIT-80.md)에 기록했어.
 - [TEST-COVERAGE-MAP.md](TEST-COVERAGE-MAP.md)는 "자동 실행 여부" 절, "Room database / migration" 절, "실제 Compose interaction" 절, 마지막 요약의 공백 목록을 80일차 실제 결과로 갱신했어. 나머지 기능 지도는 79일차 원문 그대로야.
 - 79일차 HANDOFF 원문은 [archive/HANDOFF-through-2026-09-20.md](archive/HANDOFF-through-2026-09-20.md)에 보존했어(blob hash 대조로 원문 전체 보존 확인 완료, 79일차 HANDOFF 작성 시점에 남긴 기록).
 - **production 변경 1건:** [`app/src/main/java/com/postcardmemory/data/PostcardDatabase.kt`](../../app/src/main/java/com/postcardmemory/data/PostcardDatabase.kt)의 기존 migration 3개(SQL 3줄) — Room migration 스키마 불일치 버그 수정. 아래 "Room migration 버그" 절 참고.

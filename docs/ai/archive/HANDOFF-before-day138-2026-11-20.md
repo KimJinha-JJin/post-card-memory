@@ -1,6 +1,6 @@
 # HANDOFF — 2026-11-19 137일차: 개발 환경·의존성 보안 점검 / Gradle 9.9.1
 
-피코(Claude Code), 수동 표준 모드. 사용자 137일차 작업지시서(보안 조사 → 최소 수정 → 자동 검증 → 문서화 → commit/push/PR, **main 병합 금지**)를 수행했어. 상세 근거는 [137일차 보안 점검 보고서](DAY-137-SECURITY-AUDIT.md), 직전 136일차 HANDOFF 원문은 [archive/HANDOFF-before-day137-2026-11-19.md](archive/HANDOFF-before-day137-2026-11-19.md)에 바이트 그대로 보존했어. 우표 펀칭기 HTML 모션 목업은 138일차 이후로 이월됐어.
+피코(Claude Code), 수동 표준 모드. 사용자 137일차 작업지시서(보안 조사 → 최소 수정 → 자동 검증 → 문서화 → commit/push/PR, **main 병합 금지**)를 수행했어. 상세 근거는 [137일차 보안 점검 보고서](audits/DAY-137-SECURITY-AUDIT.md), 직전 136일차 HANDOFF 원문은 [archive/HANDOFF-before-day137-2026-11-19.md](archive/HANDOFF-before-day137-2026-11-19.md)에 바이트 그대로 보존했어. 우표 펀칭기 HTML 모션 목업은 138일차 이후로 이월됐어.
 
 ## 현재 상태
 
