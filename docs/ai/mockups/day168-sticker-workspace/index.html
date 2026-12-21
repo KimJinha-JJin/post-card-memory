@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>168일차 스티커 작업 공간 목업</title>
+<style>
+body{margin:0;background:#2F2B28;color:#F3ECE0;font:15px/1.5 'Noto Sans KR','Malgun Gothic',sans-serif}
+header{background:#24211F;padding:12px 20px;border-bottom:1px solid #4A443E}
+h1{font-size:16px;margin:0 0 8px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;align-items:center}
+.row>b{font-size:13px;width:44px;color:#C9BBA6;font-weight:500}
+button{font:inherit;font-size:13px;min-height:34px;padding:4px 11px;border:1px solid #5B534B;background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#E8D9BC;color:#24211F;border-color:#E8D9BC;font-weight:700}
+button:focus-visible{outline:2px solid #8FC4F0;outline-offset:2px}
+main{display:flex;flex-wrap:wrap;gap:28px;padding:20px;justify-content:center;align-items:flex-start}
+figure{margin:0;max-width:100%}
+figcaption{font-size:13px;margin-bottom:8px;color:#DCCFBA}
+svg.screen{display:block;max-width:100%;height:auto;overflow:hidden}
+#note{padding:0 20px 28px;max-width:800px;margin:auto;font-size:14px;color:#DCCFBA}
+.bad{color:#FF9E8F;font-weight:700}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<header><h1>스티커 작업 공간 (168일차 도형 목업, 앱과 연결 안 됨)</h1>
+<div class="row" id="rs"><b>상황</b></div><div class="row" id="rz"><b>크기</b></div><div class="row" id="ro"><b>보기</b></div></header>
+<main id="screens"></main><p id="note"></p>
+<script src="art.js"></script><script src="screen.js"></script>
+<script>
+const $ = i => document.getElementById(i);
+$('defs').innerHTML = DEFS;
+const q = new URLSearchParams(location.search);
+const S = { state: q.get('state') || 'many', size: q.get('size') || 's936', view: q.get('view') || 'compare', guides: q.has('guides'), touch: q.has('touch') };
+const VIEWS = { compare: '지금 앱과 비교', states: '모든 상황', sizes: '크기별' };
+function btn(row, text, on, fn) { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-pressed', on); b.onclick = () => { fn(); draw(); }; $(row).append(b); }
+function draw() {
+  for (const r of ['rs', 'rz', 'ro']) while ($(r).children.length > 1) $(r).lastChild.remove();
+  for (const k in STATES) btn('rs', STATES[k].name, S.state === k && S.view !== 'states', () => { S.state = k; if (S.view === 'states') S.view = 'compare'; });
+  for (const k in SIZES) btn('rz', SIZES[k].name, S.size === k && S.view !== 'sizes', () => { S.size = k; if (S.view === 'sizes') S.view = 'compare'; });
+  for (const k in VIEWS) btn('ro', VIEWS[k], S.view === k, () => { S.view = k; });
+  btn('ro', '치수', S.guides, () => { S.guides = !S.guides; });
+  btn('ro', '누르는 칸', S.touch, () => { S.touch = !S.touch; });
+  const fig = (cap, kind, st, sz) => `<figure><figcaption>${cap}</figcaption>${makeScreen(kind, st, sz, S).svg}</figure>`;
+  $('screens').innerHTML = S.view === 'states' ? Object.keys(STATES).map(k => fig(STATES[k].name, 'new', k, S.size)).join('')
+    : S.view === 'sizes' ? Object.keys(SIZES).map(k => fig(SIZES[k].name, 'new', S.state, k)).join('')
+    : fig('지금 앱', 'old', S.state, S.size) + fig('새 화면(제안)', 'new', S.state, S.size);
+  const z = SIZES[S.size], g = layout(z.w, z.h);
+  $('note').innerHTML = (S.view === 'sizes' ? '' : g.over ? `<span class="bad">이 크기에서는 ${Math.ceil(g.over)}dp가 모자라서 통이 화면 아래로 넘쳐.</span> ` : `이 크기에서는 작업대 ${g.D.toFixed(0)}dp, 통 ${g.S}dp로 스크롤 없이 들어가. `)
+    + '코르크 작업대, 양철통, 도구 모양, 칸을 넓히는 방식은 모두 제안이야. 텍스트·라벨 보관은 가상 데이터이고 앱에는 아직 없는 기능이야. 실행 취소 버튼은 자리만 표시했어.';
+}
+draw();
+</script></body></html>
