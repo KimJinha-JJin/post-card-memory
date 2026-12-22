@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,7 +79,11 @@ fun PhotoStickerPickerPanel(
     onCancelPlaceAim: () -> Unit = {},
     placeAimBackgroundState: PhotoStickerAimBackgroundState? = null,
     onTogglePlaceAimBackground: () -> Unit = {},
-    onStashSticker: ((String) -> Unit)? = null
+    onStashSticker: ((String) -> Unit)? = null,
+    workspaceMode: Boolean = false,
+    workspacePicker: (@Composable () -> Unit)? = null,
+    openCreateRequest: Boolean = false,
+    onCreateOpened: () -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -116,6 +121,13 @@ fun PhotoStickerPickerPanel(
 
     var showPhotoSourceMenu by remember {
         mutableStateOf(false)
+    }
+
+    LaunchedEffect(openCreateRequest) {
+        if (openCreateRequest) {
+            showPhotoSourceMenu = true
+            onCreateOpened()
+        }
     }
 
     /*
@@ -213,6 +225,10 @@ fun PhotoStickerPickerPanel(
                         .horizontalScroll(rememberScrollState()),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (workspaceMode) {
+                        workspacePicker?.invoke()
+                        EditorActionDivider()
+                    }
                     EditorTextAction(
                         text = "복제",
                         onClick = { onDuplicateSticker(selectedSticker.id) },
@@ -241,6 +257,10 @@ fun PhotoStickerPickerPanel(
                 }
             }
 
+            if (workspaceMode && selectedSticker == null && !isPlaceAiming) {
+                Row(Modifier.weight(1f)) { workspacePicker?.invoke() }
+            }
+
             EditorUndoRedoButtons(
                 canUndo = canUndoSticker,
                 canRedo = canRedoSticker,
@@ -251,7 +271,7 @@ fun PhotoStickerPickerPanel(
                 redoContentDescription = "다시 실행"
             )
 
-            Text(
+            if (!workspaceMode) Text(
                 text = "${photoStickers.size}장",
                 color = GraphiteAccent,
                 fontSize = 12.sp,
@@ -259,7 +279,7 @@ fun PhotoStickerPickerPanel(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (!workspaceMode || isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
 
         // 고른 사진을 엽서 위 +로 자리 잡는 동안에는 목록 대신 안내 한 줄과
         // `취소 | 배경제거 | 붙이기`만 둔다(도장 찍기 조준과 같은 문법, 배경제거
@@ -323,6 +343,7 @@ fun PhotoStickerPickerPanel(
         }
 
         // 스티커 목록 (가로 스크롤)
+        if (!workspaceMode) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -381,6 +402,8 @@ fun PhotoStickerPickerPanel(
         }
 
         // 선택된 스티커 조작 영역
+        }
+
         if (selectedSticker != null) {
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -413,7 +436,7 @@ fun PhotoStickerPickerPanel(
                 enabled = enabled,
                 onSelectEdgeStyle = onSelectEdgeStyle
             )
-        } else if (photoStickers.isNotEmpty()) {
+        } else if (!workspaceMode && photoStickers.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
 
             EditorQuietHint(

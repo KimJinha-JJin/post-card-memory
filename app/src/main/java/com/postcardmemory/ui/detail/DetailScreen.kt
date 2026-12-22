@@ -1816,14 +1816,26 @@ fun DetailScreen(
         mutableStateOf(0)
     }
 
-    /**
-     * "스티커" 탭 안에 사진·텍스트·라벨 세 패널이 한 번에 세로로 쌓여 있던 것을
-     * 하위 선택 칩으로 나눈다. 엽서 데이터가 아니라 지금 어떤 패널을 보여줄지
-     * 만 나타내는 값이라 Room·ViewModel로 확장하지 않고 화면 로컬 상태로 둔다.
-     * 기본값은 기존 최상단이던 사진 스티커(0)를 유지한다.
-     */
+    // 통합 작업 공간에서 선택한 조각이나 조준 중인 제작 도구의 종류만 보관한다.
     var stickerSubTabIndex by rememberSaveable {
         mutableStateOf(0)
+    }
+    var workspaceCreateRequest by remember { mutableIntStateOf(-1) }
+    var showPlacedStickerPicker by remember { mutableStateOf(false) }
+    var focusedPlacedStickerId by remember { mutableStateOf<String?>(null) }
+    val stickerWorkspaceBusy = photoStickerPlaceSession.isAiming || photoStickerPlaceSession.isPlacing ||
+        textStickerPlaceSession.isAiming || textStickerPlaceSession.isPlacing ||
+        labelStickerPlaceSession.isAiming || labelStickerPlaceSession.isPlacing
+    LaunchedEffect(selectedStickerId, selectedTextStickerId, selectedLabelStickerId) {
+        if (focusedPlacedStickerId !in listOf(selectedStickerId, selectedTextStickerId, selectedLabelStickerId)) {
+            focusedPlacedStickerId = null
+        }
+        stickerSubTabIndex = when {
+            selectedLabelStickerId != null -> 2
+            selectedTextStickerId != null -> 1
+            selectedStickerId != null -> 0
+            else -> stickerSubTabIndex.coerceIn(0, 2)
+        }
     }
 
     val selectedLayout =
@@ -1980,15 +1992,15 @@ fun DetailScreen(
             .forEach { viewModel.loadStickerCutoutSilhouette(it.displayedUri) }
     }
 
-    // 110일차: 스티커 통 칸을 열 때마다 통 목록을 새로 읽는다(갤러리에서 뺀 조각 반영).
+    // 통합 스티커 작업 공간을 열 때 세 종류를 새로 읽는다.
     val stashedPhotoStickers by viewModel.stashedPhotoStickers.collectAsState()
+    val stashedTextStickers by viewModel.stashedTextStickers.collectAsState()
+    val stashedLabelStickers by viewModel.stashedLabelStickers.collectAsState()
 
-    LaunchedEffect(customizationPagerState.currentPage, stickerSubTabIndex) {
-        if (
-            customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX &&
-            stickerSubTabIndex == STICKER_STASH_SUB_TAB_INDEX
-        ) {
+    LaunchedEffect(customizationPagerState.currentPage) {
+        if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {
             viewModel.loadStashedPhotoStickers()
+            viewModel.loadStashedTextAndLabelStickers()
         }
     }
 
@@ -2132,7 +2144,37 @@ fun DetailScreen(
                 ?.let { aim -> stashed.shapeFor(aim.stickerId) }
     }
 
-    // 사진 스티커 탭을 벗어나거나 뒷면으로 바뀌면 조준을 접는다(스티커 생성 없음).
+    fun clearWorkspaceSelection() {
+        focusedPlacedStickerId = null
+        viewModel.setSelectedStickerId(null)
+        viewModel.setSelectedTextStickerId(null)
+        viewModel.setSelectedLabelStickerId(null)
+    }
+
+    fun startWorkspaceTextSticker(item: TextStickerItem) {
+        if (postcardPreviewSize == IntSize.Zero) {
+            viewModel.recordTextStickerSnapshotForUndo()
+            viewModel.setTextStickers(viewModel.textStickers.value + item)
+            viewModel.setSelectedTextStickerId(item.id)
+        } else {
+            clearWorkspaceSelection()
+            textStickerAimSize = IntSize.Zero
+            textStickerPlaceSession.startAiming(draft = item, postcardSize = postcardPreviewSize)
+        }
+    }
+
+    fun startWorkspaceLabelSticker(item: LabelStickerItem) {
+        if (postcardPreviewSize == IntSize.Zero) {
+            viewModel.recordLabelStickerSnapshotForUndo()
+            viewModel.setLabelStickers(viewModel.labelStickers.value + item)
+            viewModel.setSelectedLabelStickerId(item.id)
+        } else {
+            clearWorkspaceSelection()
+            labelStickerPlaceSession.startAiming(draft = item, postcardSize = postcardPreviewSize, labelSize = labelStickerSizePx(item, stickerPlaceDensity))
+        }
+    }
+
+    // 다른 제작 종류나 탭으로 바뀌면 조준만 접는다.
     LaunchedEffect(
         customizationPagerState.currentPage,
         stickerSubTabIndex,
@@ -2410,8 +2452,9 @@ fun DetailScreen(
                 val targetId = removalState.stickerId
 
                 val cacheUrisToDelete = mutableListOf<Uri>()
+                val currentStickers = viewModel.photoStickers.value
 
-                val updatedStickers = photoStickers.map { sticker ->
+                val updatedStickers = currentStickers.map { sticker ->
                     if (sticker.id != targetId) {
                         return@map sticker
                     }
@@ -2434,7 +2477,12 @@ fun DetailScreen(
                     )
                 }
 
-                viewModel.setPhotoStickers(updatedStickers)
+                if (updatedStickers != currentStickers) {
+                    viewModel.recordStickerSnapshotForUndo()
+                    viewModel.setPhotoStickers(updatedStickers)
+                } else if (currentStickers.none { it.id == targetId }) {
+                    cacheUrisToDelete += removalState.resultUri
+                }
 
                 cacheUrisToDelete.distinct().forEach { uri ->
                     viewModel.deleteStickerCacheUri(uri)
@@ -3100,7 +3148,10 @@ fun DetailScreen(
                                             if (
                                                 latestCustomizationPage ==
                                                 STICKER_TAB_PAGE_INDEX &&
-                                                stickerSubTabIndex == 0
+                                                !photoStickerPlaceSession.isAiming && !photoStickerPlaceSession.isPlacing &&
+                                                !textStickerPlaceSession.isAiming && !textStickerPlaceSession.isPlacing &&
+                                                !labelStickerPlaceSession.isAiming && !labelStickerPlaceSession.isPlacing &&
+                                                (focusedPlacedStickerId == null || focusedPlacedStickerId == sticker.id)
                                             ) {
                                                 Modifier.pointerInput(
                                             sticker.id,
@@ -4090,7 +4141,10 @@ fun DetailScreen(
                                         if (
                                             latestCustomizationPage ==
                                             STICKER_TAB_PAGE_INDEX &&
-                                            stickerSubTabIndex == 1
+                                            !photoStickerPlaceSession.isAiming && !photoStickerPlaceSession.isPlacing &&
+                                            !textStickerPlaceSession.isAiming && !textStickerPlaceSession.isPlacing &&
+                                            !labelStickerPlaceSession.isAiming && !labelStickerPlaceSession.isPlacing &&
+                                            (focusedPlacedStickerId == null || focusedPlacedStickerId == textSticker.id)
                                         ) {
                                             Modifier.pointerInput(
                                         textSticker.id,
@@ -4617,7 +4671,10 @@ fun DetailScreen(
                                         if (
                                             latestCustomizationPage ==
                                             STICKER_TAB_PAGE_INDEX &&
-                                            stickerSubTabIndex == 2
+                                            !photoStickerPlaceSession.isAiming && !photoStickerPlaceSession.isPlacing &&
+                                            !textStickerPlaceSession.isAiming && !textStickerPlaceSession.isPlacing &&
+                                            !labelStickerPlaceSession.isAiming && !labelStickerPlaceSession.isPlacing &&
+                                            (focusedPlacedStickerId == null || focusedPlacedStickerId == labelSticker.id)
                                         ) {
                                             Modifier.pointerInput(
                                         labelSticker.id,
@@ -5250,14 +5307,23 @@ fun DetailScreen(
                                 contentAlignment = Alignment.TopCenter
                             ) {
                                 Column(
-                                    modifier = Modifier.fillMaxWidth(0.92f)
+                                    modifier = Modifier.fillMaxWidth()
                                 ) {
-                                // 사진/텍스트/라벨 선택 navigation은 53일차
-                                // 제7단계에서 하단 고정 영역(EditorSubcategoryNavBar)
-                                // 으로 옮겨졌다. 여기서는 stickerSubTabIndex가
-                                // 가리키는 하위 패널만 그린다.
+                                val workspacePicker: @Composable () -> Unit = {
+                                    if (!stickerWorkspaceBusy) {
+                                        if (photoStickers.isNotEmpty() || textStickers.isNotEmpty() || labelStickers.isNotEmpty()) {
+                                            StickerPlacedPickerAction(controlsEnabled) { showPlacedStickerPicker = true }
+                                        } else {
+                                            Text("도구를 눌러 스티커를 만들어 봐.", fontSize = 11.sp, color = GraphiteAccent)
+                                        }
+                                    }
+                                }
                                 if (stickerSubTabIndex == 0) {
                                 PhotoStickerPickerPanel(
+                                    workspaceMode = true,
+                                    openCreateRequest = workspaceCreateRequest == 0,
+                                    onCreateOpened = { workspaceCreateRequest = -1 },
+                                    workspacePicker = workspacePicker,
                                     photoStickers = photoStickers,
                                     selectedStickerId = selectedStickerId,
                                     backgroundRemovalError = backgroundRemovalError,
@@ -5414,10 +5480,15 @@ fun DetailScreen(
                                         }
                                     },
                                     enabled = controlsEnabled && !photoStickerPlaceSession.isPlacing,
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
                                 )
                                 } else if (stickerSubTabIndex == 1) {
                                 TextStickerPickerPanel(
+                                    workspaceMode = true,
+                                    openCreateRequest = workspaceCreateRequest == 1,
+                                    onCreateOpened = { workspaceCreateRequest = -1 },
+                                    workspacePicker = workspacePicker,
+                                    onStashSticker = viewModel::stashTextSticker,
                                     textStickers = textStickers,
                                     selectedTextStickerId = selectedTextStickerId,
                                     onSelectTextSticker = { id ->
@@ -5435,21 +5506,7 @@ fun DetailScreen(
                                             colorArgb = colorArgb,
                                             outlineColorArgb = outlineColorArgb
                                         )
-                                        if (postcardPreviewSize == IntSize.Zero) {
-                                            // 엽서 크기를 아직 모르면 조준 없이 예전처럼 가운데에 붙인다.
-                                            viewModel.recordTextStickerSnapshotForUndo()
-                                            viewModel.setTextStickers(textStickers + newTextSticker)
-                                            viewModel.setSelectedTextStickerId(newTextSticker.id)
-                                        } else {
-                                            // 바로 붙이지 않고 조준부터 — 실제 스티커는 핀셋이
-                                            // 종이에 닿는 순간 undo 한 건으로 만들어진다.
-                                            viewModel.setSelectedTextStickerId(null)
-                                            textStickerAimSize = IntSize.Zero
-                                            textStickerPlaceSession.startAiming(
-                                                draft = newTextSticker,
-                                                postcardSize = postcardPreviewSize
-                                            )
-                                        }
+                                        startWorkspaceTextSticker(newTextSticker)
                                     },
                                     isPlaceAiming = textStickerPlaceSession.isAiming,
                                     onPlaceTextSticker = {
@@ -5495,33 +5552,15 @@ fun DetailScreen(
                                     canUndoTextSticker = canUndoTextSticker,
                                     canRedoTextSticker = canRedoTextSticker,
                                     enabled = controlsEnabled && !textStickerPlaceSession.isPlacing,
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                                } else if (stickerSubTabIndex == STICKER_STASH_SUB_TAB_INDEX) {
-                                // 110일차: 통의 조각을 고르면 사진 칸으로 넘어가 기존 핀셋 조준을 쓴다.
-                                StickerStashPickerPanel(
-                                    stashedStickers = stashedPhotoStickers,
-                                    enabled = controlsEnabled && !photoStickerPlaceSession.isPlacing,
-                                    onPick = { stashed ->
-                                        backgroundRemovalError = null
-                                        viewModel.resetStickerBackgroundRemovalState()
-                                        stickerSubTabIndex = 0
-                                        viewModel.importStashedPhotoSticker(
-                                            postcardId = postcardId,
-                                            stashed = stashed
-                                        ) { originalUri, cutoutUri, cutoutSilhouette ->
-                                            startStashedPhotoStickerAim(
-                                                originalUri = originalUri,
-                                                cutoutUri = cutoutUri,
-                                                cutoutSilhouette = cutoutSilhouette,
-                                                stashed = stashed
-                                            )
-                                        }
-                                    },
-                                    modifier = Modifier.fillMaxWidth()
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
                                 )
                                 } else {
                                 LabelStickerPickerPanel(
+                                    workspaceMode = true,
+                                    openCreateRequest = workspaceCreateRequest == 2,
+                                    onCreateOpened = { workspaceCreateRequest = -1 },
+                                    workspacePicker = workspacePicker,
+                                    onStashSticker = viewModel::stashLabelSticker,
                                     labelStickers = labelStickers,
                                     selectedLabelStickerId = selectedLabelStickerId,
                                     onSelectLabelSticker = { id ->
@@ -5539,28 +5578,7 @@ fun DetailScreen(
                                             style = style,
                                             customTapeColorArgb = customTapeColorArgb
                                         )
-                                        if (postcardPreviewSize == IntSize.Zero) {
-                                            // 엽서 크기를 아직 모르면 조준 없이 예전처럼 가운데에 붙인다.
-                                            viewModel.recordLabelStickerSnapshotForUndo()
-                                            viewModel.setLabelStickers(
-                                                labelStickers + newLabelSticker
-                                            )
-                                            viewModel.setSelectedLabelStickerId(
-                                                newLabelSticker.id
-                                            )
-                                        } else {
-                                            // 바로 붙이지 않고 조준부터 — 실제 라벨은 핀셋이
-                                            // 종이에 닿는 순간 undo 한 건으로 만들어진다.
-                                            viewModel.setSelectedLabelStickerId(null)
-                                            labelStickerPlaceSession.startAiming(
-                                                draft = newLabelSticker,
-                                                postcardSize = postcardPreviewSize,
-                                                labelSize = labelStickerSizePx(
-                                                    newLabelSticker,
-                                                    stickerPlaceDensity
-                                                )
-                                            )
-                                        }
+                                        startWorkspaceLabelSticker(newLabelSticker)
                                     },
                                     onEditLabelSticker = { id, text, style, customTapeColorArgb ->
                                         viewModel.recordLabelStickerSnapshotForUndo()
@@ -5596,7 +5614,7 @@ fun DetailScreen(
                                     canUndoLabelSticker = canUndoLabelSticker,
                                     canRedoLabelSticker = canRedoLabelSticker,
                                     enabled = controlsEnabled && !labelStickerPlaceSession.isPlacing,
-                                    modifier = Modifier.fillMaxWidth(),
+                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
                                     isPlaceAiming = labelStickerPlaceSession.isAiming,
                                     onPlaceLabelSticker = {
                                         labelStickerPlaceSession.beginPlace()
@@ -5606,6 +5624,37 @@ fun DetailScreen(
                                     }
                                 )
                                 }
+                                StickerWorkspace(
+                                    photos = stashedPhotoStickers, texts = stashedTextStickers, labels = stashedLabelStickers,
+                                    enabled = controlsEnabled && !isBackFace && !stickerWorkspaceBusy,
+                                    onMake = { kind ->
+                                        clearWorkspaceSelection()
+                                        stickerSubTabIndex = kind
+                                        workspaceCreateRequest = kind
+                                    },
+                                    onPhoto = { stashed ->
+                                        clearWorkspaceSelection()
+                                        backgroundRemovalError = null
+                                        viewModel.resetStickerBackgroundRemovalState()
+                                        stickerSubTabIndex = 0
+                                        viewModel.importStashedPhotoSticker(postcardId, stashed) { originalUri, cutoutUri, silhouette ->
+                                            startStashedPhotoStickerAim(originalUri, cutoutUri, silhouette, stashed)
+                                        }
+                                    },
+                                    onText = { item ->
+                                        clearWorkspaceSelection()
+                                        stickerSubTabIndex = 1
+                                        startWorkspaceTextSticker(item.copy(id = UUID.randomUUID().toString()))
+                                    },
+                                    onLabel = { item ->
+                                        clearWorkspaceSelection()
+                                        stickerSubTabIndex = 2
+                                        startWorkspaceLabelSticker(item.copy(id = UUID.randomUUID().toString()))
+                                    },
+                                    onRemoveText = viewModel::removeStashedTextSticker,
+                                    onRemoveLabel = viewModel::removeStashedLabelSticker,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                                 }
                             }
                         }
@@ -6612,13 +6661,6 @@ fun DetailScreen(
                             onOptionSelected = { photoSubTabIndex = it },
                             enabled = controlsEnabled
                         )
-                    } else if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {
-                        EditorSubcategoryNavBar(
-                            options = listOf("사진", "텍스트", "라벨", "스티커 통"),
-                            selectedIndex = stickerSubTabIndex,
-                            onOptionSelected = { stickerSubTabIndex = it },
-                            enabled = controlsEnabled
-                        )
                     } else if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {
                         TapeWorkspaceDock(tapeWorkspace,controlsEnabled && !maskingTapePlaceSession.isAiming && !maskingTapePlaceSession.isPlacing)
                     } else if (customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX) {
@@ -6819,6 +6861,23 @@ fun DetailScreen(
                 }
             )
         }
+    }
+
+    if (showPlacedStickerPicker) {
+        PlacedStickerPicker(
+            photos = photoStickers, texts = textStickers, labels = labelStickers,
+            onDismiss = { showPlacedStickerPicker = false },
+            onChoose = { kind, id ->
+                focusedPlacedStickerId = id
+                stickerSubTabIndex = kind
+                when (kind) {
+                    0 -> viewModel.setSelectedStickerId(id)
+                    1 -> viewModel.setSelectedTextStickerId(id)
+                    2 -> viewModel.setSelectedLabelStickerId(id)
+                }
+                showPlacedStickerPicker = false
+            }
+        )
     }
 
     val readyShareState = shareState as? ShareState.Ready

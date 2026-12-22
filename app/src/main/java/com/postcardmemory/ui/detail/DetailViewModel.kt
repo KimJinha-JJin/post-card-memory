@@ -43,6 +43,7 @@ import com.postcardmemory.utils.PostcardImageExporter
 import com.postcardmemory.utils.PhotoStickerStashSource
 import com.postcardmemory.utils.StashedPhotoSticker
 import com.postcardmemory.utils.StickerStashResult
+import com.postcardmemory.utils.TextLabelStickerStashStorage
 import com.postcardmemory.utils.StickerStashStorage
 import com.postcardmemory.utils.deserializeDoodleStroke
 import com.postcardmemory.utils.imageFileExtensionForMimeType
@@ -81,7 +82,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 private const val TAG = "DetailViewModel"
 internal const val SEAL_HISTORY_LIMIT = 50
-internal const val STICKER_HISTORY_LIMIT = 30
+internal const val STICKER_HISTORY_LIMIT = 50
 internal const val DOODLE_HISTORY_LIMIT = 50
 internal const val TEXT_STICKER_HISTORY_LIMIT = 50
 internal const val MASKING_TAPE_HISTORY_LIMIT = 50
@@ -612,9 +613,7 @@ class DetailViewModel @Inject constructor(
         clearStickerHistory()
         clearSealHistory()
         clearDoodleHistory()
-        clearTextStickerHistory()
         clearMaskingTapeHistory()
-        clearLabelStickerHistory()
 
         viewModelScope.launch(Dispatchers.IO) {
             val confirmedStickers = readConfirmedStickerState(postcardId)
@@ -769,9 +768,7 @@ class DetailViewModel @Inject constructor(
         clearStickerHistory()
         clearSealHistory()
         clearDoodleHistory()
-        clearTextStickerHistory()
         clearMaskingTapeHistory()
-        clearLabelStickerHistory()
 
         viewModelScope.launch(Dispatchers.IO) {
             draftSaveMutex.withLock {
@@ -1118,9 +1115,7 @@ class DetailViewModel @Inject constructor(
                     clearStickerHistory()
                     clearSealHistory()
                     clearDoodleHistory()
-                    clearTextStickerHistory()
                     clearMaskingTapeHistory()
-                    clearLabelStickerHistory()
                     _draftSaveStatus.value = DraftSaveStatus.Idle
                 }
                 _confirmSaveState.value =
@@ -1170,6 +1165,12 @@ class DetailViewModel @Inject constructor(
     internal val stashedPhotoStickers: StateFlow<List<StashedPhotoSticker>> =
         _stashedPhotoStickers
 
+    private val textLabelStashMutex = Mutex()
+    private val _stashedTextStickers = MutableStateFlow(emptyList<TextStickerItem>())
+    internal val stashedTextStickers: StateFlow<List<TextStickerItem>> = _stashedTextStickers
+    private val _stashedLabelStickers = MutableStateFlow(emptyList<LabelStickerItem>())
+    internal val stashedLabelStickers: StateFlow<List<LabelStickerItem>> = _stashedLabelStickers
+
     private val _selectedStickerId =
         MutableStateFlow<String?>(null)
 
@@ -1186,6 +1187,10 @@ class DetailViewModel @Inject constructor(
     fun setSelectedStickerId(
         id: String?
     ) {
+        if (id != null) {
+            _selectedTextStickerId.value = null
+            _selectedLabelStickerId.value = null
+        }
         _selectedStickerId.value = id
     }
 
@@ -1369,6 +1374,10 @@ class DetailViewModel @Inject constructor(
     fun setSelectedTextStickerId(
         id: String?
     ) {
+        if (id != null) {
+            _selectedStickerId.value = null
+            _selectedLabelStickerId.value = null
+        }
         _selectedTextStickerId.value = id
     }
 
@@ -1566,6 +1575,10 @@ class DetailViewModel @Inject constructor(
     fun setSelectedLabelStickerId(
         id: String?
     ) {
+        if (id != null) {
+            _selectedStickerId.value = null
+            _selectedTextStickerId.value = null
+        }
         _selectedLabelStickerId.value = id
     }
 
@@ -1710,69 +1723,12 @@ class DetailViewModel @Inject constructor(
         scheduleDraftAutosave()
     }
 
-    private data class TextStickerSnapshot(
-        val textStickers: List<TextStickerItem>,
-        val selectedTextStickerId: String?
-    )
+    val canUndoTextSticker: StateFlow<Boolean> get() = canUndoSticker
+    val canRedoTextSticker: StateFlow<Boolean> get() = canRedoSticker
 
-    private val textStickerHistory =
-        DecorationEditHistory<TextStickerSnapshot>(TEXT_STICKER_HISTORY_LIMIT)
-
-    private val _canUndoTextSticker =
-        MutableStateFlow(false)
-
-    val canUndoTextSticker: StateFlow<Boolean> =
-        _canUndoTextSticker
-
-    private val _canRedoTextSticker =
-        MutableStateFlow(false)
-
-    val canRedoTextSticker: StateFlow<Boolean> =
-        _canRedoTextSticker
-
-    private fun currentTextStickerSnapshot() =
-        TextStickerSnapshot(
-            textStickers = _textStickers.value,
-            selectedTextStickerId = _selectedTextStickerId.value
-        )
-
-    private fun applyTextStickerSnapshot(snapshot: TextStickerSnapshot) {
-        _textStickers.value = snapshot.textStickers
-        _selectedTextStickerId.value = snapshot.selectedTextStickerId
-    }
-
-    private fun updateTextStickerHistoryAvailability() {
-        _canUndoTextSticker.value = textStickerHistory.canUndo
-        _canRedoTextSticker.value = textStickerHistory.canRedo
-    }
-
-    private fun clearTextStickerHistory() {
-        textStickerHistory.clear()
-        updateTextStickerHistoryAvailability()
-    }
-
-    fun recordTextStickerSnapshotForUndo() {
-        textStickerHistory.record(currentTextStickerSnapshot())
-        updateTextStickerHistoryAvailability()
-    }
-
-    fun undoTextStickerChange() {
-        val previous =
-            textStickerHistory.undo(currentTextStickerSnapshot()) ?: return
-
-        applyTextStickerSnapshot(previous)
-        updateTextStickerHistoryAvailability()
-        scheduleDraftAutosave()
-    }
-
-    fun redoTextStickerChange() {
-        val next =
-            textStickerHistory.redo(currentTextStickerSnapshot()) ?: return
-
-        applyTextStickerSnapshot(next)
-        updateTextStickerHistoryAvailability()
-        scheduleDraftAutosave()
-    }
+    fun recordTextStickerSnapshotForUndo() = recordStickerEdit(StickerEditKind.Text)
+    fun undoTextStickerChange() = undoStickerChange()
+    fun redoTextStickerChange() = redoStickerChange()
 
     private data class MaskingTapeSnapshot(
         val maskingTapes: List<MaskingTapeItem>,
@@ -1933,69 +1889,12 @@ class DetailViewModel @Inject constructor(
         scheduleDraftAutosave()
     }
 
-    private data class LabelStickerSnapshot(
-        val labelStickers: List<LabelStickerItem>,
-        val selectedLabelStickerId: String?
-    )
+    val canUndoLabelSticker: StateFlow<Boolean> get() = canUndoSticker
+    val canRedoLabelSticker: StateFlow<Boolean> get() = canRedoSticker
 
-    private val labelStickerHistory =
-        DecorationEditHistory<LabelStickerSnapshot>(LABEL_STICKER_HISTORY_LIMIT)
-
-    private val _canUndoLabelSticker =
-        MutableStateFlow(false)
-
-    val canUndoLabelSticker: StateFlow<Boolean> =
-        _canUndoLabelSticker
-
-    private val _canRedoLabelSticker =
-        MutableStateFlow(false)
-
-    val canRedoLabelSticker: StateFlow<Boolean> =
-        _canRedoLabelSticker
-
-    private fun currentLabelStickerSnapshot() =
-        LabelStickerSnapshot(
-            labelStickers = _labelStickers.value,
-            selectedLabelStickerId = _selectedLabelStickerId.value
-        )
-
-    private fun applyLabelStickerSnapshot(snapshot: LabelStickerSnapshot) {
-        _labelStickers.value = snapshot.labelStickers
-        _selectedLabelStickerId.value = snapshot.selectedLabelStickerId
-    }
-
-    private fun updateLabelStickerHistoryAvailability() {
-        _canUndoLabelSticker.value = labelStickerHistory.canUndo
-        _canRedoLabelSticker.value = labelStickerHistory.canRedo
-    }
-
-    private fun clearLabelStickerHistory() {
-        labelStickerHistory.clear()
-        updateLabelStickerHistoryAvailability()
-    }
-
-    fun recordLabelStickerSnapshotForUndo() {
-        labelStickerHistory.record(currentLabelStickerSnapshot())
-        updateLabelStickerHistoryAvailability()
-    }
-
-    fun undoLabelStickerChange() {
-        val previous =
-            labelStickerHistory.undo(currentLabelStickerSnapshot()) ?: return
-
-        applyLabelStickerSnapshot(previous)
-        updateLabelStickerHistoryAvailability()
-        scheduleDraftAutosave()
-    }
-
-    fun redoLabelStickerChange() {
-        val next =
-            labelStickerHistory.redo(currentLabelStickerSnapshot()) ?: return
-
-        applyLabelStickerSnapshot(next)
-        updateLabelStickerHistoryAvailability()
-        scheduleDraftAutosave()
-    }
+    fun recordLabelStickerSnapshotForUndo() = recordStickerEdit(StickerEditKind.Label)
+    fun undoLabelStickerChange() = undoStickerChange()
+    fun redoLabelStickerChange() = redoStickerChange()
 
     private data class DoodleSnapshot(
         val strokes: List<DoodleStroke>
@@ -2062,10 +1961,42 @@ class DetailViewModel @Inject constructor(
         scheduleDraftAutosave()
     }
 
+    private enum class StickerEditKind { Photo, Text, Label }
+
     private data class StickerSnapshot(
-        val stickers: List<PhotoStickerItem>,
-        val selectedStickerId: String?
+        val kind: StickerEditKind,
+        val stickers: List<PhotoStickerItem> = emptyList(),
+        val selectedStickerId: String? = null,
+        val textStickers: List<TextStickerItem> = emptyList(),
+        val selectedTextStickerId: String? = null,
+        val labelStickers: List<LabelStickerItem> = emptyList(),
+        val selectedLabelStickerId: String? = null
     )
+
+    private fun currentStickerSnapshot(kind: StickerEditKind) = when (kind) {
+        StickerEditKind.Photo -> StickerSnapshot(kind, stickers = _photoStickers.value, selectedStickerId = _selectedStickerId.value)
+        StickerEditKind.Text -> StickerSnapshot(kind, textStickers = _textStickers.value, selectedTextStickerId = _selectedTextStickerId.value)
+        StickerEditKind.Label -> StickerSnapshot(kind, labelStickers = _labelStickers.value, selectedLabelStickerId = _selectedLabelStickerId.value)
+    }
+
+    private fun applyStickerSnapshot(snapshot: StickerSnapshot) {
+        // A background photo job can complete amid a text/label edit. Undo only
+        // the decoration that generated each chronological history entry.
+        when (snapshot.kind) {
+            StickerEditKind.Photo -> {
+                _photoStickers.value = snapshot.stickers
+                setSelectedStickerId(snapshot.selectedStickerId)
+            }
+            StickerEditKind.Text -> {
+                _textStickers.value = snapshot.textStickers
+                setSelectedTextStickerId(snapshot.selectedTextStickerId)
+            }
+            StickerEditKind.Label -> {
+                _labelStickers.value = snapshot.labelStickers
+                setSelectedLabelStickerId(snapshot.selectedLabelStickerId)
+            }
+        }
+    }
 
     private val stickerUndoStack =
         ArrayDeque<StickerSnapshot>()
@@ -2168,11 +2099,12 @@ class DetailViewModel @Inject constructor(
     }
 
     fun recordStickerSnapshotForUndo() {
+        recordStickerEdit(StickerEditKind.Photo)
+    }
+
+    private fun recordStickerEdit(kind: StickerEditKind) {
         stickerUndoStack.addLast(
-            StickerSnapshot(
-                stickers = _photoStickers.value,
-                selectedStickerId = _selectedStickerId.value
-            )
+            currentStickerSnapshot(kind)
         )
         if (stickerUndoStack.size > STICKER_HISTORY_LIMIT) {
             stickerUndoStack.removeFirst()
@@ -2187,13 +2119,9 @@ class DetailViewModel @Inject constructor(
             stickerUndoStack.removeLastOrNull() ?: return
 
         stickerRedoStack.addLast(
-            StickerSnapshot(
-                stickers = _photoStickers.value,
-                selectedStickerId = _selectedStickerId.value
-            )
+            currentStickerSnapshot(previous.kind)
         )
-        _photoStickers.value = previous.stickers
-        _selectedStickerId.value = previous.selectedStickerId
+        applyStickerSnapshot(previous)
         updateStickerHistoryAvailability()
         sweepStickerCleanupCandidates()
         scheduleDraftAutosave()
@@ -2204,13 +2132,9 @@ class DetailViewModel @Inject constructor(
             stickerRedoStack.removeLastOrNull() ?: return
 
         stickerUndoStack.addLast(
-            StickerSnapshot(
-                stickers = _photoStickers.value,
-                selectedStickerId = _selectedStickerId.value
-            )
+            currentStickerSnapshot(next.kind)
         )
-        _photoStickers.value = next.stickers
-        _selectedStickerId.value = next.selectedStickerId
+        applyStickerSnapshot(next)
         updateStickerHistoryAvailability()
         sweepStickerCleanupCandidates()
         scheduleDraftAutosave()
@@ -4167,8 +4091,6 @@ class DetailViewModel @Inject constructor(
             return
         }
 
-        recordStickerSnapshotForUndo()
-
         _stickerBackgroundRemovalState.value =
             StickerBackgroundRemovalState.Removing(
                 stickerId = stickerId,
@@ -4542,8 +4464,65 @@ class DetailViewModel @Inject constructor(
 
         recordStickerSnapshotForUndo()
         _photoStickers.value += sticker
-        _selectedStickerId.value = sticker.id
+        setSelectedStickerId(sticker.id)
         scheduleDraftAutosave()
+    }
+
+    fun loadStashedTextAndLabelStickers() {
+        viewModelScope.launch {
+            textLabelStashMutex.withLock { refreshTextLabelStash() }
+        }
+    }
+
+    private suspend fun refreshTextLabelStash() {
+        val (texts, labels) = withContext(Dispatchers.IO) {
+            TextLabelStickerStashStorage.texts(context.filesDir) to
+                TextLabelStickerStashStorage.labels(context.filesDir)
+        }
+        _stashedTextStickers.value = texts
+        _stashedLabelStickers.value = labels
+    }
+
+    fun stashTextSticker(id: String) {
+        val item = _textStickers.value.find { it.id == id } ?: return
+        updateTextLabelStash { TextLabelStickerStashStorage.stashText(context.filesDir, item) }
+    }
+
+    fun stashLabelSticker(id: String) {
+        val item = _labelStickers.value.find { it.id == id } ?: return
+        updateTextLabelStash { TextLabelStickerStashStorage.stashLabel(context.filesDir, item) }
+    }
+
+    private fun updateTextLabelStash(operation: () -> TextLabelStickerStashStorage.Result) {
+        viewModelScope.launch {
+            textLabelStashMutex.withLock {
+                val result = withContext(Dispatchers.IO) { operation() }
+                if (result == TextLabelStickerStashStorage.Result.Saved) refreshTextLabelStash()
+                _stickerStashMessages.trySend(when (result) {
+                    TextLabelStickerStashStorage.Result.Saved -> "스티커 통에 담았어."
+                    TextLabelStickerStashStorage.Result.Duplicate -> "이미 스티커 통에 있는 조각이야."
+                    TextLabelStickerStashStorage.Result.Full -> "이 칸이 가득 찼어. 조각을 길게 눌러 빼고 다시 담아줘."
+                    TextLabelStickerStashStorage.Result.Failed -> "스티커를 통에 담지 못했어."
+                })
+            }
+        }
+    }
+
+    fun removeStashedTextSticker(id: String) = removeTextLabelStash {
+        TextLabelStickerStashStorage.removeText(context.filesDir, id)
+    }
+
+    fun removeStashedLabelSticker(id: String) = removeTextLabelStash {
+        TextLabelStickerStashStorage.removeLabel(context.filesDir, id)
+    }
+
+    private fun removeTextLabelStash(operation: () -> Boolean) {
+        viewModelScope.launch {
+            textLabelStashMutex.withLock {
+                if (withContext(Dispatchers.IO) { operation() }) refreshTextLabelStash()
+                else _stickerStashMessages.trySend("통에서 조각을 빼지 못했어.")
+            }
+        }
     }
 
     fun loadStashedPhotoStickers() {
@@ -4683,8 +4662,6 @@ class DetailViewModel @Inject constructor(
                 it.id == stickerId
             } ?: return
 
-        recordStickerSnapshotForUndo()
-
         val newId =
             UUID.randomUUID().toString()
         val duplicateOffset =
@@ -4702,13 +4679,15 @@ class DetailViewModel @Inject constructor(
                     offset = duplicateOffset
                 )
 
+            recordStickerSnapshotForUndo()
             _photoStickers.value += duplicate
-            _selectedStickerId.value = newId
+            setSelectedStickerId(newId)
             scheduleDraftAutosave()
             return
         }
 
         val sourceUri = original.removedBgUri
+        val sourcePostcard = _postcard.value?.id
 
         viewModelScope.launch {
             val duplicate =
@@ -4743,8 +4722,13 @@ class DetailViewModel @Inject constructor(
                     }
                 }
 
+            if (_postcard.value?.id != sourcePostcard || _photoStickers.value.none { it.id == stickerId && it.originalUri == original.originalUri }) {
+                duplicate.removedBgUri?.takeIf { it != sourceUri }?.let(::deleteStickerCacheUri)
+                return@launch
+            }
+            recordStickerSnapshotForUndo()
             _photoStickers.value += duplicate
-            _selectedStickerId.value = newId
+            setSelectedStickerId(newId)
             scheduleDraftAutosave()
         }
     }

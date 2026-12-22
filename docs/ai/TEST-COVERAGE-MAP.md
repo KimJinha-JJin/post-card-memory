@@ -1,4 +1,12 @@
-# 테스트 보호지도 — 최신 실행 결과는 맨 위 167일차 절
+# 테스트 보호지도 — 최신 실행 결과는 맨 위 169일차 절
+
+## 169일차 — 통합 스티커 작업 공간·보관·Undo/Redo 실제 앱 구현 (2026-12-22)
+
+- 최종 JVM XML **1722/1722**, **199 suites**, 실패·오류·skip 0. `:app:testDebugUnitTest :app:assembleDebug --offline` 성공. 167일차 대비 5건 증가. Room 20·편집 초안 v5 유지. instrumentation 21건/8파일 무변경·미실행.
+- 신규 `utils/TextLabelStickerStashStorageTest` 3건(임시 디렉터리 실제 파일): 텍스트·라벨 외형 보존 및 새 ID·위치/회전 초기화, 기존 사진 통 파일 무변경, 중복·정원·유효하지 않은 문자·손상/미지원 버전 덮어쓰기 방지, 통 조각 제거.
+- `ui/detail/PhotoStickerLandingPersistenceTest` 1→2건(Robolectric 실제 ViewModel, DAO만 Fake): 서로 다른 스티커 종류의 시간순 Undo/Redo, 완료 순서가 겹치는 편집의 독립 복원, 새 편집 시 redo 제거, 저장 성공 후 기록 초기화, 저장 후 재진입과 독립 보관함 재읽기.
+- `DecorationEditHistoryWiringStructureTest` 1건 추가 및 기존 연결 검사 갱신: 사진·텍스트·라벨 공통 진입과 종류별 상태 복원, 별도 텍스트·라벨 이력 제거를 고정한다. `ConfirmSaveHistoryClearStructureTest`, `StickerStashWiringStructureTest`, `EditorSubcategoryNavBarStructureTest`, `DoodleStationeryWiringStructureTest`는 통합 구조에 맞게 기존 검증을 갱신했다. 사진 파일 참조 보호 검사 및 기존 독립 도장·테이프·낙서 기록은 유지.
+- 보호 밖: 실제 앱 UI의 가림·선택·도구 터치, 칸 넓히기·개별 가로 탐색과 pager 충돌, 작은 화면 스크롤, 양철통 긴 누르기와 확인 대화상자, 사진 조준·떼기·쓸어 붙이기 손맛, SAF·TalkBack·큰 글꼴. 실사용 기기 업데이트 설치 성공 및 파일 242개 해시 일치 확인, 사용자 제품 확정 승인(개별 QA 결과 미보고). 새 자원 메모리 실측 미실행.
 
 ## 167일차 — 점선 칼선 선택 표시와 사진 스티커 부착 위치 (2026-12-20)
 

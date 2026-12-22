@@ -87,10 +87,11 @@ class StickerStashWiringStructureTest {
     }
 
     @Test
-    fun editor_offersStashTabAndPicksIntoPhotoAim() {
-        assertTrue(detail.contains("options = listOf(\"사진\", \"텍스트\", \"라벨\", \"스티커 통\")"))
-        val start = detail.indexOf("StickerStashPickerPanel(")
-        val call = detail.substring(start, detail.indexOf("} else {", start))
+    fun editor_offersUnifiedWorkspaceAndPicksIntoPhotoAim() {
+        assertFalse(detail.contains("options = listOf(\"사진\", \"텍스트\", \"라벨\", \"스티커 통\")"))
+        val start = detail.indexOf("StickerWorkspace(")
+        assertTrue(start >= 0)
+        val call = detail.substring(start, detail.indexOf("onText =", start))
         val switchToPhoto = call.indexOf("stickerSubTabIndex = 0")
         val importCall = call.indexOf("viewModel.importStashedPhotoSticker(")
         assertTrue("조준은 사진 칸에서만 열리므로 먼저 사진 칸으로", switchToPhoto in 0 until importCall)

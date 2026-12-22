@@ -22,9 +22,7 @@ class ConfirmSaveHistoryClearStructureTest {
         "clearStickerHistory()",
         "clearSealHistory()",
         "clearDoodleHistory()",
-        "clearTextStickerHistory()",
-        "clearMaskingTapeHistory()",
-        "clearLabelStickerHistory()"
+        "clearMaskingTapeHistory()"
     )
 
     private val detailViewModelText: String by lazy {
