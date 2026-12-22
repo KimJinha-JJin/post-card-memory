@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>169일차 스티커 제작 도구 이미지 비교</title>
+  <style>
+    body{margin:0;background:#2F2B28;color:#F3ECE0;font:15px/1.5 'Noto Sans KR','Malgun Gothic',sans-serif}
+    header{background:#24211F;padding:16px 20px;border-bottom:1px solid #4A443E}
+    h1{font-size:18px;margin:0 0 10px} h2{font-size:16px;margin:0 0 12px}
+    .row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;align-items:center}
+    .row>b{font-size:13px;width:44px;color:#C9BBA6;font-weight:500}
+    button{font:inherit;font-size:13px;min-height:34px;padding:4px 11px;border:1px solid #5B534B;background:none;color:inherit;cursor:pointer}
+    button[aria-pressed=true]{background:#E8D9BC;color:#24211F;border-color:#E8D9BC;font-weight:700}
+    button:focus-visible{outline:2px solid #8FC4F0;outline-offset:2px}
+    main{display:flex;flex-wrap:wrap;gap:28px;padding:20px;justify-content:center;align-items:flex-start}
+    figure{margin:0;max-width:100%}
+    figcaption{font-size:13px;margin-bottom:8px;color:#DCCFBA}
+    svg.screen{display:block;max-width:100%;height:auto;overflow:hidden}
+    section{padding:20px;max-width:1050px;margin:auto}
+    .tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+    .tool{padding:12px;background:#E7D8BD;color:#33281F;text-align:center}
+    .tool img{display:block;width:100%;max-width:300px;aspect-ratio:1;object-fit:contain;margin:auto}
+    .sample{display:flex;justify-content:center;align-items:center;gap:8px;padding:10px;background:#BE9A6D;text-align:center;color:#33281F;flex-wrap:wrap}
+    .sample img{display:block;object-fit:contain;margin:auto}
+    .sample span{display:block;font-size:12px;font-weight:700}
+    #note{padding:0 20px 20px;max-width:800px;margin:auto;color:#DCCFBA}
+    .bad{color:#FF9E8F;font-weight:700}
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+  <header>
+    <h1>스티커 작업 공간 · 169일차 물성 적용</h1>
+    <div class="row" id="rs"><b>상황</b></div>
+    <div class="row" id="rz"><b>크기</b></div>
+    <div class="row" id="ro"><b>보기</b></div>
+  </header>
+  <main id="screens"></main>
+  <p id="note"></p>
+  <section>
+    <h2>실제 표시 크기 비교</h2>
+    <div id="samples"></div>
+  </section>
+  <section>
+    <h2>제작 도구 확대</h2>
+    <div class="tools" id="tools"></div>
+  </section>
+  <script src="../day168-sticker-workspace/art.js"></script>
+  <script src="../day168-sticker-workspace/screen.js"></script>
+  <script src="material.js"></script>
+  <script>
+    const $ = id => document.getElementById(id);
+    $('defs').innerHTML = DEFS;
+    const toolNames = {photo:'사진',text:'텍스트',label:'라벨'};
+    const originalSlots = {...SLOTS};
+    const asset = key => `assets/${key}.png`;
+    const imageSlots = Object.fromEntries(Object.keys(toolNames).map(key => [key, () =>
+      `<g data-slot="maker-${key}"><image href="${asset(key)}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid meet"/></g>`]));
+    const q = new URLSearchParams(location.search);
+    const state = {scenario:STATES[q.get('state')] ? q.get('state') : 'many', size:SIZES[q.get('size')] ? q.get('size') : 's936', guides:false, touch:false};
+    function render(illustrated, scenario, size, options) {
+      Object.assign(SLOTS, illustrated ? imageSlots : originalSlots);
+      try {
+        const screen = makeScreen('new', scenario, size, options);
+        return illustrated ? applyMaterials(screen, scenario) : screen;
+      }
+      finally { Object.assign(SLOTS, originalSlots); }
+    }
+    function button(row, label, selected, action) {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.setAttribute('aria-pressed', selected);
+      b.onclick = () => { action(); draw(); };
+      $(row).append(b);
+    }
+    function draw() {
+      for (const row of ['rs','rz','ro']) while ($(row).children.length > 1) $(row).lastChild.remove();
+      for (const [key, entry] of Object.entries(STATES)) button('rs',entry.name,state.scenario===key,()=>{state.scenario=key;});
+      for (const [key, entry] of Object.entries(SIZES)) button('rz',entry.name,state.size===key,()=>{state.size=key;});
+      button('ro','치수',state.guides,()=>{state.guides=!state.guides;});
+      button('ro','누르는 칸',state.touch,()=>{state.touch=!state.touch;});
+      $('screens').innerHTML = [false,true].map(illustrated => `<figure><figcaption>${illustrated?'169일차 이미지 적용':'168일차 확정 도형'}</figcaption>${render(illustrated,state.scenario,state.size,state).svg}</figure>`).join('');
+      const z = SIZES[state.size], g = layout(z.w,z.h);
+      $('note').innerHTML = (g.over?`<span class="bad">기존 화면의 ${Math.ceil(g.over)}dp 부족 제약이 있어.</span>`:`작업대 ${Math.round(g.D)}dp · 통 ${g.S}dp`) + ' · 코르크와 법랑 양철통의 재질을 적용했어.';
+    }
+    $('samples').innerHTML = ['s936','small'].map(key => {
+      const {w,h} = SIZES[key], g=layout(w,h), px=Math.min(g.deskW/3-4,g.D-5-20-4);
+      return `<p>${w}×${h}dp · ${Math.round(px)}dp</p><div class="sample">${Object.entries(toolNames).map(([id,name])=>`<div><img src="${asset(id)}" width="${px}" height="${px}" alt="${name} 제작 도구"><span>${name}</span></div>`).join('')}</div>`;
+    }).join('');
+    $('tools').innerHTML = Object.entries(toolNames).map(([id,name])=>`<figure class="tool"><img src="${asset(id)}" alt="${name} 제작 도구 확대"><strong>${name}</strong></figure>`).join('');
+    draw();
+  </script>
+</body>
+</html>

@@ -29,30 +29,12 @@ class DecorationEditHistoryWiringStructureTest {
             listOf("_photoSeals.value = snapshot.seals", "_selectedSealId.value = snapshot.selectedSealId")
         ),
         Wiring(
-            "TextSticker",
-            "textStickerHistory",
-            "TEXT_STICKER_HISTORY_LIMIT",
-            listOf(
-                "_textStickers.value = snapshot.textStickers",
-                "_selectedTextStickerId.value = snapshot.selectedTextStickerId"
-            )
-        ),
-        Wiring(
             "MaskingTape",
             "maskingTapeHistory",
             "MASKING_TAPE_HISTORY_LIMIT",
             listOf(
                 "_photoMaskingTapes.value = snapshot.maskingTapes",
                 "_selectedMaskingTapeId.value = snapshot.selectedMaskingTapeId"
-            )
-        ),
-        Wiring(
-            "LabelSticker",
-            "labelStickerHistory",
-            "LABEL_STICKER_HISTORY_LIMIT",
-            listOf(
-                "_labelStickers.value = snapshot.labelStickers",
-                "_selectedLabelStickerId.value = snapshot.selectedLabelStickerId"
             )
         ),
         Wiring(
@@ -92,7 +74,7 @@ class DecorationEditHistoryWiringStructureTest {
     }
 
     @Test
-    fun fiveKinds_noLongerHaveTheirOwnStacks_andUseSharedHistoryWithOwnLimit() {
+    fun nonStickerDecorations_useSharedHistoryWithOwnLimit() {
         wirings.forEach { wiring ->
             val prefix = wiring.historyName.removeSuffix("History")
             assertFalse(wiring.functionName, source.contains("${prefix}UndoStack"))
@@ -104,6 +86,25 @@ class DecorationEditHistoryWiringStructureTest {
                 ).containsMatchIn(source)
             )
         }
+    }
+
+    @Test
+    fun allThreeStickerKinds_recordAndRestoreOneOrderedHistory() {
+        for (kind in listOf("Text", "Label")) {
+            assertTrue(source.contains("fun record${kind}StickerSnapshotForUndo() = recordStickerEdit(StickerEditKind.$kind)"))
+            assertTrue(source.contains("fun undo${kind}StickerChange() = undoStickerChange()"))
+            assertTrue(source.contains("fun redo${kind}StickerChange() = redoStickerChange()"))
+            assertTrue(source.contains("val canUndo${kind}Sticker: StateFlow<Boolean> get() = canUndoSticker"))
+            assertTrue(source.contains("val canRedo${kind}Sticker: StateFlow<Boolean> get() = canRedoSticker"))
+        }
+        assertFalse(source.contains("private val textStickerHistory"))
+        assertFalse(source.contains("private val labelStickerHistory"))
+        assertInOrder(functionBody("private fun applyStickerSnapshot("),
+            "StickerEditKind.Photo ->", "_photoStickers.value = snapshot.stickers", "setSelectedStickerId(snapshot.selectedStickerId)",
+            "StickerEditKind.Text ->", "_textStickers.value = snapshot.textStickers", "setSelectedTextStickerId(snapshot.selectedTextStickerId)",
+            "StickerEditKind.Label ->", "_labelStickers.value = snapshot.labelStickers", "setSelectedLabelStickerId(snapshot.selectedLabelStickerId)")
+        assertInOrder(functionBody("fun undoStickerChange() {"), "stickerUndoStack.removeLastOrNull()", "currentStickerSnapshot(previous.kind)", "applyStickerSnapshot(previous)", "scheduleDraftAutosave()")
+        assertInOrder(functionBody("fun redoStickerChange() {"), "stickerRedoStack.removeLastOrNull()", "currentStickerSnapshot(next.kind)", "applyStickerSnapshot(next)", "scheduleDraftAutosave()")
     }
 
     /** 사진 스티커와 사진 위치·크기 기록은 이번 통합 범위가 아니다. */

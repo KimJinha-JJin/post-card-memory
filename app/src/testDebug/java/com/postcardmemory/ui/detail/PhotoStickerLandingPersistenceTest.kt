@@ -117,4 +117,74 @@ class PhotoStickerLandingPersistenceTest {
         assertEquals(Offset(250f, 510f), back.center())
         assertEquals(30f, back.rotationDegrees, 0.001f)
     }
+
+    @Test
+    fun unifiedHistoryAndTextLabelStash_surviveMixedEditsAndReopening() {
+        val files = temp.newFolder()
+        val cache = temp.newFolder()
+        val vm = open(files, cache)
+        val photoFile = File(temp.newFolder(), "photo.png")
+        Bitmap.createBitmap(40, 40, Bitmap.Config.ARGB_8888).apply {
+            photoFile.outputStream().use { compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        val photoUri = Uri.fromFile(photoFile)
+        val photo = PhotoStickerItem(originalUri = photoUri, displayedUri = photoUri)
+        val text = TextStickerItem(text = "오늘", outlineColorArgb = 0xFFFFCCDDL)
+        val label = LabelStickerItem(text = "SUMMER", style = LabelTapeStyle.BLUE)
+
+        vm.addPlacedPhotoSticker(photo)
+        vm.recordTextStickerSnapshotForUndo()
+        vm.setTextStickers(listOf(text))
+        vm.setSelectedTextStickerId(text.id)
+        vm.recordLabelStickerSnapshotForUndo()
+        vm.setLabelStickers(listOf(label))
+        vm.setSelectedLabelStickerId(label.id)
+        vm.stashTextSticker(text.id)
+        vm.stashLabelSticker(label.id)
+        await("텍스트·라벨 보관") { vm.stashedTextStickers.value.size == 1 && vm.stashedLabelStickers.value.size == 1 }
+
+        vm.undoStickerChange()
+        assertTrue(vm.labelStickers.value.isEmpty())
+        assertEquals(listOf(text), vm.textStickers.value)
+        vm.undoTextStickerChange()
+        assertTrue(vm.textStickers.value.isEmpty())
+        assertEquals(listOf(photo), vm.photoStickers.value)
+        vm.undoLabelStickerChange()
+        assertTrue(vm.photoStickers.value.isEmpty())
+        vm.redoStickerChange()
+        vm.redoLabelStickerChange()
+        vm.redoTextStickerChange()
+        assertEquals(listOf(photo), vm.photoStickers.value)
+        assertEquals(listOf(text), vm.textStickers.value)
+        assertEquals(listOf(label), vm.labelStickers.value)
+
+        // A photo edit completed while a recorded text gesture was in progress.
+        vm.recordTextStickerSnapshotForUndo()
+        vm.setTextStickers(listOf(text.copy(scale = 1.2f)))
+        vm.recordStickerSnapshotForUndo()
+        vm.setPhotoStickers(listOf(photo.copy(rotationDegrees = 15f)))
+        vm.setTextStickers(listOf(text.copy(scale = 1.5f)))
+        vm.undoStickerChange()
+        assertEquals(listOf(photo), vm.photoStickers.value)
+        assertEquals(1.5f, vm.textStickers.value.single().scale, 0f)
+        vm.undoStickerChange()
+        assertEquals(listOf(text), vm.textStickers.value)
+        vm.recordLabelStickerSnapshotForUndo()
+        vm.setLabelStickers(listOf(label.copy(text = "NEW")))
+        assertTrue(!vm.canRedoSticker.value)
+
+        assertEquals("오늘", vm.stashedTextStickers.value.single().text)
+        assertEquals("SUMMER", vm.stashedLabelStickers.value.single().text)
+        vm.saveEditsAndClearDraft(1)
+        await("혼합 스티커 저장") { vm.confirmSaveState.value is ConfirmSaveState.Saved }
+        assertTrue(!vm.canUndoSticker.value && !vm.canRedoSticker.value)
+        val reopened = open(files, cache)
+        reopened.loadStashedTextAndLabelStickers()
+        await("보관 목록 다시 읽기") { reopened.stashedTextStickers.value.size == 1 && reopened.stashedLabelStickers.value.size == 1 }
+        await("저장된 텍스트·라벨 복원") { reopened.textStickers.value.size == 1 && reopened.labelStickers.value.size == 1 }
+        assertEquals("오늘", reopened.textStickers.value.single().text)
+        assertEquals("NEW", reopened.labelStickers.value.single().text)
+        assertEquals(vm.stashedTextStickers.value, reopened.stashedTextStickers.value)
+        assertEquals(vm.stashedLabelStickers.value, reopened.stashedLabelStickers.value)
+    }
 }

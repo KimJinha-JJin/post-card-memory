@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -82,10 +83,22 @@ fun TextStickerPickerPanel(
     modifier: Modifier = Modifier,
     isPlaceAiming: Boolean = false,
     onPlaceTextSticker: () -> Unit = {},
-    onCancelPlaceAim: () -> Unit = {}
+    onCancelPlaceAim: () -> Unit = {},
+    workspaceMode: Boolean = false,
+    workspacePicker: (@Composable () -> Unit)? = null,
+    openCreateRequest: Boolean = false,
+    onCreateOpened: () -> Unit = {},
+    onStashSticker: ((String) -> Unit)? = null
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
     var showEditDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openCreateRequest) {
+        if (openCreateRequest) {
+            showAddDialog = true
+            onCreateOpened()
+        }
+    }
 
     val selectedTextSticker =
         textStickers.find { it.id == selectedTextStickerId }
@@ -96,6 +109,10 @@ fun TextStickerPickerPanel(
             horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (workspaceMode && !isPlaceAiming) {
+                Row(Modifier.weight(1f)) { workspacePicker?.invoke() }
+            }
+
             EditorUndoRedoButtons(
                 canUndo = canUndoTextSticker,
                 canRedo = canRedoTextSticker,
@@ -106,7 +123,7 @@ fun TextStickerPickerPanel(
                 redoContentDescription = "다시 실행"
             )
 
-            Text(
+            if (!workspaceMode) Text(
                 text = "${textStickers.size}개",
                 color = GraphiteAccent,
                 fontSize = 12.sp,
@@ -114,7 +131,7 @@ fun TextStickerPickerPanel(
             )
         }
 
-        Spacer(modifier = Modifier.height(12.dp))
+        if (!workspaceMode || isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
 
         // 새 글자를 엽서 위 +로 자리 잡는 동안에는 목록 대신 안내 한 줄과
         // `취소 | 붙이기`만 둔다(사진·라벨 스티커 조준과 같은 문법, 손 연출은 없음).
@@ -143,6 +160,7 @@ fun TextStickerPickerPanel(
             return@Column
         }
 
+        if (!workspaceMode) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -197,6 +215,8 @@ fun TextStickerPickerPanel(
             }
         }
 
+        }
+
         if (selectedTextSticker != null) {
             Spacer(modifier = Modifier.height(16.dp))
 
@@ -218,6 +238,11 @@ fun TextStickerPickerPanel(
 
                 EditorActionDivider()
 
+                if (onStashSticker != null) {
+                    EditorTextAction(text = "통에 넣기", onClick = { onStashSticker(selectedTextSticker.id) }, enabled = enabled)
+                    EditorActionDivider()
+                }
+
                 EditorTextAction(
                     text = "삭제",
                     onClick = { onDeleteTextSticker(selectedTextSticker.id) },
@@ -225,7 +250,7 @@ fun TextStickerPickerPanel(
                     contentColor = GalleryDangerRed
                 )
             }
-        } else if (textStickers.isNotEmpty()) {
+        } else if (!workspaceMode && textStickers.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
 
             EditorQuietHint(

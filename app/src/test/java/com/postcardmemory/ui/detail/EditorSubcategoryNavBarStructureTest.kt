@@ -47,10 +47,10 @@ class EditorSubcategoryNavBarStructureTest {
     }
 
     @Test
-    fun detailScreen_callsEditorSubcategoryNavBarForFourTabs_andDoodleUsesStationeryTray() {
+    fun detailScreen_keepsPhotoNavAndUsesUnifiedStickerWorkspaceAndDoodleTray() {
         assertEquals(
-            "EditorSubcategoryNavBar 호출은 DetailScreen.kt에 정확히 2곳(사진, 스티커)이어야 함 — 마스킹테이프는 155일차부터 TapeWorkspaceDock, 배경은 156일차부터 도크 없음",
-            2,
+            "EditorSubcategoryNavBar 호출은 사진 탭 1곳이어야 함",
+            1,
             Regex("""EditorSubcategoryNavBar\(""")
                 .findAll(detailScreenText)
                 .count()
@@ -70,25 +70,17 @@ class EditorSubcategoryNavBarStructureTest {
             detailScreenText.contains("} else if (customizationPagerState.currentPage == BACKGROUND_TAB_PAGE_INDEX) {")
         )
 
-        val stickerCallIndex =
-            detailScreenText.indexOf("EditorSubcategoryNavBar(", photoCallIndex + 1)
-        assertTrue(
-            "두 번째 EditorSubcategoryNavBar(스티커) 호출을 찾지 못함",
-            stickerCallIndex > photoCallIndex
-        )
-        val beforeSticker = detailScreenText.substring(0, stickerCallIndex)
-        assertTrue(
-            "두 번째 EditorSubcategoryNavBar 호출은 STICKER_TAB_PAGE_INDEX 조건 안에 있어야 함",
-            beforeSticker.trimEnd().endsWith(
-                "} else if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {"
-            )
-        )
+        assertEquals(1, Regex("""StickerWorkspace\(""").findAll(detailScreenText).count())
+        assertFalse(detailScreenText.contains("} else if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {"))
+        val workspaceCall = detailScreenText.indexOf("StickerWorkspace(")
+        assertTrue(workspaceCall >= 0)
+        assertTrue(detailScreenText.substring(workspaceCall, photoCallIndex).contains("onMake ="))
 
         val maskingTapeCallIndex =
-            detailScreenText.indexOf("TapeWorkspaceDock(", stickerCallIndex + 1)
+            detailScreenText.indexOf("TapeWorkspaceDock(", photoCallIndex + 1)
         assertTrue(
-            "스티커 다음 TapeWorkspaceDock 호출을 찾지 못함",
-            maskingTapeCallIndex > stickerCallIndex
+            "사진 다음 TapeWorkspaceDock 호출을 찾지 못함",
+            maskingTapeCallIndex > photoCallIndex
         )
         val beforeMaskingTape = detailScreenText.substring(0, maskingTapeCallIndex)
         assertTrue(
