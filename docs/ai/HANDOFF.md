@@ -1,3 +1,11 @@
+# HANDOFF — 2026-12-22 목업 폴더 단일화 · `docs/mockups/` 로컬 목업을 `docs/ai/mockups/`로 이동, 앱 동작 변경 없음
+
+- 수동 표준 모드, 사용자 직접 요청·승인. 목업 위치가 `docs/ai/mockups/`(공식)와 `docs/mockups/` 두 곳으로 갈려 헷갈린다는 요청이다.
+- `docs/mockups/`에 남아 있던 125~133일차 로컬 전용(Git 미추적) 목업 30개(16MB)를 하위 구조 그대로 `docs/ai/mockups/`로 옮겼다. 이름 충돌 0, 이동 전후 SHA-256 30/30 일치를 확인한 뒤 빈 `docs/mockups/`를 지웠다. 30개는 계속 **미추적**이며 이 PR에 포함하지 않는다(공개 저장소이므로 추적 여부는 별도 판단).
+- 폴더가 한 단계 깊어져, 이동 후 미추적 목업 2개의 앱 그림 상대경로 6곳을 `../../` → `../../../`로 고치고(대상 파일 존재 확인), 설명 글자 2줄(실행 안내·하단 표기)의 경로를 바꿨다. 그래서 `future-mailbox-inside-day129.html`·`paper-touch-feel-day130.html`·`day133-film-intro/server.cjs` 3개는 이동 전 해시와 다르다(원본은 로컬 백업). 저장소 밖 보호 기준 JSON의 옛 `docs/mockups/` 경로는 덮어쓰지 않았으므로, 대조할 때는 새 경로와 위 3개 변경을 감안한다.
+- 추적 변경: 옛 경로를 가리키던 Kotlin 주석 4줄(`PhotoStickerLiftFeel.kt`, `FutureMailboxScreen.kt`, `GalleryCardPressFeel.kt`, `GalleryFutureMailDiorama.kt`)을 `docs/ai/mockups/`로 고쳤고 이 HANDOFF를 추가했다. 주석만 바뀌어 동작·Room·테스트 영향은 없다. 검증은 PR CI 전체 빌드. 실기기 QA는 불필요하다(주석·문서만).
+- 아래 과거 절의 `docs/mockups/` 언급은 당시 기록이라 그대로 둔다.
+
 # HANDOFF — 2026-12-22 169일차 이후 정리 · 미병합 117일차 마감 원문 archive 이관, 앱 코드 변경 없음
 
 - 수동 표준 모드, 사용자 직접 요청. 169일차 PR #67은 `27c7e05`로 이미 병합(main CI `verified-merge` 성공)돼 있었고, 작업 브랜치 `feature/day169-sticker-workspace-material`은 로컬·원격 모두 정리 조건 확인 후 삭제했다.

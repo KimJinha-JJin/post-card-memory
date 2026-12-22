@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 
 /**
  * 130일차 B(사용자 선택 B안): 월별 그리드 엽서를 누르면 종이처럼 살짝 눌리고 누른 쪽이 낮아지며,
- * 탭하면 집어 드는 짧은 움직임 뒤에 상세로 간다. 목업: docs/mockups/paper-touch-feel-day130.html.
+ * 탭하면 집어 드는 짧은 움직임 뒤에 상세로 간다. 목업: docs/ai/mockups/paper-touch-feel-day130.html.
  *
  * 그리기(graphicsLayer)만 바꾼다 — 선택·길게 누르기·연타 처리·상세 화면/Page Curl·연못 모드는
  * 그대로다. 움직임 값은 draw 단계에서만 읽어 매 프레임 recomposition하지 않는다.

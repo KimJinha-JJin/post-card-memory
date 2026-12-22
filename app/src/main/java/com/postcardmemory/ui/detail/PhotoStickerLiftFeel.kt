@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 /*
  * 130일차 B(사용자 선택 B안): 사진 스티커를 잡으면 종이에서 살짝 들리고(1.05배·4dp·그림자),
  * 끄는 동안 가로 속도만큼 최대 ±3° 기울었다가 손이 멈추면 바로 서고, 놓으면 종이에 한 번
- * 살짝 눌리며 내려앉는다(반복 진동 없음). 목업: docs/mockups/paper-touch-feel-day130.html.
+ * 살짝 눌리며 내려앉는다(반복 진동 없음). 목업: docs/ai/mockups/paper-touch-feel-day130.html.
  *
  * 전부 "그리기"만 바꾼다. 들림·기울기는 위치 Box의 drawWithContent 변환이라 제스처 좌표계
  * (graphicsLayer 회전·대칭 + localStickerDeltaToParent)는 그대로이고, 저장되는 위치·크기·회전,
