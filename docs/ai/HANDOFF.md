@@ -1,3 +1,10 @@
+# HANDOFF — 2026-12-22 169일차 이후 정리 · 미병합 117일차 마감 원문 archive 이관, 앱 코드 변경 없음
+
+- 수동 표준 모드, 사용자 직접 요청. 169일차 PR #67은 `27c7e05`로 이미 병합(main CI `verified-merge` 성공)돼 있었고, 작업 브랜치 `feature/day169-sticker-workspace-material`은 로컬·원격 모두 정리 조건 확인 후 삭제했다.
+- PR 없이 남아 있던 `docs/day-117-closeout`(`10d32e2`, HANDOFF +16줄 "117일차 최종 마감: PR #6 병합 완료")의 원문을 한 글자도 바꾸지 않고 [archive](archive/HANDOFF-before-day135-2026-11-17.md)의 117일차 절 바로 위로 옮겼다. 결과 요약은 이미 같은 archive의 118일차 선별 인수에 있었고, 원문만 브랜치에 남아 있었다.
+- 변경은 문서 2개(archive, 이 HANDOFF)뿐이다. 앱 코드·이미지·Room schema·테스트·CI 미변경, 기기 접근 없음. 검증은 원문 일치 비교와 `git diff --check`. 실기기 QA 불필요(문서-only).
+- 남은 브랜치: `backup/current-working-app-2026-07-02`(의도된 백업, 내용은 main에 포함)는 보존한다. `docs/day-117-closeout`은 이 PR 병합 후 사용자 승인 범위에서 삭제 예정이다(작성 시점에는 commit 전).
+
 # HANDOFF — 2026-12-22 169일차 패코 · 통합 스티커 작업 공간 실제 앱 구현, 사용자 확정 및 Git 마감 승인
 
 - 수동 표준 모드. STOP 3 이미지 목업 제작 후 사용자가 "바로 앱에 구현해", 범위 확인에서 2안(통합 작업 공간, 텍스트·라벨 보관, Undo/Redo 통합)을 명시적으로 승인했다. 기준 로컬 main 및 origin/main `b253de762c5d4d51072333ba5a115230b469b207`. 작업은 미커밋 로컬 main에서 진행했으며 마감용 작업 브랜치 `feature/day169-sticker-workspace-material`로 반영한다. 기존 디자인 목업과 확정 도구 원본은 그대로 보존했다.
