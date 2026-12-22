@@ -67,7 +67,7 @@ import java.util.Locale
  * 봉투 뒤로 고개를 내민 엽서. 우체통 데이터(도착일·D-day·도착 여부)는 기존
  * [com.postcardmemory.ui.futuremail.buildFutureMailGroups] 결과만 읽는다. 진행률은
  * 실제 발송일이 아닌 capturedAt 기준이라(127일차 조사) 여기서는 쓰지 않는다.
- * 목업: docs/mockups/future-mailbox-diorama-day127.html (B안).
+ * 목업: docs/ai/mockups/future-mailbox-diorama-day127.html (B안).
  */
 
 /** 종이 한 장이 보여줄 상태. 우체통 묶음 목록에서만 만든다(새 저장 상태 없음). */

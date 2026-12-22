@@ -94,7 +94,7 @@ import java.time.ZoneId
  * "도착했어 / 여행 중" 장을 한 장씩 두고, 도착일 묶음 하나를 장부의 한 줄로 정돈한다.
  * 봉투 뒤 엽서 그림은 실제 엽서가 아닌 추상 색면이다. 진행률은 실제 발송일이 아니라 엽서를
  * 만든 날 기준이라 숫자(%)로 보여주지 않고, 점선 위 점 하나와 소인 진하기로만 은근히 둔다.
- * 목업: docs/mockups/future-mailbox-inside-day129.html (A안).
+ * 목업: docs/ai/mockups/future-mailbox-inside-day129.html (A안).
  */
 @Composable
 fun FutureMailboxScreen(
