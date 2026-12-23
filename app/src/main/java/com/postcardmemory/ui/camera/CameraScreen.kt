@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
@@ -310,7 +310,7 @@ private fun CameraPreviewScreen(
                         .padding(top = 18.dp)
                         .background(
                             color = SurfaceGray,
-                            shape = RoundedCornerShape(20.dp)
+                            shape = RectangleShape
                         )
                         .padding(
                             horizontal = 16.dp,
@@ -425,7 +425,7 @@ private fun CameraPreviewScreen(
                     )
                     .background(
                         color = BrutalCoral,
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RectangleShape
                     )
                     .padding(12.dp)
             )
@@ -736,7 +736,7 @@ private fun CropEditorScreen(
                     containerColor = SurfaceGray,
                     contentColor = BrutalBlack
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = RectangleShape,
                 modifier = Modifier
                     .weight(1f)
                     .height(54.dp)
@@ -770,7 +770,7 @@ private fun CropEditorScreen(
                     disabledContentColor =
                         BrutalBlack
                 ),
-                shape = RoundedCornerShape(14.dp),
+                shape = RectangleShape,
                 modifier = Modifier
                     .weight(1f)
                     .height(54.dp)

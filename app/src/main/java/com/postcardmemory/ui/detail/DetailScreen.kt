@@ -6466,6 +6466,7 @@ fun DetailScreen(
             onDismissRequest = {
                 showFutureMailDatePicker = false
             },
+            shape = RectangleShape,
             confirmButton = {
                 TextButton(
                     onClick = {

@@ -1,6 +1,7 @@
 package com.postcardmemory.ui.components
 
 import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.RectangleShape
 import com.postcardmemory.ui.gallery.rememberSystemReducedMotion
 import com.postcardmemory.ui.theme.PaperTray
 import com.postcardmemory.ui.theme.InkSecondary
@@ -32,7 +33,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material3.Icon
@@ -594,7 +594,7 @@ fun StampCard(
                 shadowElevation = if (isPondActive) POND_ACTIVE_SHADOW_ELEVATION else 0f
                 spotShadowColor = PondActiveSpotShadow
                 ambientShadowColor = PondActiveAmbientShadow
-                shape = if (pondLeaf != null) CircleShape else RoundedCornerShape(12.dp)
+                shape = if (pondLeaf != null) CircleShape else RectangleShape
                 clip = false
             }
             .onGloballyPositioned { coordinates ->
@@ -626,9 +626,9 @@ fun StampCard(
                     }
                 } else {
                     Modifier
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RectangleShape)
                         .background(PaperSurface)
-                        .border(1.dp, PaperDivider, RoundedCornerShape(12.dp))
+                        .border(1.dp, PaperDivider, RectangleShape)
                 }
             )
             .then(

@@ -46,6 +46,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PointMode
@@ -449,8 +450,8 @@ fun GalleryPlayStage(
             ) {
                 Box(
                     modifier = Modifier
-                        .background(PaperSurface, RoundedCornerShape(14.dp))
-                        .border(1.dp, PaperDivider, RoundedCornerShape(14.dp))
+                        .background(PaperSurface, RectangleShape)
+                        .border(1.dp, PaperDivider, RectangleShape)
                         .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
                     Text(
