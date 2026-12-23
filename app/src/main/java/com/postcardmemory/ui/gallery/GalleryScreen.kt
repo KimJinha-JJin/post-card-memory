@@ -680,7 +680,7 @@ fun GalleryScreen(
                                 )
                             },
                             singleLine = true,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RectangleShape,
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedContainerColor = PaperField,
                                 unfocusedContainerColor = PaperField,

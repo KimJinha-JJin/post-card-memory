@@ -91,4 +91,32 @@ class RectangularDialogDay148StructureTest {
         assertTrue("스티커 통 빼기 확인창 직각", stash.contains("shape = RectangleShape"))
         assertTrue("스티커 통 빼기 확인창 종이색 유지", stash.contains("containerColor = PaperSurface"))
     }
+
+    /** 170일차: 검색창·갤러리 엽서 카드·카메라·시트·조각 창·날짜 창을 직각으로 맞췄다. */
+    @Test
+    fun day170_remainingSurfaces_areSquare() {
+        assertSquare("카메라 화면", read("ui/camera/CameraScreen.kt").substringAfter("@Composable"), 4)
+        assertSquare("사진 가져오기 시트", read("ui/components/PhotoSourceMenu.kt").substringAfter("@Composable"), 2)
+        assertSquare("공유 미리보기 시트", read("ui/detail/SharePreviewBottomSheet.kt").substringAfter("@Composable"), 4)
+        assertSquare("조각 고르기·빼기 창", read("ui/detail/StickerWorkspace.kt").substringAfter("@Composable"), 2)
+
+        val card = read("ui/components/StampCard.kt")
+        assertSquare("갤러리 엽서 카드", card.substringAfter("fun StampCard("), 3)
+        assertTrue("연잎 위 엽서는 원형 유지", card.contains("if (pondLeaf != null) CircleShape else RectangleShape"))
+
+        val search = slice(read("ui/gallery/GalleryScreen.kt"), "OutlinedTextField(\n", "검색 종료")
+        assertSquare("갤러리 검색창", search, 1)
+        assertSquare("놀이 화면 안내", slice(read("ui/gallery/GalleryPlayStage.kt"), "if (showNotEnoughHint)", "엽서가 3장 모이면"), 2)
+        assertTrue(
+            "미래 우체통 날짜 창",
+            slice(read("ui/detail/DetailScreen.kt"), "DatePickerDialog(\n", "confirmButton").contains("shape = RectangleShape")
+        )
+    }
+
+    /** 엽서에 붙는 기본 사진 스티커는 저장·내보내기 모양과 같아야 하므로 둥근 모서리를 유지한다. */
+    @Test
+    fun day170_attachedPhotoStickerKeepsRoundedCorner() {
+        assertTrue(read("ui/detail/DetailScreen.kt").contains(".clip(RoundedCornerShape(16.dp))"))
+        assertTrue(read("ui/detail/PhotoStickerPlaceInteraction.kt").contains("Modifier.clip(RoundedCornerShape(16.dp))"))
+    }
 }

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Share
@@ -30,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +68,7 @@ internal fun SharePreviewBottomSheet(
     ModalBottomSheet(
         onDismissRequest = onDismissed,
         sheetState = sheetState,
+        shape = RectangleShape,
         containerColor = PaperSurface
     ) {
         Column(
@@ -99,11 +100,11 @@ internal fun SharePreviewBottomSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RectangleShape)
                     .background(PaperTray)
                     .border(
                         BorderStroke(1.dp, PaperDivider),
-                        RoundedCornerShape(16.dp)
+                        RectangleShape
                     )
                     .padding(12.dp)
                     .semantics {
@@ -124,6 +125,7 @@ internal fun SharePreviewBottomSheet(
             Button(
                 onClick = onShare,
                 enabled = enabled,
+                shape = RectangleShape,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),

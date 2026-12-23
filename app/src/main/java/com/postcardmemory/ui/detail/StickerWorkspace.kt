@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -77,6 +78,7 @@ internal fun PlacedStickerPicker(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = RectangleShape,
         title = { Text("붙인 조각 고르기") },
         text = {
             LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -225,7 +227,7 @@ private fun WorkspaceTin(
         }
     }
     pendingRemoval?.let { (kind, id) ->
-        AlertDialog(onDismissRequest = { pendingRemoval = null }, title = { Text("통에서 조각을 뺄까?") }, text = { Text("이미 엽서에 붙인 스티커는 그대로 남아.") }, confirmButton = {
+        AlertDialog(onDismissRequest = { pendingRemoval = null }, shape = RectangleShape, title = { Text("통에서 조각을 뺄까?") }, text = { Text("이미 엽서에 붙인 스티커는 그대로 남아.") }, confirmButton = {
             TextButton(onClick = { if (kind == 1) onRemoveText(id) else onRemoveLabel(id); pendingRemoval = null }) { Text("빼기") }
         }, dismissButton = { TextButton(onClick = { pendingRemoval = null }) { Text("취소") } })
     }
