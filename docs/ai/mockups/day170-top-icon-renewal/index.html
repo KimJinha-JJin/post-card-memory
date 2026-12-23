@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>170일차 상단 아이콘 비교</title>
+<style>
+:root{--ink:#1A1324;--gold:#8C5F00;--paper:#F4ECDE;--line:#DBCBB0;--sub:#5B5046}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:15px/1.6 "Malgun Gothic","Apple SD Gothic Neo",sans-serif;word-break:keep-all}
+main{max-width:1000px;margin:auto;padding:28px 20px 60px}
+h1{font-size:24px;margin:0 0 4px}h2{font-size:18px;margin:44px 0 4px}p{margin:0 0 14px;color:var(--sub)}
+.ctl{display:flex;flex-wrap:wrap;gap:10px 24px;padding:12px 0;border-block:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:5}
+.ctl label{display:flex;align-items:center;gap:8px}select{font:inherit;padding:4px 8px;border:1px solid #a99;border-radius:2px;background:#fff}
+.pair{display:flex;flex-wrap:wrap;gap:24px 40px;align-items:flex-start}
+figure{margin:0;max-width:100%}figcaption{font-weight:700;margin-bottom:8px}
+.scroll{overflow-x:auto;max-width:100%}
+.phone{position:relative;overflow:hidden;background:var(--paper);outline:1px solid #b9ab93}
+.bar{position:relative;display:flex;align-items:center;height:56px;padding:4px 8px;background:var(--paper)}
+.sp{flex:1}.b{width:48px;height:48px;flex:none;display:grid;place-items:center;padding:0;border:0;background:none;color:var(--ink)}
+.b.save{color:var(--gold)}.b svg{width:24px;height:24px;display:block}
+.touch .b{outline:1px dashed #c33;outline-offset:-1px}.touch .bar::after{content:"";position:absolute;left:0;right:0;top:27.5px;height:1px;background:#39c8}
+.spin{width:18px;height:18px;border:2px solid var(--ink);border-left-color:transparent;border-radius:50%}
+.div{height:1px;background:var(--line)}
+.tabs{position:relative;display:flex;height:56px}
+.tabs::before{content:"";position:absolute;inset:0 0 auto;height:12px;z-index:1;background:url(../../../../app/src/main/res/drawable-nodpi/editor_canvas_surface.png) 0 0/192px;filter:brightness(.86);border-bottom:1px solid #493B2930}
+.tabs span{flex:1;margin:7px .5px 4px;padding-top:15px;text-align:center;font-size:11px;font-weight:600;line-height:16px;color:#524130;background:url(../../../../app/src/main/res/drawable-nodpi/editor_canvas_surface.png) 0 0/192px;box-shadow:0 1px 2px #493B2940}
+.tabs span:first-child{transform:translateY(4px);font-weight:700;color:#2E2218}
+.card{width:80%;margin:8px auto;aspect-ratio:1;background:#FFFBF3;padding:22px;font-size:12px;color:var(--sub)}
+.card.f::before{content:"";display:block;height:62%;margin-bottom:10px;background:linear-gradient(#dfe5da 58%,#8c9d8a 58%)}
+.card.k{background:linear-gradient(var(--line),var(--line)) 50% 50%/1px 72% no-repeat #FFFBF3}
+.zoom{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:24px}
+.zoom .two{display:flex;gap:8px;background:var(--paper);padding:10px}.zoom .two div{flex:1;text-align:center;font-size:12px}
+.zoom svg{width:100%;display:block}.zoom b{display:block;margin-bottom:6px}.zoom p{font-size:13.5px;margin:8px 0 0}
+.menu{width:232px;padding:8px 0;background:#FFFBF3;box-shadow:0 2px 6px #0003}.menu div{display:flex;align-items:center;gap:12px;height:48px;padding:0 12px;font-size:14px}.menu svg{width:24px;height:24px}.menu .del{color:#C0392B}
+.strip{width:384px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:7px 10px 7px 0;border-bottom:1px solid var(--line);white-space:nowrap}
+</style></head><body><main>
+<h1>170일차 상단 아이콘 비교</h1>
+<p>편집 화면의 뒤집기·저장·공유·내보내기와 더보기 메뉴 3개를 바꾼 개선안이야. 코드 치수로 재현한 그림이고 실기기 캡처는 아니야.</p>
+<div class="ctl">
+<label>화면 <select id="size"><option value="384x780">384×780</option><option value="360x640">360×640</option><option value="360x558">360×558 (낮은 화면)</option></select></label>
+<label>상태 <select id="state"><option value="front">앞면</option><option value="back">뒷면</option><option value="disabled">잠깐 못 누를 때</option><option value="sharing">공유 준비 중</option><option value="exporting">내보내는 중</option></select></label>
+<label><input type="checkbox" id="touch">누르는 칸 48dp와 중심선 보기</label></div>
+<h2>전체 화면</h2><p id="note"></p><div class="pair" id="phones"></div>
+<h2>상단바만 크게</h2><p>같은 상단바를 2배로 키웠어.</p><div id="bars"></div>
+<h2>더보기 메뉴</h2><p>맨 오른쪽 점 세 개를 누르면 열리는 메뉴야. 문구와 색은 그대로야.</p><div class="pair" id="menu"></div>
+<h2>폰 실물에 가까운 크기</h2><p>보통 모니터 기준으로 폰에서 보이는 크기에 가깝게 줄였어(약 60%). 모니터마다 조금 달라.</p><div class="pair" id="real"></div>
+<h2>아이콘별 확대</h2><p>파란 선은 24dp 칸의 한가운데야.</p><div class="zoom" id="zoom"></div>
+<h2>크기와 무게</h2><p>면적이 클수록 무겁게 보여. 뒤로가기는 기준이라 바꾸지 않았어.</p><div class="scroll"><table id="table"></table></div>
+</main><script src="icons.js"></script><script src="mockup.js"></script></body></html>

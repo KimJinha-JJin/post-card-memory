@@ -1,3 +1,15 @@
+# HANDOFF — 2026-12-23 170일차 피코 · 편집 화면 상단·더보기 메뉴 아이콘 7종 교체, 상단 4종 QA 통과
+
+- **상태:** 수동 표준 모드. 브랜치 `feature/day170-top-icon-renewal`(기준 main `7a4ca19`). 게이트 A 승인, 게이트 B 해당 없음. 상단 4종은 사용자가 실기기에서 균형·의미·동작을 확인했다. 같은 QA에서 요청받아 추가한 메뉴 3종은 설치까지 했고 **사용자 화면 확인 전**이다. 사용자가 설치·commit·push·PR·CI 통과 시 main 병합·작업 브랜치 정리를 승인했다. 최종 SHA·PR·CI·병합 결과는 완료보고에 남긴다.
+- **바뀐 것:** 상단바의 뒤집기·저장·공유·내보내기와 더보기 메뉴의 기억 책갈피·미래 우체통·삭제를 2dp 선·직각 모서리 아이콘으로 통일했다. 그림은 새 파일 `ui/detail/EditorTopBarIcons.kt`에 있고, `DetailScreen.kt`는 아이콘 참조 7곳과 안 쓰는 import 7줄만 바뀌었다. 버튼 순서·48dp 터치 칸·56dp 바·클릭 동작·문구·접근성 설명·색·진행 표시는 그대로다.
+- **이유:** 기존 저장은 칠해진 면적이 공유·내보내기의 약 2.2배라 혼자 무거웠고, 뒤집기는 앞뒤 전환이 아니라 좌우 반전 기호였다.
+- **목업:** [day170-top-icon-renewal](mockups/day170-top-icon-renewal/index.html). 코드 치수로 재현한 그림이며 실기기 캡처가 아니다.
+- **검증:** Gradle `testDebugUnitTest`·`assembleDebug`·`assembleDebugAndroidTest` `--offline` 성공. JVM 1726/1726, 200 suites, 실패·오류·skip 0. 디버그 APK 61,538,996 B, SHA-256 `11279516bd97355e31f1613f4d70905ba8947927e296deb8f6e377506d5f233a`. instrumentation 미실행.
+- **설치:** SM-S936N에 `adb install -r` 2회(상단 4종판, 메뉴 3종 포함판) 모두 성공. 두 번 모두 서명 일치, 앱 데이터 파일 246개 설치 전후 해시 일치, 최초 설치 시각 유지.
+- **데이터:** Room 20·Migration·편집 초안 v5·저장·공유·내보내기 렌더링 무변경.
+- **미검증:** 메뉴 3종의 실기기 모습과 동작, 큰 글꼴, TalkBack, 다른 기기.
+- **후속 후보(미승인):** 갤러리의 줄 세 개 메뉴가 실제로는 방문 달력을 연다. 갤러리 선택 모드의 삭제 버튼은 기존 채움 휴지통 그대로다. `docs/ai/privacy-rewrite/PRIVACY-REWRITE-FINAL-PLAN.md`가 145일차 보호 기준과 위치·내용이 다르며 이유는 미확인(파일 수정일 2026-12-19).
+
 # HANDOFF — 2026-12-22 목업 폴더 단일화 · `docs/mockups/` 로컬 목업을 `docs/ai/mockups/`로 이동, 앱 동작 변경 없음
 
 - 수동 표준 모드, 사용자 직접 요청·승인. 목업 위치가 `docs/ai/mockups/`(공식)와 `docs/mockups/` 두 곳으로 갈려 헷갈린다는 요청이다.

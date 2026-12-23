@@ -57,15 +57,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.BookmarkBorder
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Flip
-import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -6092,7 +6085,7 @@ fun DetailScreen(
                     enabled = controlsEnabled && !isFlipAnimating
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Flip,
+                        imageVector = EditorTopBarIcons.Flip,
                         contentDescription =
                             if (isBackFace) {
                                 "앞면으로 뒤집기"
@@ -6112,7 +6105,7 @@ fun DetailScreen(
                     enabled = controlsEnabled
                 ) {
                     Icon(
-                        imageVector = Icons.Default.Save,
+                        imageVector = EditorTopBarIcons.Save,
                         contentDescription = "꾸미기 완료 저장",
                         tint = SunsetGold
                     )
@@ -6156,7 +6149,7 @@ fun DetailScreen(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Default.Share,
+                            imageVector = EditorTopBarIcons.Share,
                             contentDescription = "공유",
                             tint = BrutalBlack
                         )
@@ -6197,7 +6190,7 @@ fun DetailScreen(
                         )
                     } else {
                         Icon(
-                            imageVector = Icons.Default.Download,
+                            imageVector = EditorTopBarIcons.Export,
                             contentDescription = "파일 내보내기",
                             tint = BrutalBlack
                         )
@@ -6235,7 +6228,7 @@ fun DetailScreen(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.BookmarkBorder,
+                                    imageVector = EditorTopBarIcons.Bookmark,
                                     contentDescription = null,
                                     tint = BrutalBlack
                                 )
@@ -6253,7 +6246,7 @@ fun DetailScreen(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.MailOutline,
+                                    imageVector = EditorTopBarIcons.FutureMail,
                                     contentDescription = null,
                                     tint = BrutalBlack
                                 )
@@ -6274,7 +6267,7 @@ fun DetailScreen(
                             },
                             leadingIcon = {
                                 Icon(
-                                    imageVector = Icons.Default.Delete,
+                                    imageVector = EditorTopBarIcons.Delete,
                                     contentDescription = null,
                                     tint = GalleryDangerRed
                                 )
