@@ -84,7 +84,6 @@ class DetailScreenChromeIntegrationTest {
     private val daoCalls = mutableListOf<String>()
     private var navigatedBack = 0
     private var step = 0
-    private var forcedStateKept: () -> Boolean = { true }
 
     private fun windows(): List<View> = WindowInspector.getGlobalWindowViews().filter { it.isShown }
 
@@ -103,26 +102,6 @@ class DetailScreenChromeIntegrationTest {
     private fun allNodes() = windows().flatMap(::nodes)
     private fun text(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
     private fun description(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString().orEmpty()
-    /**
-     * 안 보이면 실패한다. CI 로그에는 예외 종류와 줄 번호만 남으므로 원인을 종류로 구분한다:
-     * TimeoutException = 늦게라도 나타남, IllegalStateException = 저장 상태가 이미 바뀜, AssertionError = 끝까지 안 나타남.
-     */
-    private fun assertShows(label: String) {
-        if (shows(label)) return
-        fun state() = "초안=${vm.draftSaveStatus.value} 레이아웃=${vm.layoutUpdateState.value} 배경=${vm.backgroundUpdateState.value}"
-        fun texts() = allNodes().map { description(it).ifEmpty { text(it) } }.filter { it.isNotEmpty() }
-        val before = "[$label] 안 보임 / ${state()} / ${texts()}"
-        val kept = forcedStateKept()
-        val late = if (kept) (1..50).firstOrNull { tick(); shows(label) } else null
-        val failure: Throwable = when {
-            !kept -> IllegalStateException(before)
-            late != null -> java.util.concurrent.TimeoutException("$before / ${late}번째 갱신에 나타남")
-            else -> AssertionError("$before / 끝까지 안 나타남 ${texts()}")
-        }
-        failure.stackTrace = failure.stackTrace.dropWhile { it.methodName.startsWith("assertShows") }.toTypedArray()
-        throw failure
-    }
-
     private fun shows(label: String) = allNodes().any { text(it) == label || description(it) == label }
 
     private fun tick(millis: Long = 100) {
@@ -164,11 +143,10 @@ class DetailScreenChromeIntegrationTest {
     }
 
     @Suppress("UNCHECKED_CAST")
-    private fun <T : Any> force(field: String, value: T) {
+    private fun <T : Any> force(field: String, value: T, ticks: Int = 6) {
         val flow = DetailViewModel::class.java.getDeclaredField(field).apply { isAccessible = true }.get(vm) as MutableStateFlow<T>
         flow.value = value
-        forcedStateKept = { flow.value == value }
-        repeat(6) { tick() }
+        repeat(ticks) { tick() }
     }
 
     private val reports by lazy {
@@ -280,23 +258,26 @@ class DetailScreenChromeIntegrationTest {
 
         click("뒷면으로 뒤집기"); repeat(12) { tick() }; record("back-face")
         click("앞면으로 뒤집기"); repeat(12) { tick() }
-        assertShows("뒷면으로 뒤집기")
+        assertTrue(shows("뒷면으로 뒤집기"))
 
         // 저장 진행 표시: 저장 중과 실패는 남고, "저장됨"은 잠깐 뒤 스스로 사라진다.
-        force("_draftSaveStatus", DraftSaveStatus.Saving); assertShows("꾸미기 저장 중…"); record("draft-saving")
-        force("_draftSaveStatus", DraftSaveStatus.Failed); assertShows("꾸미기를 저장하지 못했어"); record("draft-failed")
-        force("_draftSaveStatus", DraftSaveStatus.Saved); assertShows("✓ 편집 내용 임시 저장됨"); record("draft-saved")
-        repeat(25) { tick() }; assertFalse(shows("✓ 편집 내용 임시 저장됨"))
-        force("_layoutUpdateState", LayoutUpdateState.Saving); assertShows("레이아웃 저장 중...")
+        force("_draftSaveStatus", DraftSaveStatus.Saving); assertTrue(shows("꾸미기 저장 중…")); record("draft-saving")
+        force("_draftSaveStatus", DraftSaveStatus.Failed); assertTrue(shows("꾸미기를 저장하지 못했어")); record("draft-failed")
+        // 이 1.5초는 가상 시간이 아니라 실제 시계로 흐른다(코루틴 delay). 횟수로 세면 컴퓨터 속도에 따라 결과가 달라진다.
+        force("_draftSaveStatus", DraftSaveStatus.Saved, ticks = 0)
+        await("저장됨 표시") { shows("✓ 편집 내용 임시 저장됨") }; record("draft-saved")
+        await("저장됨이 스스로 사라짐") { !shows("✓ 편집 내용 임시 저장됨") }
+        assertEquals("상태는 저장됨 그대로", DraftSaveStatus.Saved, vm.draftSaveStatus.value)
+        force("_layoutUpdateState", LayoutUpdateState.Saving); assertTrue(shows("레이아웃 저장 중..."))
         listOf("뒤로", "뒷면으로 뒤집기", "꾸미기 완료 저장", "공유", "파일 내보내기", "더보기").forEach {
             assertFalse("[$it] 저장 중에는 꺼진다", enabled(it))
         }
         record("layout-saving"); force("_layoutUpdateState", LayoutUpdateState.Idle)
-        force("_backgroundUpdateState", BackgroundUpdateState.Saving); assertShows("배경 저장 중..."); record("background-saving")
+        force("_backgroundUpdateState", BackgroundUpdateState.Saving); assertTrue(shows("배경 저장 중...")); record("background-saving")
         force("_backgroundUpdateState", BackgroundUpdateState.Idle)
-        force("_shareState", ShareState.Preparing); assertShows("공유 준비 중"); record("share-preparing")
+        force("_shareState", ShareState.Preparing); assertTrue(shows("공유 준비 중")); record("share-preparing")
         force("_shareState", ShareState.Idle)
-        force("_exportState", ExportState.Exporting); assertShows("파일 내보내는 중"); record("exporting")
+        force("_exportState", ExportState.Exporting); assertTrue(shows("파일 내보내는 중")); record("exporting")
         force("_exportState", ExportState.Idle)
         assertTrue(enabled("공유") && enabled("파일 내보내기"))
 
