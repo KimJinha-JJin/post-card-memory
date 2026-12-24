@@ -2,17 +2,11 @@ package com.postcardmemory.ui.detail
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.android.gms.tasks.Task
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import com.postcardmemory.data.Postcard
 import com.postcardmemory.data.PostcardRepository
 import com.postcardmemory.di.ExitSaveScope
@@ -53,12 +47,9 @@ import com.postcardmemory.utils.serialize as serializeDoodleStroke
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.io.FileOutputStream
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -72,7 +63,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -324,6 +314,10 @@ class DetailViewModel @Inject constructor(
             filesDir = { context.filesDir },
             cacheDir = { context.cacheDir }
         )
+
+    /** 배경 제거·누끼 파일·윤곽 담당. 스티커 상태는 모른다(StickerCutoutMaker). */
+    private val cutoutMaker =
+        StickerCutoutMaker(context)
 
     private val _postcard =
         MutableStateFlow<Postcard?>(null)
@@ -1877,9 +1871,6 @@ class DetailViewModel @Inject constructor(
         updatePhotoTransformHistoryAvailability()
     }
 
-    private var subjectSegmenter: SubjectSegmenter? =
-        null
-
     fun loadPostcard(
         postcardId: Long
     ) {
@@ -2894,36 +2885,7 @@ class DetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             val result =
-                runCatching {
-                    val inputImage =
-                        withContext(Dispatchers.IO) {
-                            InputImage.fromFilePath(
-                                context,
-                                sourceUri
-                            )
-                        }
-
-                    val foregroundBitmap =
-                        getSubjectSegmenter()
-                            .process(inputImage)
-                            .awaitResult()
-                            .foregroundBitmap
-                            ?: throw IllegalStateException(
-                                "\uBC30\uACBD \uC81C\uAC70 \uACB0\uACFC\uB97C \uB9CC\uB4E4\uC9C0 \uBABB\uD588\uC5B4."
-                            )
-
-                    try {
-                        withContext(Dispatchers.IO) {
-                            saveStickerForegroundBitmap(
-                                foregroundBitmap
-                            )
-                        }
-                    } finally {
-                        if (!foregroundBitmap.isRecycled) {
-                            foregroundBitmap.recycle()
-                        }
-                    }
-                }
+                runCatching { cutoutMaker.removeBackground(sourceUri) }
 
             result.fold(
                 onSuccess = { resultUri ->
@@ -2962,46 +2924,11 @@ class DetailViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             val result =
-                runCatching {
-                    val inputImage =
-                        withContext(Dispatchers.IO) {
-                            InputImage.fromFilePath(
-                                context,
-                                sourceUri
-                            )
-                        }
-
-                    val foregroundBitmap =
-                        getSubjectSegmenter()
-                            .process(inputImage)
-                            .awaitResult()
-                            .foregroundBitmap
-                            ?: throw IllegalStateException(
-                                "배경 제거 결과를 만들지 못했어."
-                            )
-
-                    try {
-                        withContext(Dispatchers.IO) {
-                            val silhouette =
-                                photoStickerCutoutSilhouette(
-                                    width = foregroundBitmap.width,
-                                    height = foregroundBitmap.height
-                                ) { x, y ->
-                                    (foregroundBitmap.getPixel(x, y) ushr 24) >=
-                                            PHOTO_STICKER_CUTOUT_ALPHA_THRESHOLD
-                                }
-                            saveStickerForegroundBitmap(foregroundBitmap) to silhouette
-                        }
-                    } finally {
-                        if (!foregroundBitmap.isRecycled) {
-                            foregroundBitmap.recycle()
-                        }
-                    }
-                }
+                runCatching { cutoutMaker.removeBackgroundWithSilhouette(sourceUri) }
 
             result.fold(
-                onSuccess = { (resultUri, silhouette) ->
-                    onRemoved(resultUri, silhouette)
+                onSuccess = { cutout ->
+                    onRemoved(cutout.uri, cutout.silhouette)
                 },
                 onFailure = { exception ->
                     if (exception is CancellationException) {
@@ -3034,48 +2961,11 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             val silhouette =
                 withContext(Dispatchers.IO) {
-                    runCatching { decodeStickerCutoutSilhouette(cutoutUri) }
+                    runCatching { cutoutMaker.readSilhouette(cutoutUri) }
                         .getOrNull()
                         .orEmpty()
                 }
             _stickerCutoutSilhouettes.value += (cutoutUri to silhouette)
-        }
-    }
-
-    private fun decodeStickerCutoutSilhouette(
-        cutoutUri: Uri
-    ): List<Offset> {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(cutoutUri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        } ?: return emptyList()
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return emptyList()
-
-        var sampleSize = 1
-        while (
-            maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >=
-            STICKER_CUTOUT_SILHOUETTE_DECODE_SIDE
-        ) {
-            sampleSize *= 2
-        }
-        val options =
-            BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-        val bitmap =
-            context.contentResolver.openInputStream(cutoutUri)?.use {
-                BitmapFactory.decodeStream(it, null, options)
-            } ?: return emptyList()
-        return try {
-            photoStickerCutoutSilhouette(
-                width = bitmap.width,
-                height = bitmap.height
-            ) { x, y ->
-                (bitmap.getPixel(x, y) ushr 24) >= PHOTO_STICKER_CUTOUT_ALPHA_THRESHOLD
-            }
-        } finally {
-            bitmap.recycle()
         }
     }
 
@@ -3410,7 +3300,7 @@ class DetailViewModel @Inject constructor(
                     val cutoutFile = stashed.cutoutFile
                         ?: return@withContext Triple(originalUri, null, null)
                     val cutoutUri =
-                        copyStickerBackgroundToCache(
+                        cutoutMaker.copyToCache(
                             sourceUri = Uri.fromFile(cutoutFile),
                             newId = UUID.randomUUID().toString()
                         )
@@ -3423,7 +3313,7 @@ class DetailViewModel @Inject constructor(
                         return@withContext null
                     }
                     val silhouette =
-                        runCatching { decodeStickerCutoutSilhouette(cutoutUri) }.getOrNull()
+                        runCatching { cutoutMaker.readSilhouette(cutoutUri) }.getOrNull()
                     Triple(originalUri, cutoutUri, silhouette)
                 }
 
@@ -3476,7 +3366,7 @@ class DetailViewModel @Inject constructor(
             val duplicate =
                 withContext(Dispatchers.IO) {
                     val copiedUri =
-                        copyStickerBackgroundToCache(
+                        cutoutMaker.copyToCache(
                             sourceUri = sourceUri,
                             newId = newId
                         )
@@ -3522,51 +3412,6 @@ class DetailViewModel @Inject constructor(
         val path = uri.path ?: return false
         val file = File(path)
         return file.exists() && file.canRead()
-    }
-
-    private fun copyStickerBackgroundToCache(
-        sourceUri: Uri,
-        newId: String
-    ): Uri? {
-        val sourcePath =
-            sourceUri.path ?: return null
-        val sourceFile =
-            File(sourcePath)
-
-        if (!sourceFile.exists() || !sourceFile.canRead()) {
-            return null
-        }
-
-        val stickerCacheDir =
-            File(
-                context.cacheDir,
-                "photo_stickers"
-            )
-
-        if (
-            !stickerCacheDir.exists() &&
-            !stickerCacheDir.mkdirs()
-        ) {
-            return null
-        }
-
-        val destFile =
-            File(
-                stickerCacheDir,
-                "duplicated_" +
-                        newId +
-                        "_" +
-                        System.currentTimeMillis() +
-                        ".png"
-            )
-
-        return runCatching {
-            sourceFile.copyTo(
-                destFile,
-                overwrite = true
-            )
-            Uri.fromFile(destFile)
-        }.getOrNull()
     }
 
     fun moveStickerForward(
@@ -3910,108 +3755,6 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    private fun getSubjectSegmenter():
-            SubjectSegmenter {
-        val currentSegmenter =
-            subjectSegmenter
-
-        if (currentSegmenter != null) {
-            return currentSegmenter
-        }
-
-        val options =
-            SubjectSegmenterOptions.Builder()
-                .enableForegroundBitmap()
-                .build()
-        val newSegmenter =
-            SubjectSegmentation.getClient(
-                options
-            )
-
-        subjectSegmenter =
-            newSegmenter
-
-        return newSegmenter
-    }
-
-    private fun saveStickerForegroundBitmap(
-        bitmap: Bitmap
-    ): Uri {
-        val stickerCacheDir =
-            File(
-                context.cacheDir,
-                "photo_stickers"
-            )
-
-        if (
-            !stickerCacheDir.exists() &&
-            !stickerCacheDir.mkdirs()
-        ) {
-            throw IllegalStateException(
-                "\uC2A4\uD2F0\uCEE4 \uCE90\uC2DC \uD3F4\uB354\uB97C \uB9CC\uB4E4\uC9C0 \uBABB\uD588\uC5B4."
-            )
-        }
-
-        val outputFile =
-            File(
-                stickerCacheDir,
-                "removed_background_" +
-                        System.currentTimeMillis() +
-                        ".png"
-            )
-
-        val outputBitmap =
-            if (
-                bitmap.config ==
-                Bitmap.Config.ARGB_8888
-            ) {
-                bitmap
-            } else {
-                bitmap.copy(
-                    Bitmap.Config.ARGB_8888,
-                    false
-                )
-            }
-
-        FileOutputStream(outputFile).use { stream ->
-            val saved =
-                outputBitmap.compress(
-                    Bitmap.CompressFormat.PNG,
-                    100,
-                    stream
-                )
-
-            if (!saved) {
-                throw IllegalStateException(
-                    "\uC2A4\uD2F0\uCEE4 PNG\uB97C \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4."
-                )
-            }
-        }
-
-        if (outputBitmap != bitmap) {
-            outputBitmap.recycle()
-        }
-
-        return Uri.fromFile(outputFile)
-    }
-
-    private suspend fun <T> Task<T>.awaitResult(): T =
-        suspendCancellableCoroutine { continuation ->
-            addOnSuccessListener { result ->
-                if (continuation.isActive) {
-                    continuation.resume(result)
-                }
-            }
-
-            addOnFailureListener { exception ->
-                if (continuation.isActive) {
-                    continuation.resumeWithException(
-                        exception
-                    )
-                }
-            }
-        }
-
     /**
      * cacheDir/photo_stickers를 여기서 더 이상 정리하지 않는다. 예전에는
      * 화면을 나갈 때(완료 버튼을 안 눌러도) 현재 스티커가 참조하는 캐시
@@ -4024,11 +3767,7 @@ class DetailViewModel @Inject constructor(
      * 여기서 강제로 지우지 않아도 안전하다.
      */
     override fun onCleared() {
-        subjectSegmenter?.close()
-        subjectSegmenter = null
+        cutoutMaker.close()
         super.onCleared()
     }
 }
-
-// 표본점 계산용으로 누끼 그림을 줄여 읽을 때의 긴 변 기준(px).
-private const val STICKER_CUTOUT_SILHOUETTE_DECODE_SIDE = 512
