@@ -54,105 +54,138 @@ internal fun PhotoTabContent(
         (postcard.photoEdgeBlur * 100f)
             .roundToInt()
 
-            // 171일차: 레이아웃과 크기·블러를 사진첩 한 장으로 합쳤다. 저장·실행 취소 연결은 그대로다.
-            PhotoAlbumPanel(
-                selectedLayout = selectedLayout,
-                onLayoutSelected = { layout ->
-                    viewModel.updateLayoutStyle(layout.name)
+    // 171일차: 레이아웃과 크기·블러를 사진첩 한 장으로 합쳤다. 저장·실행 취소 연결은 그대로다.
+    PhotoAlbumPanel(
+        selectedLayout = selectedLayout,
+        onLayoutSelected = { layout ->
+            viewModel.updateLayoutStyle(layout.name)
+        },
+        thumbnails = rememberPhotoAlbumThumbnails(
+            postcard = postcard,
+            handDrawnPattern = HandDrawnPatternCodec
+                .hashOf(postcard.backgroundPattern)
+                ?.let(handDrawnPatterns::get)
+        ),
+        enabled = enabled,
+        modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+        history = {
+            EditorUndoRedoButtons(
+                canUndo = canUndoPhotoTransform,
+                canRedo = canRedoPhotoTransform,
+                onUndo = {
+                    viewModel.undoPhotoTransformChange()
                 },
-                thumbnails = rememberPhotoAlbumThumbnails(
-                    postcard = postcard,
-                    handDrawnPattern = HandDrawnPatternCodec
-                        .hashOf(postcard.backgroundPattern)
-                        ?.let(handDrawnPatterns::get)
-                ),
+                onRedo = {
+                    viewModel.redoPhotoTransformChange()
+                },
                 enabled = enabled,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-                history = {
-        EditorUndoRedoButtons(
-            canUndo = canUndoPhotoTransform,
-            canRedo = canRedoPhotoTransform,
-            onUndo = {
-                viewModel.undoPhotoTransformChange()
-            },
-            onRedo = {
-                viewModel.redoPhotoTransformChange()
-            },
-            enabled = enabled,
-            undoContentDescription = "실행 취소",
-            redoContentDescription = "다시 실행"
-        )
-                }
-            ) {
-    if (
-        selectedLayout ==
-        PostcardLayoutStyle.POLAROID
+                undoContentDescription = "실행 취소",
+                redoContentDescription = "다시 실행"
+            )
+        }
     ) {
-        EditorPercentSlider(
-            label = "크기",
-            percent =
-                polaroidPhotoScalePercent,
-            minPercent = 75,
-            maxPercent = 105,
-            enabled = enabled,
-            onPreviewPercentChanged = { percent ->
-                if (!scaleDrag.polaroidTaken) {
-                    viewModel.recordPhotoTransformSnapshotForUndo()
-                    scaleDrag.polaroidTaken = true
-                }
-                viewModel
-                    .setPolaroidPhotoScalePreview(
-                        percent / 100f
-                    )
-            },
-            onPercentConfirmed = { percent ->
-                if (!scaleDrag.polaroidTaken) {
-                    viewModel.recordPhotoTransformSnapshotForUndo()
-                }
-                scaleDrag.polaroidTaken = false
-                viewModel
-                    .savePolaroidPhotoScale(
-                        percent / 100f
-                    )
-            },
-            inactiveTrackColor = InkPrimary.copy(alpha = .2f),
-            compact = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-    } else {
-        // TAPED_FILM·LETTER는 layoutFor()에서 0.85~1.15로
-        // 클램프하므로 슬라이더 범위도 동일하게 맞춘다.
-        val isNarrowScaleRange =
+        if (
             selectedLayout ==
-                    PostcardLayoutStyle.TAPED_FILM ||
-                    selectedLayout ==
-                    PostcardLayoutStyle.LETTER
+            PostcardLayoutStyle.POLAROID
+        ) {
+            EditorPercentSlider(
+                label = "크기",
+                percent =
+                    polaroidPhotoScalePercent,
+                minPercent = 75,
+                maxPercent = 105,
+                enabled = enabled,
+                onPreviewPercentChanged = { percent ->
+                    if (!scaleDrag.polaroidTaken) {
+                        viewModel.recordPhotoTransformSnapshotForUndo()
+                        scaleDrag.polaroidTaken = true
+                    }
+                    viewModel
+                        .setPolaroidPhotoScalePreview(
+                            percent / 100f
+                        )
+                },
+                onPercentConfirmed = { percent ->
+                    if (!scaleDrag.polaroidTaken) {
+                        viewModel.recordPhotoTransformSnapshotForUndo()
+                    }
+                    scaleDrag.polaroidTaken = false
+                    viewModel
+                        .savePolaroidPhotoScale(
+                            percent / 100f
+                        )
+                },
+                inactiveTrackColor = InkPrimary.copy(alpha = .2f),
+                compact = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        } else {
+            // TAPED_FILM·LETTER는 layoutFor()에서 0.85~1.15로
+            // 클램프하므로 슬라이더 범위도 동일하게 맞춘다.
+            val isNarrowScaleRange =
+                selectedLayout ==
+                        PostcardLayoutStyle.TAPED_FILM ||
+                        selectedLayout ==
+                        PostcardLayoutStyle.LETTER
+
+            EditorPercentSlider(
+                label = "크기",
+                note = "세 레이아웃에 함께 적용",
+                percent =
+                    stampPhotoScalePercent,
+                minPercent = if (isNarrowScaleRange) 85 else 70,
+                maxPercent = if (isNarrowScaleRange) 115 else 130,
+                enabled = enabled,
+                onPreviewPercentChanged = { percent ->
+                    if (!scaleDrag.stampTaken) {
+                        viewModel.recordPhotoTransformSnapshotForUndo()
+                        scaleDrag.stampTaken = true
+                    }
+                    viewModel
+                        .setStampPhotoScalePreview(
+                            percent / 100f
+                        )
+                },
+                onPercentConfirmed = { percent ->
+                    if (!scaleDrag.stampTaken) {
+                        viewModel.recordPhotoTransformSnapshotForUndo()
+                    }
+                    scaleDrag.stampTaken = false
+                    viewModel
+                        .saveStampPhotoScale(
+                            percent / 100f
+                        )
+                },
+                inactiveTrackColor = InkPrimary.copy(alpha = .2f),
+                compact = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
 
         EditorPercentSlider(
-            label = "크기",
-            note = "세 레이아웃에 함께 적용",
+            label = "블러",
             percent =
-                stampPhotoScalePercent,
-            minPercent = if (isNarrowScaleRange) 85 else 70,
-            maxPercent = if (isNarrowScaleRange) 115 else 130,
+                photoEdgeBlurPercent,
+            minPercent = 0,
+            maxPercent = 100,
             enabled = enabled,
             onPreviewPercentChanged = { percent ->
-                if (!scaleDrag.stampTaken) {
+                if (!scaleDrag.edgeBlurTaken) {
                     viewModel.recordPhotoTransformSnapshotForUndo()
-                    scaleDrag.stampTaken = true
+                    scaleDrag.edgeBlurTaken = true
                 }
                 viewModel
-                    .setStampPhotoScalePreview(
+                    .setPhotoEdgeBlurPreview(
                         percent / 100f
                     )
             },
             onPercentConfirmed = { percent ->
-                if (!scaleDrag.stampTaken) {
+                if (!scaleDrag.edgeBlurTaken) {
                     viewModel.recordPhotoTransformSnapshotForUndo()
                 }
-                scaleDrag.stampTaken = false
+                scaleDrag.edgeBlurTaken = false
                 viewModel
-                    .saveStampPhotoScale(
+                    .savePhotoEdgeBlur(
                         percent / 100f
                     )
             },
@@ -161,37 +194,4 @@ internal fun PhotoTabContent(
             modifier = Modifier.fillMaxWidth()
         )
     }
-
-    EditorPercentSlider(
-        label = "블러",
-        percent =
-            photoEdgeBlurPercent,
-        minPercent = 0,
-        maxPercent = 100,
-        enabled = enabled,
-        onPreviewPercentChanged = { percent ->
-            if (!scaleDrag.edgeBlurTaken) {
-                viewModel.recordPhotoTransformSnapshotForUndo()
-                scaleDrag.edgeBlurTaken = true
-            }
-            viewModel
-                .setPhotoEdgeBlurPreview(
-                    percent / 100f
-                )
-        },
-        onPercentConfirmed = { percent ->
-            if (!scaleDrag.edgeBlurTaken) {
-                viewModel.recordPhotoTransformSnapshotForUndo()
-            }
-            scaleDrag.edgeBlurTaken = false
-            viewModel
-                .savePhotoEdgeBlur(
-                    percent / 100f
-                )
-        },
-        inactiveTrackColor = InkPrimary.copy(alpha = .2f),
-        compact = true,
-        modifier = Modifier.fillMaxWidth()
-    )
-            }
 }

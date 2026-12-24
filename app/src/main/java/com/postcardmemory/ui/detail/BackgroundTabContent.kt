@@ -45,55 +45,55 @@ internal fun BackgroundTabContent(
                 ?: PostcardBackgroundPattern.NONE
         }
 
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment =
-                    Alignment.CenterHorizontally
-            ) {
-            Column(
-                modifier =
-                    Modifier.fillMaxWidth(0.92f)
-            ) {
-    BackgroundWorkspacePanel(
-        displayColorArgb =
-            backgroundPreview?.colorArgb ?: postcard.backgroundColorArgb,
-        confirmedColorArgb = postcard.backgroundColorArgb,
-        selectedPattern = selectedPattern,
-        displayDensity =
-            backgroundPreview?.density ?: postcard.backgroundPatternDensity,
-        postcardPreviewWidthPx = postcardPreviewWidthPx,
-        photoColorExtractionState = photoColorExtractionState,
-        canUndo = canUndoBackground,
-        canRedo = canRedoBackground,
-        enabled = enabled,
-        // 160일차: 견본을 연달아 눌러 비교할 때 자기 저장 상태로 견본집이 잠기지 않게(57일차 같은 이유).
-        colorPickerEnabled = colorPickerEnabled,
-        onPreviewColor = viewModel::previewBackgroundColor,
-        onCommitColor = viewModel::commitBackgroundColor,
-        onCancelPreview = viewModel::cancelBackgroundPreview,
-        onExtractPhotoColors = viewModel::extractBackgroundColorsFromPhoto,
-        onUndo = viewModel::undoBackgroundChange,
-        onRedo = viewModel::redoBackgroundChange,
-        onSelectPattern = { pattern ->
-            viewModel.updateBackgroundPattern(pattern.name)
-        },
-        onPreviewDensityPercent = { percent ->
-            viewModel.previewBackgroundPatternDensity(percent / 100f)
-        },
-        onCommitDensityPercent = { percent ->
-            viewModel.commitBackgroundPatternDensity(percent / 100f)
-        },
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        selectedPatternKey = postcard.backgroundPattern,
-        handDrawnPatterns = handDrawnPatterns,
-        stashedHandDrawnHashes = handDrawnStash.newestFirst.map { it.hash },
-        handDrawnNotice = handDrawnNotice,
-        onOpenHandDrawnPattern = onOpenHandDrawnPattern,
-        onUseStashedHandDrawn = viewModel::useStashedHandDrawnPattern,
-        onRemoveStashedHandDrawn = onAskRemoveStashedPattern,
-        onRetryStashHandDrawn = viewModel::retryStashHandDrawnPattern,
-        onDismissHandDrawnNotice = viewModel::dismissHandDrawnNotice
-    )
-            }
-            }
+        horizontalAlignment =
+            Alignment.CenterHorizontally
+    ) {
+        Column(
+            modifier =
+                Modifier.fillMaxWidth(0.92f)
+        ) {
+            BackgroundWorkspacePanel(
+                displayColorArgb =
+                    backgroundPreview?.colorArgb ?: postcard.backgroundColorArgb,
+                confirmedColorArgb = postcard.backgroundColorArgb,
+                selectedPattern = selectedPattern,
+                displayDensity =
+                    backgroundPreview?.density ?: postcard.backgroundPatternDensity,
+                postcardPreviewWidthPx = postcardPreviewWidthPx,
+                photoColorExtractionState = photoColorExtractionState,
+                canUndo = canUndoBackground,
+                canRedo = canRedoBackground,
+                enabled = enabled,
+                // 160일차: 견본을 연달아 눌러 비교할 때 자기 저장 상태로 견본집이 잠기지 않게(57일차 같은 이유).
+                colorPickerEnabled = colorPickerEnabled,
+                onPreviewColor = viewModel::previewBackgroundColor,
+                onCommitColor = viewModel::commitBackgroundColor,
+                onCancelPreview = viewModel::cancelBackgroundPreview,
+                onExtractPhotoColors = viewModel::extractBackgroundColorsFromPhoto,
+                onUndo = viewModel::undoBackgroundChange,
+                onRedo = viewModel::redoBackgroundChange,
+                onSelectPattern = { pattern ->
+                    viewModel.updateBackgroundPattern(pattern.name)
+                },
+                onPreviewDensityPercent = { percent ->
+                    viewModel.previewBackgroundPatternDensity(percent / 100f)
+                },
+                onCommitDensityPercent = { percent ->
+                    viewModel.commitBackgroundPatternDensity(percent / 100f)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                selectedPatternKey = postcard.backgroundPattern,
+                handDrawnPatterns = handDrawnPatterns,
+                stashedHandDrawnHashes = handDrawnStash.newestFirst.map { it.hash },
+                handDrawnNotice = handDrawnNotice,
+                onOpenHandDrawnPattern = onOpenHandDrawnPattern,
+                onUseStashedHandDrawn = viewModel::useStashedHandDrawnPattern,
+                onRemoveStashedHandDrawn = onAskRemoveStashedPattern,
+                onRetryStashHandDrawn = viewModel::retryStashHandDrawnPattern,
+                onDismissHandDrawnNotice = viewModel::dismissHandDrawnNotice
+            )
+        }
+    }
 }
