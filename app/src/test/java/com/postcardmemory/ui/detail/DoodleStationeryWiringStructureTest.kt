@@ -66,7 +66,8 @@ class DoodleStationeryWiringStructureTest {
         assertTrue(detail.contains("inkColorArgb = doodleColorArgb"))
         assertTrue(detail.contains("pickToolHintVisible = doodleTool == null"))
         // 155일차: 마스킹테이프 선택줄은 TapeWorkspaceDock으로 바뀌었다. 156일차: 배경은 한 화면으로 합쳐 도크가 없어져 사진·스티커 2곳.
-        assertEquals("사진 탭의 공용 선택줄은 1곳", 1, Regex("""EditorSubcategoryNavBar\(""").findAll(detail).count())
+        // 171일차: 사진 탭도 사진첩 한 장으로 합쳐 공용 선택줄이 없다.
+        assertEquals("사진 탭의 공용 선택줄은 없음", 0, Regex("""EditorSubcategoryNavBar\(""").findAll(detail).count())
         assertEquals("스티커 작업 공간은 1곳", 1, Regex("""StickerWorkspace\(""").findAll(detail).count())
         assertEquals("테이프 도크 1곳", 1, Regex("""TapeWorkspaceDock\(""").findAll(detail).count())
     }

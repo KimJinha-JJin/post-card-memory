@@ -1,5 +1,12 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 171일차 절
 
+## 171일차 추가 — 사진 탭 사진첩 (2026-12-24)
+
+- 최종 JVM XML **1739/1739**, **202 suites**, 실패·오류·skip 0(직전 대비 +7). src/test 1614건/182파일 유지, src/testDebug 118→125건. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
+- 신규 `ui/detail/PhotoAlbumPanelComposeTest` 7건(Robolectric 실제 그리기): 384×750·360×640dp에서 도구가 엽서 아래 자리에 들어가고 누르는 칸이 44dp 이상, 색인 선택과 비활성, 글자 1.3·2배에서 이름이 칸 안에 있음(2배는 말줄임), 견본이 엽서 값을 따르고 블러는 무시, 끄는 동안 견본 유지, 종이의 결정성과 이음매, 쪽 윤곽. 검토용 그림은 `app/build/reports/photo-album-day171/`.
+- 수정(건수 동일): `EditorSubcategoryNavBarStructureTest`·`DoodleStationeryWiringStructureTest`(사진 탭이 공용 선택줄 대신 사진첩을 씀), `DecorationDieLineRenderTest`(라벨의 최종 재질을 기다린 뒤 비교, 기준 유지).
+- 보호 밖: 실제 폰의 질감과 손맛, 엽서 끌기·확대와의 실제 연결, 첫 진입 시간, TalkBack.
+
 ## 171일차 — 스티커 작업대 그림 교체와 자동 선택 수정 (2026-12-24)
 
 - 최종 JVM XML **1732/1732**, **201 suites**, 실패·오류·skip 0(170일차 대비 +4). src/test 1614건/182파일 무변경, src/testDebug 114→118건. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -14,12 +15,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.components.EditorSlider
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GraphiteAccent
+import com.postcardmemory.ui.theme.NeutralLight
 import kotlin.math.roundToInt
 
 /**
@@ -52,7 +56,12 @@ internal fun EditorPercentSlider(
     enabled: Boolean,
     onPreviewPercentChanged: (Int) -> Unit,
     onPercentConfirmed: (Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    inactiveTrackColor: Color = NeutralLight,
+    /** 이름 옆의 짧은 설명. 좁아지면 줄여서 한 줄을 지킨다. */
+    note: String? = null,
+    /** 사진첩처럼 자리가 정해진 곳에서 슬라이더 위아래 여백만 줄인다. */
+    compact: Boolean = false
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var draggingPercent by remember { mutableIntStateOf(percent) }
@@ -69,8 +78,20 @@ internal fun EditorPercentSlider(
                 color = BrutalBlack,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f)
+                modifier = if (note == null) Modifier.weight(1f) else Modifier
             )
+
+            if (note != null) {
+                Text(
+                    text = note,
+                    color = GraphiteAccent,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)
+                )
+            }
 
             Text(
                 text = "$shownPercent%",
@@ -80,9 +101,11 @@ internal fun EditorPercentSlider(
             )
         }
 
-        Spacer(
-            modifier = Modifier.height(4.dp)
-        )
+        if (!compact) {
+            Spacer(
+                modifier = Modifier.height(4.dp)
+            )
+        }
 
         EditorSlider(
             value = shownPercent.toFloat(),
@@ -110,7 +133,10 @@ internal fun EditorPercentSlider(
             steps =
                 ((maxPercent - minPercent) / 5) - 1,
             enabled = enabled,
-            modifier = Modifier.fillMaxWidth()
+            inactiveTrackColor = inactiveTrackColor,
+            modifier = Modifier
+                .fillMaxWidth()
+                .then(if (compact) Modifier.height(36.dp) else Modifier)
         )
     }
 }
