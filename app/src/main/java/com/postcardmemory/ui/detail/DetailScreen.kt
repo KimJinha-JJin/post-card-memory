@@ -2167,6 +2167,19 @@ fun DetailScreen(
         }
     }
 
+    // 스티커 탭 밖에서는 선택을 남기지 않는다. 떠날 때 풀고, 편집 초안이 되살린 지난 선택도
+    // 여기서 풀어 탭을 열자마자 고른 적 없는 스티커가 선택돼 보이지 않게 한다.
+    LaunchedEffect(
+        customizationPagerState.currentPage,
+        selectedStickerId,
+        selectedTextStickerId,
+        selectedLabelStickerId
+    ) {
+        if (customizationPagerState.currentPage != STICKER_TAB_PAGE_INDEX) {
+            clearWorkspaceSelection()
+        }
+    }
+
     // 다른 제작 종류나 탭으로 바뀌면 조준만 접는다.
     LaunchedEffect(
         customizationPagerState.currentPage,

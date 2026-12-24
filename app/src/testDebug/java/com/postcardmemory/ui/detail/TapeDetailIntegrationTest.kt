@@ -155,6 +155,21 @@ class TapeDetailIntegrationTest {
         click("복제");await("복제"){vm.photoMaskingTapes.value.size==2}
         click("삭제");await("삭제"){vm.photoMaskingTapes.value.size==1}
     }
+    /** 171일차: 스티커 탭을 떠나면 선택이 풀리고, 다른 탭에 있을 때 되살아난 선택도 남지 않는다. 스티커 자체는 그대로다. */
+    @Test fun stickerSelection_doesNotSurviveOutsideTheStickerTab()=screen {
+        val text=TextStickerItem(text="오늘",outlineColorArgb=0xFFFFCCDDL)
+        vm.setTextStickers(listOf(text))
+        click("스티커 편집");await("스티커 탭"){nodes().any {description(it)=="사진 만들기"}}
+        vm.setSelectedTextStickerId(text.id);repeat(5){tick()}
+        assertEquals("탭 안에서는 선택 유지",text.id,vm.selectedTextStickerId.value)
+        click("테이프 편집");await("탭을 떠나면 선택 해제"){vm.selectedTextStickerId.value==null}
+        // 편집 초안을 되살릴 때처럼 다른 탭에서 선택이 들어오는 경우
+        vm.setSelectedTextStickerId(text.id);await("밖에서 들어온 선택 해제"){vm.selectedTextStickerId.value==null}
+        click("스티커 편집");await("다시 스티커 탭"){nodes().any {description(it)=="사진 만들기"}}
+        repeat(5){tick()}
+        assertEquals(null,vm.selectedTextStickerId.value)
+        assertEquals(listOf(text.id),vm.textStickers.value.map {it.id})
+    }
     /** 159일차: 두 색 독립, 완성 창 왕복에도 초안 유지, 확정 전 저장 0회. 160일차: 색 견본집 열기·고르기·처음 색·자유색 취소/적용(정확한 HEX). */
     @Test fun tapeDesignColorsAndEditAgainKeepDraftWithoutSaving()=screen {
         fun ui()=dialog()
