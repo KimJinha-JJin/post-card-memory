@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,9 +12,7 @@ class EditorBottomTabBarStructureTest {
     private val componentText by lazy { readStructureTestSource(listOf(
         "src/main/java/com/postcardmemory/ui/detail/EditorBottomTabBar.kt",
         "app/src/main/java/com/postcardmemory/ui/detail/EditorBottomTabBar.kt")) }
-    private val detailScreenText by lazy { readStructureTestSource(listOf(
-        "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-        "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt")) }
+    private val detailScreenText by lazy { readEditorScreenSource() }
 
     @Test
     fun componentFile_declaresOneTopBarWithPlainStateAndCallback() {
@@ -58,17 +57,19 @@ class EditorBottomTabBarStructureTest {
         }
         assertFalse(detailScreenText.contains("EditorBottomTabBar("))
         assertTrue(start > detailScreenText.indexOf("HorizontalDivider(color = SurfaceGray"))
-        assertTrue(start < detailScreenText.indexOf(".align(Alignment.BottomCenter)", start))
+        val dock = detailScreenText.indexOf("EditorBottomDock(", start)
+        assertTrue("상단 기능줄 뒤에 하단 작업대를 그린다", start < dock)
+        assertTrue(detailScreenText.substring(detailScreenText.indexOf("fun BoxScope.EditorBottomDock(")).contains(".align(Alignment.BottomCenter)"))
     }
 
     @Test
     fun layout_usesMeasuredChromeAndKeepsPostcardSizeAndSystemInsets() {
         assertTrue(detailScreenText.contains("editorTopHeightPx = it.size.height"))
-        assertTrue(detailScreenText.contains("editorDockHeightPx = it.size.height"))
+        assertTrue(detailScreenText.contains("onHeightChanged(it.size.height)") && detailScreenText.contains("onHeightChanged = { editorDockHeightPx = it }"))
         // 156일차: 기능바 아래 간격 7→4dp(선택 라벨 하강 4dp + 그림자 약 2.1dp를 피하는 최소값).
         assertTrue(detailScreenText.contains("editorTopHeightPx.toDp() } + 4.dp"))
         assertFalse(detailScreenText.contains("editorTopHeightPx.toDp() } + 7.dp"))
-        assertTrue(detailScreenText.contains(".padding(top = with(LocalDensity.current) { editorTopHeightPx.toDp() })"))
+        assertTrue(detailScreenText.contains(".padding(top = with(LocalDensity.current) { topHeightPx.toDp() })") && detailScreenText.contains("topHeightPx = editorTopHeightPx"))
         assertTrue(detailScreenText.contains("val postcardPreviewWidthFraction = 0.8f"))
         assertTrue(detailScreenText.contains("horizontal = 20.dp"))
         assertTrue(detailScreenText.contains(".navigationBarsPadding()"))

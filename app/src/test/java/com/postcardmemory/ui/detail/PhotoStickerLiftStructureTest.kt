@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import java.io.File
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -66,7 +67,7 @@ class PhotoStickerLiftStructureTest {
 
     @Test
     fun detailScreen_wiresLiftAroundExistingStickerBox() {
-        val detail = read("ui/detail/DetailScreen.kt")
+        val detail = readEditorScreenSource()
         assertTrue(detail.contains(".photoStickerLiftTransform(stickerLift)"))
         assertTrue(detail.contains("trackPhotoStickerLift(stickerLift)"))
         assertTrue(detail.contains("PhotoStickerLiftShadow("))

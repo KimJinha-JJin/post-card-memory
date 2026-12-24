@@ -1,5 +1,12 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 171일차 절
 
+## 171일차 추가 — DetailScreen 2차 책임 분리 (2026-12-24)
+
+- 최종 JVM XML **1731/1731**, **203 suites**, 실패·오류·skip 0(직전 대비 +8). src/test 1595건/181파일 유지, src/testDebug 128→136건, 20→21파일(공통 틀 `DetailScreenIntegrationHarness`는 시험이 없는 도우미). instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
+- 신규 `ui/detail/DetailScreenWorkspaceIntegrationTest` 8건(Robolectric 실제 `DetailScreen`·ViewModel, DAO만 Fake): 텍스트·라벨·사진 스티커의 통에 담기 → 꺼내기 → 조준 → 붙이기 → 실행 취소·다시 실행, 도장 선택·위치 되돌리기·편집·삭제·개수 한도, 낙서·테이프 작업대가 자기 탭에서만 뜨는지, 사진·배경 탭의 변경과 실행 취소, 한 번만 알리는 결과가 상태를 비우는지, 봉인 엽서에 편집 화면이 뜨지 않는지. 장면 기록은 1차와 같은 곳에 남고 기준 그림과 자동 대조하지는 않는다.
+- 수정(건수·보호 의도 동일): `DetailScreen.kt`를 읽던 구조 시험들이 `readEditorScreenSource()`로 나뉜 파일까지 함께 읽는다. 부정 검사와 호출 횟수 검사가 코드 이동으로 헐거워지지 않게 하려는 것이다. `DoodleStationeryWiring`·`EditorBottomTabBar`·`EditorSubcategoryNavBar`·`StickerStashWiring`·`BackgroundColorPickerEnabled` 구조 시험은 새 연결값도 함께 확인한다.
+- 보호 밖: 실제 폰의 손끝 조작감·진동·애니메이션 매끄러움, 큰 글꼴, TalkBack.
+
 ## 171일차 추가 — DetailScreen 1차 책임 분리 (2026-12-24)
 
 - 최종 JVM XML **1723/1723**, **202 suites**, 실패·오류·skip 0(직전 대비 +6). src/test 1595건/181파일 유지, src/testDebug 122→128건, 19→20파일. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.

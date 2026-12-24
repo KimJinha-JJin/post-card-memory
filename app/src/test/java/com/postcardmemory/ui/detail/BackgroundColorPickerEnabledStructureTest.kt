@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -18,12 +19,7 @@ import org.junit.Test
 class BackgroundColorPickerEnabledStructureTest {
 
     private val detailScreenText: String by lazy {
-        readStructureTestSource(
-            listOf(
-                "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-                "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
-            )
-        )
+        readEditorScreenSource()
     }
 
     @Test
@@ -70,7 +66,12 @@ class BackgroundColorPickerEnabledStructureTest {
         val callArgs = detailScreenText.substring(callIndex, callArgsEnd)
         assertTrue(
             "배경 색 견본집은 backgroundColorPickerEnabled를 써야 함",
-            callArgs.contains("colorPickerEnabled = backgroundColorPickerEnabled")
+            callArgs.contains("colorPickerEnabled = colorPickerEnabled")
+        )
+        val tabCall = detailScreenText.substring(detailScreenText.indexOf("BackgroundTabContent("), detailScreenText.indexOf("onOpenHandDrawnPattern"))
+        assertTrue(
+            "배경 탭에는 전용 활성값을 넘겨야 함",
+            tabCall.contains("colorPickerEnabled = backgroundColorPickerEnabled")
         )
 
         val panelText = readStructureTestSource(

@@ -1,6 +1,7 @@
 package com.postcardmemory.ui.detail
 
 import com.postcardmemory.testsupport.extractBalancedCall
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,7 +19,7 @@ class PostcardFrontExportRoutingStructureTest {
             .replace("\r\n", "\n")
 
     private val detailScreen by lazy {
-        source("com/postcardmemory/ui/detail/DetailScreen.kt")
+        readEditorScreenSource()
     }
     private val viewModel by lazy {
         source("com/postcardmemory/ui/detail/DetailViewModel.kt")

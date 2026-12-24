@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -24,7 +25,7 @@ class DecorationLiftStructureTest {
     }
 
     private val liftSource by lazy { read("ui/detail/DecorationLiftFeel.kt") }
-    private val detail by lazy { read("ui/detail/DetailScreen.kt") }
+    private val detail by lazy { readEditorScreenSource() }
 
     private fun section(source: String, startMarker: String, endMarker: String): String {
         val start = source.indexOf(startMarker)

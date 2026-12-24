@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -14,12 +15,7 @@ import org.junit.Test
 class DoodleStationeryWiringStructureTest {
 
     private val detail: String by lazy {
-        readStructureTestSource(
-            listOf(
-                "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-                "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
-            )
-        )
+        readEditorScreenSource()
     }
 
     private val tray: String by lazy {
@@ -62,7 +58,7 @@ class DoodleStationeryWiringStructureTest {
 
     @Test
     fun tray_isWiredWithToggleAndInkAndHint() {
-        assertTrue(detail.contains("doodleTool = nextDoodleToolSelection(doodleTool, tool)"))
+        assertTrue(detail.contains("onDoodleToolChange(nextDoodleToolSelection(doodleTool, tool))") && detail.contains("onDoodleToolChange = { doodleTool = it }"))
         assertTrue(detail.contains("inkColorArgb = doodleColorArgb"))
         assertTrue(detail.contains("pickToolHintVisible = doodleTool == null"))
         // 155일차: 마스킹테이프 선택줄은 TapeWorkspaceDock으로 바뀌었다. 156일차: 배경은 한 화면으로 합쳐 도크가 없어져 사진·스티커 2곳.

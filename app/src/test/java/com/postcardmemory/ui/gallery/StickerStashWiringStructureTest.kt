@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.gallery
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,7 +18,7 @@ class StickerStashWiringStructureTest {
 
     private val drawer by lazy { source("ui/gallery/VisitCalendarDrawer.kt") }
     private val pouch by lazy { source("ui/gallery/StickerStashPouch.kt") }
-    private val detail by lazy { source("ui/detail/DetailScreen.kt") }
+    private val detail by lazy { readEditorScreenSource() }
     private val viewModel by lazy { source("ui/detail/DetailViewModel.kt") }
 
     @Test
@@ -70,11 +71,12 @@ class StickerStashWiringStructureTest {
         assertTrue(viewModel.contains("_stickerStashMessages.trySend("))
         val stash = viewModel.substring(viewModel.indexOf("fun stashPhotoSticker("), viewModel.indexOf("private fun stashExtensionFor("))
         assertFalse(stash.contains("_textScaleSaveErrors"))
-        val host = detail.indexOf("hostState = stickerStashSnackbarHostState")
+        val host = detail.indexOf("hostState = stashHostState")
         assertTrue(host >= 0)
         val hostCall = detail.substring(host, detail.indexOf(")\n", detail.indexOf(".padding(bottom", host)) + 1)
         assertTrue(hostCall.contains(".align(Alignment.BottomCenter)"))
-        assertTrue(hostCall.contains("editorDockHeightPx.toDp()"))
+        assertTrue(detail.contains("stashHostState = stickerStashSnackbarHostState") && detail.contains("dockHeightPx = editorDockHeightPx"))
+        assertTrue(hostCall.contains("dockHeightPx.toDp()"))
     }
 
     @Test
@@ -102,7 +104,11 @@ class StickerStashWiringStructureTest {
     fun placedStashedSticker_getsItsShapeAtContact() {
         val start = detail.indexOf("PhotoStickerSweepAttachOverlay(")
         val body = detail.substring(start, detail.indexOf("onFinished", start))
-        assertTrue(body.contains("pendingStashedStickerShape?.applyTo(placed) ?: placed"))
+        assertTrue("닿는 순간 한 번만 꺼내 알린다", body.contains("takeContactPlacement(") && body.contains("onAttached(newSticker,"))
+        val call = detail.indexOf("PhotoStickerAttachHand(")
+        val shape = detail.indexOf("pendingStashedStickerShape?.applyTo(placed) ?: placed", call)
+        val placed = detail.indexOf("viewModel.addPlacedPhotoSticker(newSticker)", call)
+        assertTrue("엽서에 더하기 전에 통에 담았던 모양을 입힌다", call >= 0 && shape in call until placed)
     }
 
     @Test

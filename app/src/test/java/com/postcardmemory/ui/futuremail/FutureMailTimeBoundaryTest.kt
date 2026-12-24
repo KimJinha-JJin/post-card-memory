@@ -2,6 +2,7 @@ package com.postcardmemory.ui.futuremail
 
 import com.postcardmemory.data.FUTURE_MAIL_STATE_SENT
 import com.postcardmemory.data.Postcard
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -141,7 +142,7 @@ class FutureMailTimeBoundaryTest {
 
     @Test
     fun theSealedDetailScreenRebindsItsNowWhenTheDateChanges() {
-        val detail = source("ui/detail/DetailScreen.kt")
+        val detail = readEditorScreenSource()
 
         assertTrue(detail.contains("val now = remember(today) { System.currentTimeMillis() }"))
         assertFalse(detail.contains("val now = remember { System.currentTimeMillis() }"))
