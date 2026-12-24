@@ -5,8 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * HSV drag 중 매 입력마다 새 Room 쓰기가 줄지어 쌓이지 않도록
- * updateBackgroundColor가 이전 저장 Job을 취소한 뒤 최신 Job을 보관하는지
+ * 배경을 연달아 바꿀 때 새 Room 쓰기가 줄지어 쌓이지 않도록 배경의 유일한 저장 경로
+ * launchBackgroundSave가 이전 저장 Job을 취소한 뒤 최신 Job을 보관하는지
  * 고정한다. 실제 값의 경합 안전성은 BackgroundColorSaveRaceTest가 맡는다.
  */
 class BackgroundColorSaveJobStructureTest {
@@ -23,17 +23,17 @@ class BackgroundColorSaveJobStructureTest {
     }
 
     @Test
-    fun updateBackgroundColor_cancelsPreviousJobBeforeLaunchingLatest() {
+    fun launchBackgroundSave_cancelsPreviousJobBeforeLaunchingLatest() {
         val functionStart =
-            viewModelText.indexOf("fun updateBackgroundColor(")
-        assertTrue("updateBackgroundColor를 찾지 못함", functionStart >= 0)
+            viewModelText.indexOf("private fun launchBackgroundSave(")
+        assertTrue("launchBackgroundSave를 찾지 못함", functionStart >= 0)
 
         val functionEnd =
             viewModelText.indexOf(
                 "\n    fun extractBackgroundColorsFromPhoto()",
                 functionStart
             )
-        assertTrue("updateBackgroundColor 끝을 찾지 못함", functionEnd > functionStart)
+        assertTrue("launchBackgroundSave 끝을 찾지 못함", functionEnd > functionStart)
 
         val functionBody =
             viewModelText.substring(functionStart, functionEnd)

@@ -286,11 +286,11 @@ fun TextStickerPickerPanel(
 }
 
 /**
- * 62일차: 프리셋 스와치를 없애고 기존 배경색 편집에서 쓰던
- * PostcardCustomColorPicker(hue/채도-명도)를 바로 펼쳐서 보여준다. 글자색·
+ * 62일차: 프리셋 스와치를 없애고 배경색 편집과 같은
+ * 공통 색 선택기(160일차부터 색 견본집)를 보여준다. 글자색·
  * 테두리색 두 곳에서 동일한 구조를 쓰므로 하나로 묶는다.
  *
- * PostcardCustomColorPicker 자신이 selectedColorArgb를 그대로 받아 "선택한
+ * 색 선택기 자신이 selectedColorArgb를 그대로 받아 "선택한
  * 색상" 표시에 쓰므로, 프리셋 목록 소속 여부와 무관하게 현재 색이 항상
  * 정확히 표시된다.
  */
@@ -438,7 +438,7 @@ private fun TextStickerAddDialog(
  * (labelStickerTextColorArgbFor)으로 테두리색의 밝기에서 자동으로 정해진다.
  * 색상 선택 UI는 기존 하단 Property가 쓰던 TextStickerColorPickerSection을
  * 그대로 재사용하되, 값의 출처만 ViewModel에서 이 Dialog의 local state로
- * 바꿨다 — PostcardCustomColorPicker는 selectedColorArgb/onColorSelected만
+ * 바꿨다 — 색 선택기는 selectedColorArgb/onColorSelected만
  * 지키면 되는 controlled component라 그대로 동작한다.
  */
 @Composable

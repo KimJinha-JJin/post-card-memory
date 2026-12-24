@@ -107,9 +107,7 @@ class BackgroundPatternFlatBoxRemovalStructureTest {
         )
         assertFalse(
             "배경 패널에 연속 색 바를 다시 펼치면 안 됨",
-            Regex("""(?<!fun )BackgroundColorGradientBar\(""").containsMatchIn(
-                panelText.substring(0, panelText.indexOf("internal fun BackgroundColorGradientBar("))
-            )
+            panelText.contains("BackgroundColorGradientBar(")
         )
     }
 }

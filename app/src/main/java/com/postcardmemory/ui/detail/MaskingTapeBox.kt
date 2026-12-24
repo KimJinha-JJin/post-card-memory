@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.draw.drawWithCache
 import com.postcardmemory.ui.theme.InkPrimary
 
 /** A1 정적 상자. 선택/스크롤 위치는 입력값뿐이며 사용·보관·제스처 동작을 노출하지 않는다. */

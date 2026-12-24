@@ -40,7 +40,7 @@ class MaskingTapeCreationGrammarStructureTest {
         assertTrue(panelText.contains("사진으로 제작"))
     }
     @Test fun presetSelectionDoesNotUsePlacedThumbnailRow() {
-        val body=panelText.substringBefore("private fun MaskingTapePresetCreateDialog(")
+        val body=panelText.substringBefore("private enum class MaskingTapeCustomColorTarget(")
         assertFalse(body.contains("DecorationPresetTile("))
         assertTrue(body.contains("presetMaskingTapeStyles.map"))
         assertTrue(body.contains("use(MaskingTapeItem(style=presetMaskingTapeStyles[i]))"))
@@ -48,7 +48,7 @@ class MaskingTapeCreationGrammarStructureTest {
     @Test fun emptyBoxIsStillRenderedWithoutInventedAddTile() {
         assertTrue(panelText.contains("InteractiveTapeBox(1,mineDesigns"))
         assertFalse(panelText.contains("EditorEmptyHint("))
-        assertFalse(panelText.substringBefore("private fun MaskingTapePresetCreateDialog(").contains("EditorFlatPresetTile("))
+        assertFalse(panelText.substringBefore("private enum class MaskingTapeCustomColorTarget(").contains("EditorFlatPresetTile("))
     }
     @Test fun customEditorStillHasAllPatternsAndBothColorTargets() {
         assertTrue(panelText.contains("private fun MaskingTapeCustomCreateDialog("))

@@ -502,14 +502,6 @@ internal fun rectStickerGripOffset(
 }
 
 /**
- * 기본 모양 스티커에서 핀셋 끝이 집는 거리: 스티커 중심에서 화면 아래쪽으로.
- * 기본 모양은 둥근 사각 틀이 회전하지 않으므로(틀 clip이 회전 바깥에 걸림)
- * 회전과 무관하게 아래 변의 가운데를 집는다.
- */
-internal fun photoStickerGripDistance(stickerSidePx: Float, gripInsetPx: Float): Float =
-    max(0f, stickerSidePx / 2f - gripInsetPx)
-
-/**
  * 배경제거 그림(width×height)의 불투명 표본점. 붙인 누끼 스티커처럼 정사각형 칸에
  * ContentScale.Fit으로 가운데 놓였을 때의 자리를, 칸 한 변 기준(중심 0, 범위 ±0.5)으로 준다.
  * [grid]×[grid] 격자 칸 가운데만 본다.
@@ -537,36 +529,6 @@ internal fun photoStickerCutoutSilhouette(
         }
     }
     return points
-}
-
-/**
- * 핀셋 끝이 스티커를 집는 자리(스티커 중심 기준 px, 화면 좌표).
- * 누끼면 회전까지 반영한 그림의 가장 아래 불투명 점에서 [gripInsetPx]만큼 위,
- * 표본점이 없거나 기본 모양이면 사각형 아래 변의 가운데.
- */
-internal fun photoStickerGripOffset(
-    cutoutSilhouette: List<Offset>?,
-    stickerSidePx: Float,
-    rotationDegrees: Float,
-    gripInsetPx: Float
-): Offset {
-    if (cutoutSilhouette.isNullOrEmpty()) {
-        return Offset(0f, photoStickerGripDistance(stickerSidePx, gripInsetPx))
-    }
-    val radians = Math.toRadians(rotationDegrees.toDouble())
-    val c = cos(radians).toFloat()
-    val s = sin(radians).toFloat()
-    // graphicsLayer rotationZ와 같은 방향(y 아래, 양수 = 시계방향).
-    val lowest =
-        cutoutSilhouette
-            .map { p ->
-                Offset(
-                    (p.x * c - p.y * s) * stickerSidePx,
-                    (p.x * s + p.y * c) * stickerSidePx
-                )
-            }
-            .maxBy { it.y }
-    return Offset(lowest.x, lowest.y - gripInsetPx)
 }
 
 /**
@@ -721,47 +683,6 @@ private fun PhotoStickerPlacingImage(
             }
             .then(paperModifier ?: Modifier)
     )
-}
-
-/** 사진 스티커용 핀셋 손: 집는 자리를 정하고 들고 갈 그림을 [StickerTweezerHandOverlay]에 넘긴다. */
-@Composable
-internal fun PhotoStickerTweezerHandOverlay(
-    stickerUri: Uri,
-    isBackgroundRemoved: Boolean,
-    cutoutSilhouette: List<Offset>?,
-    stickerCenter: Offset,
-    stickerSide: Dp,
-    stickerRotationDegrees: Float,
-    onContact: () -> Unit,
-    onFinished: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val density = LocalDensity.current
-    val stickerSidePx = with(density) { stickerSide.toPx() }
-    val gripOffset =
-        remember(cutoutSilhouette, stickerSidePx, stickerRotationDegrees, density) {
-            photoStickerGripOffset(
-                cutoutSilhouette = cutoutSilhouette,
-                stickerSidePx = stickerSidePx,
-                rotationDegrees = stickerRotationDegrees,
-                gripInsetPx = with(density) { STICKER_TWEEZER_GRIP_INSET.toPx() }
-            )
-        }
-    StickerTweezerHandOverlay(
-        stickerCenter = stickerCenter,
-        stickerWidth = stickerSide,
-        stickerHeight = stickerSide,
-        gripOffset = gripOffset,
-        onContact = onContact,
-        onFinished = onFinished,
-        modifier = modifier
-    ) {
-        PhotoStickerPlacingImage(
-            uri = stickerUri,
-            isBackgroundRemoved = isBackgroundRemoved,
-            rotationDegrees = stickerRotationDegrees
-        )
-    }
 }
 
 /**

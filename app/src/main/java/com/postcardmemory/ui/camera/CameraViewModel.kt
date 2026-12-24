@@ -391,11 +391,6 @@ class CameraViewModel @Inject constructor(
             _captureState.value
         )
 
-    fun resetState() {
-        _captureState.value =
-            CaptureState.Idle
-    }
-
     override fun onCleared() {
         pendingSourcePath?.let { path ->
             File(path).delete()

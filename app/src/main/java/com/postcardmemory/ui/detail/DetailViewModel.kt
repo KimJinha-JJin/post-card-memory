@@ -448,8 +448,6 @@ class DetailViewModel @Inject constructor(
     // 156일차: 배경 세 값(색·무늬·세기)을 함께 쓰는 유일한 배경 저장 Job(launchBackgroundSave).
     private var backgroundColorSaveJob: Job? = null
     private val backgroundHistory = BackgroundEditHistory()
-    private var backgroundColorDialogSession: BackgroundColorDialogSession? = null
-    private class BackgroundColorDialogSession(var recorded: Boolean = false)
     private var backgroundSaveGeneration = 0L
     /**
      * Room에 실제로 있다고 확인된 배경 값과 그 엽서 id. 불러올 때와 값 하나를 쓸 때마다 갱신한다(저장 실패 복원 기준).
@@ -1440,43 +1438,6 @@ class DetailViewModel @Inject constructor(
     }
 
     /**
-     * importCameraPhotoStickerOriginal과 동일한 정책 — Photo Picker로 고른 사진을 즉시
-     * 앱 소유 파일(masking_tape_photos/<postcardId>/)로 복사한 뒤에만
-     * 조준을 시작한다. Photo Picker가 돌려주는 URI는 persistable
-     * grant를 지원하지 않아 그대로 오래 보관할 수 없기 때문이다. 복사만 하고
-     * 테이프는 만들지 않으므로 undo도 남기지 않는다(붙일 때 [addPlacedMaskingTape]).
-     */
-    fun importMaskingTapePhoto(
-        postcardId: Long,
-        sourceUri: Uri,
-        onImported: (Uri) -> Unit
-    ) {
-        viewModelScope.launch {
-            val photoUri =
-                withContext(Dispatchers.IO) {
-                    try {
-                        MaskingTapePhotoStorage
-                            .copyToMaskingTapePhotoStorage(
-                                context = context,
-                                postcardId = postcardId,
-                                sourceUri = sourceUri
-                            )
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-
-            if (photoUri != null) {
-                onImported(photoUri)
-            } else {
-                _textScaleSaveErrors.trySend(
-                    "마스킹테이프 사진을 저장하지 못했어."
-                )
-            }
-        }
-    }
-
-    /**
      * 손이 테이프를 종이에 댄 순간(또는 조준을 쓸 수 없을 때 바로) 새 테이프를
      * 추가한다. 추가 한 번 = undo 한 건이며, 붙인 테이프를 선택 상태로 둔다.
      */
@@ -1494,7 +1455,7 @@ class DetailViewModel @Inject constructor(
     /**
      * duplicateSticker와 동일한 정책 — 살짝 어긋난 위치(40,40 px)에 같은
      * 디자인의 새 테이프를 추가한다. photoUri는 파일을 복사하지 않고 그대로
-     * 공유한다 — importMaskingTapePhoto()가 이미 앱 소유 파일(masking_tape_photos/)로
+     * 공유한다 — useTapeWithIndependentPhoto() 등이 이미 앱 소유 파일(masking_tape_photos/)로
      * 복사해 둔 뒤라 여러 테이프가 같은 파일을 공유해도 안전하고, 삭제 시
      * deleteMaskingTapePhotoIfUnreferenced()가 참조 여부를 확인한 뒤에만 지운다
      * (사진 스티커의 originalUri 공유와 동일한 이유).
@@ -2578,7 +2539,7 @@ class DetailViewModel @Inject constructor(
      * 뒷면 편지는 타이핑 중 계속 저장을 트리거하므로 updateMessage(다이얼로그
      * "저장" 클릭 시 1회만 호출)와 달리 짧은 시간에 여러 번 겹쳐 호출될 수
      * 있다. Mutex 없이 매번 저장하면 완료 순서가 뒤바뀌어 나중에 입력한
-     * 내용이 먼저 입력한 내용에 덮여 사라질 수 있으므로, updateBackgroundColor와
+     * 내용이 먼저 입력한 내용에 덮여 사라질 수 있으므로, launchBackgroundSave와
      * 동일하게 styleWriteMutex로 직렬화하고 획득 시점에 _postcard.value를
      * 다시 읽어서 쓴다.
      */
@@ -3500,60 +3461,6 @@ class DetailViewModel @Inject constructor(
             }
     }
 
-    /**
-     * 직접 고르기(HSV) 창의 실시간 저장. 기존처럼 바꿀 때마다 저장하고, 창을 한 번 열었다 닫는
-     * 동안의 변경은 되돌리기 기록 하나로 묶는다([beginBackgroundColorDialog]~[endBackgroundColorDialog]).
-     * 창 밖에서 불리면 한 번 = 기록 하나다.
-     */
-    fun updateBackgroundColor(
-        backgroundColorArgb: Long
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val current = currentBackgroundState() ?: return
-        if (backgroundColorArgb == current.colorArgb) return
-        _backgroundPreview.value = null
-        val session = backgroundColorDialogSession
-        val checkpoint: BackgroundEditHistory.Checkpoint?
-        if (session != null) {
-            checkpoint = null
-            if (!session.recorded) {
-                backgroundHistory.record(current)
-                session.recorded = true
-            }
-        } else {
-            checkpoint = backgroundHistory.checkpoint()
-            backgroundHistory.record(current)
-        }
-        _postcard.value =
-            currentPostcard.copy(
-                backgroundColorArgb = backgroundColorArgb
-            )
-        updateBackgroundHistoryAvailability()
-        launchBackgroundSave(
-            postcardId = currentPostcard.id,
-            rollback = checkpoint,
-            errorMessage = "배경색을 저장하지 못했어."
-        )
-    }
-
-    /** 직접 고르기 창을 열 때. 이번 창에서 바뀐 색은 기록 하나로 묶인다. */
-    fun beginBackgroundColorDialog() {
-        _backgroundPreview.value = null
-        backgroundColorDialogSession = BackgroundColorDialogSession()
-    }
-
-    /** 직접 고르기 창을 닫을 때. 결국 처음 색으로 돌아왔다면 빈 기록을 남기지 않는다. */
-    fun endBackgroundColorDialog() {
-        val session = backgroundColorDialogSession ?: return
-        backgroundColorDialogSession = null
-        if (session.recorded) {
-            currentBackgroundState()?.let { backgroundHistory.dropTopIfEquals(it) }
-            updateBackgroundHistoryAvailability()
-        }
-    }
-
     /** 색 바를 끄는 동안 화면에만 보여 준다. Room·되돌리기 기록·내보내기에는 아무것도 남기지 않는다. */
     fun previewBackgroundColor(
         backgroundColorArgb: Long
@@ -3829,7 +3736,6 @@ class DetailViewModel @Inject constructor(
 
     private fun clearBackgroundEditing() {
         backgroundHistory.clear()
-        backgroundColorDialogSession = null
         _backgroundPreview.value = null
         _handDrawnDraft.value = null
         _handDrawnNotice.value = null
@@ -3865,13 +3771,13 @@ class DetailViewModel @Inject constructor(
      * 157일차 I부터 네 칸(색·이미지 경로·무늬·세기)을 UPDATE 한 문장으로 쓰고, 성공하면 [persistedBackground]를
      * 갱신해 "Room에 실제로 있는 값"을 안다. 실패하면
      * (그 사이 더 새 저장이 없을 때만) 화면을 그 값으로 되돌리고, 확정 한 번에 해당하는 기록은
-     * [rollback] 시점으로 되돌린다. 직접 고르기 창처럼 rollback이 없는 저장은 빈 기록만 정리한다.
+     * [rollback] 시점으로 되돌리고, 눌러도 바뀌는 게 없는 빈 기록은 정리한다.
      * updatePostcardBackground는 색과 이미지 경로를 한 쿼리로 함께 UPDATE하므로 경로도 이 순간의
      * 값을 그대로 되쓴다(경로를 고정값으로 넘기면 더 최신 경로를 지울 수 있다).
      */
     private fun launchBackgroundSave(
         postcardId: Long,
-        rollback: BackgroundEditHistory.Checkpoint?,
+        rollback: BackgroundEditHistory.Checkpoint,
         errorMessage: String,
         onResult: ((Boolean?) -> Unit)? = null
     ) {
@@ -3917,12 +3823,8 @@ class DetailViewModel @Inject constructor(
                 // 더 새 배경 저장이 이미 시작됐다면 그 저장이 최신 확정 상태를 쓰므로 여기서는 건드리지 않는다.
                 if (generation == backgroundSaveGeneration && _postcard.value?.id == postcardId) {
                     persistedBackgroundFor(postcardId)?.let { applyBackgroundState(it) }
-                    rollback?.let { backgroundHistory.restore(it) }
-                    currentBackgroundState()?.let { state ->
-                        if (backgroundHistory.dropTopIfEquals(state)) {
-                            backgroundColorDialogSession?.recorded = false
-                        }
-                    }
+                    backgroundHistory.restore(rollback)
+                    currentBackgroundState()?.let { backgroundHistory.dropTopIfEquals(it) }
                     updateBackgroundHistoryAvailability()
                     _backgroundUpdateState.value =
                         BackgroundUpdateState.Error(
@@ -3989,7 +3891,7 @@ class DetailViewModel @Inject constructor(
 
     /**
      * 슬라이더 계열 저장(saveStampPhotoScale 등), 배경색·배경 패턴·폰트·
-     * 레이아웃·날짜 형식 저장(updateBackgroundColor 등), 글귀 저장
+     * 레이아웃·날짜 형식 저장(commitBackgroundColor 등), 글귀 저장
      * (saveMessage), 뒷면 편지 저장(updateBackRecipientModifier,
      * updateBackMessage), 스티커·도장 확정 저장(saveEditsAndClearDraft)은
      * DetailScreen의 controlsEnabled가 확인하는 Saving 상태만으로는 뒤로

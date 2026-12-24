@@ -48,7 +48,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.components.PostcardDateFormat
-import com.postcardmemory.ui.components.SEAL_POSTMARK_DATE_TEXT_RATIO
 import com.postcardmemory.ui.components.SealPreviewContent
 import com.postcardmemory.ui.detail.SealStampHandOverlay
 import com.postcardmemory.ui.detail.SealType
@@ -152,7 +151,7 @@ private const val INTRO_POSTMARK_TILT_DEGREES = -7f
 
 /**
  * 인트로 소인 안 날짜 글자 크기 비율. 엽서 도장의 기본값
- * ([SEAL_POSTMARK_DATE_TEXT_RATIO] = 0.42)은 90dp 도장 기준이라 이 작은
+ * (`SEAL_POSTMARK_DATE_TEXT_RATIO` = 0.42)은 90dp 도장 기준이라 이 작은
  * 소인에서는 날짜가 내부 링을 넘어 잘려 보인다. 기본값은 그대로 두고(이미
  * 저장된 엽서의 소인 모양이 달라지면 안 된다) 인트로에서만 줄여 쓴다.
  */

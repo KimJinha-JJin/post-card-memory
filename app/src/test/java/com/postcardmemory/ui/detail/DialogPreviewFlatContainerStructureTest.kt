@@ -57,9 +57,8 @@ class DialogPreviewFlatContainerStructureTest {
     }
 
     @Test
-    fun maskingTapePresetAndEditPreviews_keepContentWithoutDecorativeBackground() {
+    fun maskingTapeEditPreview_keepsContentWithoutDecorativeBackground() {
         listOf(
-            "MaskingTapePresetCreateDialog",
             "MaskingTapeEditDialog"
         ).forEach { functionName ->
             val prefix = previewPrefix(

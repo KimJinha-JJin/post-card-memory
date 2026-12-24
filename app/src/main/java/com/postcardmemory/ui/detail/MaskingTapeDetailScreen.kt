@@ -18,15 +18,12 @@ import com.postcardmemory.ui.theme.PaperField
 import com.postcardmemory.utils.*
 import kotlinx.coroutines.*
 
-import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,7 +38,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -62,9 +58,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.postcardmemory.ui.components.DecorationPresetTile
 import com.postcardmemory.ui.components.EditorActionDivider
-import com.postcardmemory.ui.components.EditorFlatPresetTile
 import com.postcardmemory.ui.components.EditorQuietHint
 import com.postcardmemory.ui.components.EditorSlider
 import com.postcardmemory.ui.components.EditorTextAction
@@ -73,7 +67,6 @@ import com.postcardmemory.ui.components.MaskingTapeContent
 import com.postcardmemory.ui.fandeck.ColorFanDeckRow
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
-import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.PaperDivider
 import com.postcardmemory.ui.theme.PaperSurface
@@ -304,120 +297,15 @@ internal fun MaskingTapePickerPanel(
     }
 }
 
-/**
- * 기본 디자인 탭의 `+ 추가`가 여는 생성창. 프리셋을 탭하는 것은 아직 선택일
- * 뿐이고(local draft), 실제 테이프는 `저장`을 눌러야 만들어진다 — 취소/Back/
- * 바깥 dismiss로 닫으면 아무것도 생성되지 않는다. 커스텀 생성창과 같은 골격을
- * 써서 두 생성 방식이 같은 문법으로 읽히게 한다. 프리셋 데이터·색상·모양은
- * 그대로 두고 고르는 자리만 옮긴 것이다.
- */
-@Composable
-private fun MaskingTapePresetCreateDialog(
-    enabled: Boolean,
-    onDismiss: () -> Unit,
-    onConfirm: (MaskingTapeStyle) -> Unit
-) {
-    var selectedStyleDraft by remember {
-        mutableStateOf(presetMaskingTapeStyles.first())
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = PaperSurface,
-        titleContentColor = InkPrimary,
-        textContentColor = InkPrimary,
-        shape = RectangleShape,
-        title = {
-            Text(
-                text = "기본 디자인으로 만들기",
-                color = InkPrimary,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-        },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState())
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 20.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    MaskingTapeContent(
-                        style = selectedStyleDraft,
-                        modifier = Modifier.size(width = 160.dp, height = 40.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Text(
-                    text = "디자인",
-                    color = BrutalBlack,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.Top
-                ) {
-                    presetMaskingTapeStyles.forEach { style ->
-                        DecorationPresetTile(
-                            onClick = { selectedStyleDraft = style },
-                            enabled = enabled,
-                            backgroundColor = Color.Transparent,
-                            label = style.label,
-                            selected = style == selectedStyleDraft
-                        ) {
-                            MaskingTapeContent(
-                                style = style,
-                                modifier = Modifier.size(width = 64.dp, height = 26.dp)
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(selectedStyleDraft) }
-            ) {
-                Text(
-                    text = "저장",
-                    color = SunsetGold,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(
-                    text = "취소",
-                    color = InkSecondary,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-    )
-}
-
-/** 직접 디자인에서 고르는 두 색과 각 색 바의 정지점(배경 12색·낙서 9색 그대로). */
+/** 직접 디자인에서 고르는 두 색과 각 견본집의 기본색(배경 12색·낙서 9색 그대로). */
 private enum class MaskingTapeCustomColorTarget(val label: String, val stops: List<Long>) {
     BASE("바탕색", BACKGROUND_GRADIENT_STOPS),
     PATTERN("무늬색", DOODLE_INK_GRADIENT_STOPS)
 }
 
 /**
- * 커스텀 탭의 `+ 추가`가 여는 생성창. 배경 커스텀 색상 편집
- * (PostcardCustomColorPicker)과 같은 방식으로 베이스·패턴 색상을 자유롭게
+ * 커스텀 탭의 `+ 추가`가 여는 생성창. 배경색과 같은 공통 색
+ * 견본집으로 베이스·패턴 색상을 자유롭게
  * 고르고, 무늬 종류를 선택해 새 마스킹테이프를 만든다. 사용자에게 opacity
  * 조절은 제공하지 않는다(고정 alpha 정책 유지).
  *

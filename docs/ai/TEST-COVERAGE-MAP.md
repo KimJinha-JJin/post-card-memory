@@ -1,5 +1,17 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 171일차 절
 
+## 171일차 추가 — 퇴역 코드 전용 테스트 정리 (2026-12-24)
+
+- 최종 JVM XML **1717/1717**, **201 suites**, 실패·오류·skip 0(직전 대비 -25). src/test 1617→1595건, 183→181파일. src/testDebug 125→122건, 19파일 유지. instrumentation 21건/8파일 유지·미실행(컴파일만). Room 20 유지.
+- 지운 25건은 모두 앱이 더는 부르지 않는 코드만 검사했다.
+  - `PostcardCustomColorPickerTest` 7건, `PostcardCustomColorPickerEnabledStructureTest` 3건: 160일차에 색 견본집으로 바뀐 HSV 색 선택기. 두 파일을 지웠다.
+  - `BackgroundEditingTest` 6건: 배경 색 바의 위치·보간·자석·이웃 색 계산. 기존 12색 값과 순서, 되돌리기 기록 검사는 남겼고 12색을 테스트 안에 직접 적어 옛 목록 없이도 지킨다.
+  - `DoodleInkGradientBarTest` 3건: 낙서 잉크 바의 위치와 색 계산. 잉크톤 값·순서와 견본집 연결 검사는 남겼다.
+  - `PhotoStickerPlaceSessionTest` 3건: 166일차에 손으로 쓸어 붙이기로 바뀐 사진 스티커 전용 핀셋이 집는 자리.
+  - `BackgroundEditViewModelTest` 3건: 옛 색 창을 여닫는 동안의 기록 묶기. 저장 실패 복원, 되돌리기·다시하기 실패, 빠른 연속 저장 검사는 남아 있다.
+- 고친 테스트(보호 의도 동일): `BackgroundColorSaveJobStructureTest`는 실제 저장 경로 `launchBackgroundSave`를 직접 본다. `MaskingTapeCreationGrammarStructureTest`·`DialogPreviewFlatContainerStructureTest`·`RectangularDialogDay148StructureTest`·`BackgroundPatternFlatBoxRemovalStructureTest`는 지운 함수를 기준점이나 대상에서 뺐다. instrumentation `PostcardBackgroundColorSaveRaceTest`는 현재 경로 `commitBackgroundColor`를 부른다(컴파일만).
+- 보호 밖: 없어진 화면 말고는 달라진 보호 범위가 없다. 실제 화면은 사용자 실기기 QA로 확인했다.
+
 ## 171일차 추가 — UI 디자인 일관성 정비 (2026-12-24)
 
 - 최종 JVM XML **1742/1742**, **203 suites**, 실패·오류·skip 0(직전 대비 +3). src/test 1614→1617건, 182→183파일. src/testDebug 125건 유지. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
@@ -700,7 +712,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 - **현재 믿어도 되는 것:** 검사한 꾸미기 데이터와 기하 계산의 경계 조건, 한 번의 도장 찍기 상태에서 최종 도장이 중복 생성되지 않고 조준 속성이 저장 가능한 `PostcardSealItem`으로 이어지는 규칙. 85일차 사진 스티커 오림: 스타일 필드가 없거나 알 수 없는 값·깨진 seed는 예외 없이 DEFAULT/미지정으로 읽힘, 같은 seed는 같은 모양, 가위 오림·찢은 종이의 실제 출력은 golden 값으로 고정(바뀌면 기존 스티커 모양 변경), 외곽이 스티커 박스 안에 머물고 사진을 침범하지 않음, 폴라로이드 하단 여백, 찢김의 돌기 억제와 흰 단면 띠 최소 폭, 잡지 망점 강도 상한과 가위 오림과의 구분.
 - **아직 믿으면 안 되는 것:** 실제 터치·pinch·회전, 신문지 손이 목표점에 닿는 화면 결과·animation timing·haptic, 실제 undo 한 건 연결, 사진 URI 영속성, 실제 배경제거 결과. 사진 스티커 오림의 `PhotoStickerItem` 직렬화 왕복·복제 시 style/seed 유지·누끼 중 스타일 보존은 Uri 때문에 JVM에서 만들 수 없어 instrumentation 7건으로 작성했지만 아직 실행하지 않았어. 스타일 변경의 undo/redo는 기존 스냅샷 경로(`recordStickerSnapshotForUndo`)를 그대로 쓰며 전용 자동 테스트는 없고 사용자 실기기 QA로 확인했어.
 - **하단 세부 선택줄(101일차):** 사진·배경·스티커·테이프·낙서 다섯 탭의 `EditorSubcategoryNavBar`는 종이 띠 라벨(`PaperLabelSubcategoryNavRow`)로 그려. 구조 테스트가 다섯 호출부 위치, 단색 채움·둥근 선택 상자 부재, 최소 44dp 터치 영역, 선택 시 월 라벨과 같은 바랜 갈색 필터(102일차, 이전 코랄)·미선택 연회색 필터, 펜 고리 부재를 고정하고, 순수 계산 테스트가 띠가 칸 안·터치 영역보다 낮게 놓이는지와 빠끔 얼굴이 띠 폭 안·선택줄 위 여백 안에서 앞발만 띠 가장자리에 걸치는지, 얼굴이 줄당 하나이고 선택 칸에서 시작하는지, 건너가기 높이가 출발·도착에서 0이고 가운데가 가장 높으며 가는 방향으로 기울었다 똑바로 서는지를 검사해. 실제 그림(색감·찌그러짐·얼굴 크기)과 애니메이션 속도·느낌, 탭 반응은 자동 검증하지 않아 실기기 QA로 확인해.
-- **상위 기능줄(102일차):** `EditorBottomTabBar`의 7개 기능 그림은 잡지 오림 PNG(`drawable-nodpi/editor_cutout_*.png`)야. 구조 테스트가 기능명 순서·오림 삽화 순서 일치·Material 아이콘 부재·칸 전체 접근성 설명·단일 호출부의 pager 상태·콜백 전달을 고정해. 그림 크기(투명 여백 자동 제거 후 공통 상자에 비율 맞춤)·색감·세트감·선택 표시와 하단 메뉴 바닥 종이 질감 이음새는 자동 검증하지 않고 실기기 QA로 확인했어.
+- **상위 기능줄(102일차):** `EditorBottomTabBar`의 7개 기능 그림은 잡지 오림 PNG(`drawable-nodpi/editor_cutout_*.png`)야. (154일차에 글자를 적은 천 라벨로 바뀌었고 171일차에 PNG를 앱에서 뺐어. 이 항목은 당시 기록이야.) 구조 테스트가 기능명 순서·오림 삽화 순서 일치·Material 아이콘 부재·칸 전체 접근성 설명·단일 호출부의 pager 상태·콜백 전달을 고정해. 그림 크기(투명 여백 자동 제거 후 공통 상자에 비율 맞춤)·색감·세트감·선택 표시와 하단 메뉴 바닥 종이 질감 이음새는 자동 검증하지 않고 실기기 QA로 확인했어.
 - **스티커 통(110일차):** 엽서와 독립된 사진 스티커 보관함(`utils/StickerStashStorage.kt`, `filesDir/sticker_stash/`). `StickerStashStorageTest` 13건이 TemporaryFolder 실제 파일 입출력으로 검사해: 담은 조각이 목록을 새로 읽어도 원본·누끼·오림 스타일·seed·뒤집기와 함께 돌아옴, 최근 순 정렬, **원본 엽서를 production `cleanupPostcardOwnedAssets`로 지워도 통의 복사본 유지**, **통에서 빼도 엽서 원본 파일 유지**, 목록 쓰기 실패·원본 읽기 실패(권한 소실 예외 포함)·빈 파일·그림 판독 실패·누끼 복사 실패 때 목록 변화와 남는 조각 파일이 0, 같은 그림·같은 모양 중복 거절, 60개 상한, 빼기의 목록 쓰기 실패 시 항목·파일 유지, 경로 모양 id 거절, 파일이 사라진 항목은 숨기되 해석 못 한 줄은 보존, 위험한 확장자는 `.jpg`로 대체. 목록 쓰기 실패 정리와 빼기 순서를 지운 변형에서 2건 실제 실패 확인 후 해시 일치 원복. `PhotoStickerPlaceSessionStashTest` 7건은 미리 만든 누끼로 조준을 시작하면 배경제거 요청 없이 켜고 끄기만 되고, 붙이면 누끼가 그대로 들어가며, 취소·교체·손 연출 중 거절 때 원본과 누끼 복사본을 둘 다 정리 대상으로 돌려주는지 검사해(누끼 전달을 지운 변형에서 4건 실패 확인 후 원복). `StickerStashWiringStructureTest` 11건은 소스 구조로 사이드바 뒤로가기 순서(보관함 → 달력 → 닫기), 다시 열면 달력부터·목록 재읽기, 보관함 동안 보던 월 보존(`SaveableStateProvider`), 사이드바가 열려 있고 움직임 끄기가 아닐 때만 파우치 애니메이션·graphicsLayer 안에서만 읽기, 파우치 종이를 크기가 정해질 때 한 번만 비트맵으로 굽기(실기기 QA의 사이드바 버벅임 수정), 통 알림이 엽서 위가 아니라 하단 메뉴 위에 뜨기, 빼기 확인 다이얼로그, 에디터 4번째 칸과 사진 칸 전환 뒤 꺼내기, 핀셋 접촉 때 오림 모양 입히기, 꺼내기가 엽서 소유 경로로만 복사하고 통 파일을 지우지 않음, 엽서 삭제·고아 진단·디렉터리 계약이 통 폴더를 모름을 고정해. **보호하지 않는 것:** DetailViewModel의 실제 담기·꺼내기 실행(Uri·ContentResolver라 JVM 불가), 실제 SAF 권한, 파우치·보관함 화면 모습·흔들림 느낌·작은 화면 스크롤, 실제 핀셋 붙이기 뒤 이동·회전·크기 조절, 재사용 엽서 삭제 — 실기기 QA 대상이야. 파우치·보관함 종이는 임시 코드 그림이라 최종 자산 교체 때 다시 확인해야 해.
 - **공유·파일 내보내기 앞면 조립(123일차):** `PostcardFrontOverlaysAssemblyTest`(입력값)·`PostcardFrontRenderLifecycleTest`(생성·출력·해제 순서)·`PostcardFrontExportRoutingStructureTest`(연결 구조)가 보호해. 실제 픽셀과 파일 결과는 자동 검증하지 않아.
 - **되돌리기 기록(122일차):** 도장·텍스트 스티커·마스킹테이프·라벨 스티커·낙서의 기록 규칙은 `DecorationEditHistoryTest`가 직접 실행해 검사하고, `DecorationKindHistoryBehaviorTest`(replica 중심)와 `DecorationEditHistoryWiringStructureTest`(구조)가 ViewModel 연결을 간접 보호해. 실제 버튼·제스처와 연결된 실행은 자동 검증하지 않아. 사진 스티커 기록과 사진 위치·크기 기록은 이 클래스를 쓰지 않아.
