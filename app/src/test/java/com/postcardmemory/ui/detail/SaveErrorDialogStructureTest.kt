@@ -1,6 +1,7 @@
 package com.postcardmemory.ui.detail
 
 import com.postcardmemory.testsupport.extractBalancedCall
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -104,12 +105,7 @@ class SaveErrorDialogStructureTest {
     }
 
     private val detailScreenCall: String by lazy {
-        val text = readStructureTestSource(
-            listOf(
-                "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-                "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
-            )
-        )
+        val text = readEditorScreenSource()
         assertEquals("결과 창 묶음 호출은 한 곳", 1, Regex("""\bEditorSaveResultDialogs\(""").findAll(text).count())
         extractBalancedCall(text, text.indexOf("EditorSaveResultDialogs("))
     }

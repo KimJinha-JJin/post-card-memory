@@ -1,6 +1,6 @@
 package com.postcardmemory.ui.detail
 
-import com.postcardmemory.testsupport.readStructureTestSource
+import com.postcardmemory.testsupport.readEditorScreenSource
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -14,12 +14,7 @@ class HandDrawnPatternPreviewWiringStructureTest {
 
     @Test
     fun postcardPreviewReceivesTheStoredPatternValue() {
-        val source = readStructureTestSource(
-            listOf(
-                "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-                "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
-            )
-        )
+        val source = readEditorScreenSource()
         val call = Regex("""(?<!fun )PostcardPreviewContent\(\s*imagePath = pc\.imagePath""").find(source)
         assertTrue("엽서 미리보기 호출부를 찾지 못함", call != null)
         val arguments = source.substring(call!!.range.first).substringBefore("photoMaskingTapes.forEach")

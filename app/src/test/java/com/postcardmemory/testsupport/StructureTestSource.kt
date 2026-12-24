@@ -38,6 +38,22 @@ fun readStructureTestSource(candidates: List<String>): String {
     return file.readText()
 }
 
+/** 171일차 2차 분리로 DetailScreen에서 나온 파일들. 편집 화면의 배선이 여기로 나뉘어 있다. */
+private val EDITOR_SCREEN_PARTS = listOf(
+    "EditorBottomDock.kt",
+    "EditorResultEffects.kt"
+)
+
+/**
+ * 편집 화면 배선 전체: DetailScreen.kt 뒤에 [EDITOR_SCREEN_PARTS]를 차례로 이어 붙인다. "편집 화면 어디에도
+ * 없어야 한다"·"딱 몇 곳이어야 한다"는 확인이, 코드가 나뉜 파일로 옮겨 갔다는 이유로 헐거워지지 않게 한다.
+ */
+fun readEditorScreenSource(): String =
+    (listOf("DetailScreen.kt") + EDITOR_SCREEN_PARTS).joinToString("\n") { name ->
+        val path = "src/main/java/com/postcardmemory/ui/detail/$name"
+        readStructureTestSource(listOf(path, "app/$path"))
+    }
+
 /**
  * 호출 시작 위치(식별자 첫 글자)부터 여는 괄호와 짝이 맞는 닫는 괄호까지 잘라낸다.
  * 여러 구조 테스트가 같은 구현을 각자 복사해 두던 것을 107일차에 여기로 모았다.

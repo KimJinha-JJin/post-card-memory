@@ -3,6 +3,7 @@ package com.postcardmemory.ui.detail
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Matrix
 import com.postcardmemory.testsupport.extractBalancedCall
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
@@ -29,12 +30,7 @@ class PostcardFlipFoldTest {
     }
 
     private val detailScreenText: String by lazy {
-        readStructureTestSource(
-            listOf(
-                "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-                "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
-            )
-        )
+        readEditorScreenSource()
     }
 
     private val topActionBarText: String by lazy {

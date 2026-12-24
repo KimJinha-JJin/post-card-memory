@@ -51,7 +51,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -102,7 +101,6 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -2258,55 +2256,16 @@ fun DetailScreen(
         return
     }
 
-    LaunchedEffect(deleteState) {
-        when (val currentDeleteState = deleteState) {
-            is PostcardDeleteState.Deleted -> {
-                onNavigateBack()
-            }
-
-            is PostcardDeleteState.Error -> {
-                Toast.makeText(
-                    context,
-                    currentDeleteState.message,
-                    Toast.LENGTH_SHORT
-                ).show()
-                viewModel.acknowledgeDeleteError()
-            }
-
-            else -> Unit
-        }
-    }
-
-    LaunchedEffect(futureMailSendState) {
-        when (val currentFutureMailSendState = futureMailSendState) {
-            is FutureMailSendState.Sent -> {
-                onNavigateBack()
-            }
-
-            is FutureMailSendState.Error -> {
-                Toast.makeText(
-                    context,
-                    currentFutureMailSendState.message,
-                    Toast.LENGTH_SHORT
-                ).show()
-                viewModel.acknowledgeFutureMailSendError()
-            }
-
-            else -> Unit
-        }
-    }
-
-    LaunchedEffect(backgroundUpdateState) {
-        if (backgroundUpdateState is BackgroundUpdateState.Success) {
-            viewModel.resetBackgroundUpdateState()
-        }
-    }
-
-    LaunchedEffect(layoutUpdateState) {
-        if (layoutUpdateState is LayoutUpdateState.Success) {
-            viewModel.resetLayoutUpdateState()
-        }
-    }
+    EditorResultEffects(
+        viewModel = viewModel,
+        deleteState = deleteState,
+        futureMailSendState = futureMailSendState,
+        backgroundUpdateState = backgroundUpdateState,
+        layoutUpdateState = layoutUpdateState,
+        confirmSaveState = confirmSaveState,
+        shareState = shareState,
+        onNavigateBack = onNavigateBack
+    )
 
     LaunchedEffect(
         photoStickers,
@@ -2414,30 +2373,6 @@ fun DetailScreen(
         }
     }
 
-    LaunchedEffect(confirmSaveState) {
-        when (confirmSaveState) {
-            is ConfirmSaveState.Saved -> {
-                Toast.makeText(
-                    context,
-                    "꾸미기를 저장했어!",
-                    Toast.LENGTH_SHORT
-                ).show()
-                viewModel.acknowledgeConfirmSaveResult()
-            }
-
-            is ConfirmSaveState.Failed -> {
-                Toast.makeText(
-                    context,
-                    "꾸미기를 저장하지 못했어. 다시 시도해줘.",
-                    Toast.LENGTH_SHORT
-                ).show()
-                viewModel.acknowledgeConfirmSaveResult()
-            }
-
-            else -> Unit
-        }
-    }
-
     val isRemovingBackground =
         stickerBackgroundRemovalState is StickerBackgroundRemovalState.Removing
 
@@ -2525,18 +2460,6 @@ fun DetailScreen(
 
         onDispose {
             lifecycleOwner.lifecycle.removeObserver(observer)
-        }
-    }
-
-    LaunchedEffect(shareState) {
-        val currentShareState = shareState
-        if (currentShareState is ShareState.Error) {
-            Toast.makeText(
-                context,
-                currentShareState.message,
-                Toast.LENGTH_SHORT
-            ).show()
-            viewModel.resetShareState()
         }
     }
 
@@ -6054,56 +5977,24 @@ fun DetailScreen(
         )
 
         if (postcard != null) {
-            // 102일차: 하단 편집 메뉴 바닥에도 엽서 바깥과 같은 종이를 깐다. 무늬 기준점을 화면
-            // 종이와 맞춰(이 영역의 위치만큼 옮김) 경계에서 섬유가 끊겨 보이지 않게 한다.
-            var editorDockOffsetInRoot by remember { mutableStateOf(Offset.Zero) }
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .onGloballyPositioned {
-                        editorDockOffsetInRoot = it.positionInParent()
-                        editorDockHeightPx = it.size.height
-                    }
-                    .editorPaperBackground(editorPaperTile) { editorDockOffsetInRoot }
-                    .navigationBarsPadding()
-                    .padding(top = 4.dp, bottom = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {
-                        TapeWorkspaceDock(tapeWorkspace,controlsEnabled && !maskingTapePlaceSession.isAiming && !maskingTapePlaceSession.isPlacing)
-                    } else if (customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX) {
-                        DoodleStationeryTray(
-                            selectedTool = doodleTool,
-                            inkColorArgb = doodleColorArgb,
-                            onToolTapped = { tool ->
-                                doodleTool = nextDoodleToolSelection(doodleTool, tool)
-                            },
-                            enabled = controlsEnabled
-                        )
-                    }
-                }
-            }
+            EditorBottomDock(
+                paperTile = editorPaperTile,
+                currentPage = customizationPagerState.currentPage,
+                enabled = controlsEnabled,
+                tapeWorkspace = tapeWorkspace,
+                tapePlaceSession = maskingTapePlaceSession,
+                doodleTool = doodleTool,
+                doodleColorArgb = doodleColorArgb,
+                onDoodleToolChange = { doodleTool = it },
+                onHeightChanged = { editorDockHeightPx = it }
+            )
         }
 
-        // 행동바와 기능줄을 가리지 않도록 실측한 상단 전체 영역 아래에 띄운다.
-        // 알림창 색(종이 배경·잉크 글자·금갈색 버튼)은 테마의 inverse 색이 정한다.
-        SnackbarHost(
+        EditorSnackbars(
             hostState = detailSnackbarHostState,
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .padding(top = with(LocalDensity.current) { editorTopHeightPx.toDp() })
-        )
-
-        SnackbarHost(
-            hostState = stickerStashSnackbarHostState,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = with(LocalDensity.current) { editorDockHeightPx.toDp() })
+            stashHostState = stickerStashSnackbarHostState,
+            topHeightPx = editorTopHeightPx,
+            dockHeightPx = editorDockHeightPx
         )
 
         TapePullOverlay(tapeWorkspace,detailRootPositionInRoot,Modifier.navigationBarsPadding())
@@ -6314,7 +6205,7 @@ private val EDITOR_PAPER_TILE_SIZE = 360.dp
  * 종이 기준점에서 떨어진 거리로, 그만큼 무늬를 거꾸로 옮겨 두 영역의 섬유가 이어지게 한다.
  * 그리기 단계에서만 읽으므로 위치가 바뀌어도 다시 그리기만 한다.
  */
-private fun Modifier.editorPaperBackground(
+internal fun Modifier.editorPaperBackground(
     tile: ImageBitmap,
     patternOrigin: () -> Offset = { Offset.Zero }
 ): Modifier =

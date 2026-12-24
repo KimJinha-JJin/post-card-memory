@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -59,7 +60,7 @@ class RectangularDialogDay148StructureTest {
         assertFalse("도장 팝업이 다시 생기면 안 됨", seal.contains("Dialog("))
         assertFalse(seal.contains("RoundedCornerShape"))
 
-        val detail = read("ui/detail/DetailScreen.kt")
+        val detail = readEditorScreenSource()
         assertSquare(
             "글귀 작성 창 종이·입력칸·버튼 2개",
             slice(read("ui/detail/LetterWriteDialog.kt"), "internal fun LetterWriteFrame("),
@@ -113,7 +114,7 @@ class RectangularDialogDay148StructureTest {
     /** 엽서에 붙는 기본 사진 스티커는 저장·내보내기 모양과 같아야 하므로 둥근 모서리를 유지한다. */
     @Test
     fun day170_attachedPhotoStickerKeepsRoundedCorner() {
-        assertTrue(read("ui/detail/DetailScreen.kt").contains(".clip(RoundedCornerShape(16.dp))"))
+        assertTrue(readEditorScreenSource().contains(".clip(RoundedCornerShape(16.dp))"))
         assertTrue(read("ui/detail/PhotoStickerPlaceInteraction.kt").contains("Modifier.clip(RoundedCornerShape(16.dp))"))
     }
 }

@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import com.postcardmemory.utils.DoodleStrokeWidth
 import com.postcardmemory.utils.DoodleTool
@@ -64,12 +65,7 @@ class DoodleWidthPreviewTest {
         assertTrue(panel.contains("DoodleStrokeWidth.entries.forEach"))
         assertFalse("슬라이더 제거", panel.contains("EditorSlider("))
         assertTrue("접근성 이름·선택", panel.contains("contentDescription = doodleWidthDescription(width)") && panel.contains("selected = isWidthSelected"))
-        val detail = readStructureTestSource(
-            listOf(
-                "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-                "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
-            )
-        )
+        val detail = readEditorScreenSource()
         assertTrue(detail.contains("previewTool = doodleTool") && detail.contains("postcardWidthPx = postcardPreviewSize.width"))
     }
 }

@@ -1,6 +1,7 @@
 package com.postcardmemory.ui.detail
 
 import com.postcardmemory.data.Postcard
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import com.postcardmemory.utils.PostcardDeletionResult
 import com.postcardmemory.utils.PostcardDraftStorage
@@ -715,12 +716,7 @@ class DraftDeletionGateTest {
     @Test
     fun structure_systemBack_isIgnoredWhileDeleting() {
         val screenText =
-            readStructureTestSource(
-                listOf(
-                    "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-                    "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
-                )
-            )
+            readEditorScreenSource()
         val start = screenText.indexOf("val navigateBackAfterPendingStyleSaves: () -> Unit = {")
         val guard = screenText.indexOf("if (deleteState !is PostcardDeleteState.Deleting)", start)
         val exit = screenText.indexOf("exitScope.launch", start)

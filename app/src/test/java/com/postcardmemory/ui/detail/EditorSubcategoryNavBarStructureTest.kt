@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.readEditorScreenSource
 import com.postcardmemory.testsupport.readStructureTestSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,12 +22,7 @@ import org.junit.Test
 class EditorSubcategoryNavBarStructureTest {
 
     private val detailScreenText: String by lazy {
-        readStructureTestSource(
-            listOf(
-                "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-                "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
-            )
-        )
+        readEditorScreenSource()
     }
 
     private val bottomTabBarText: String by lazy {
@@ -57,11 +53,11 @@ class EditorSubcategoryNavBarStructureTest {
 
         assertFalse(
             "156일차: 배경 탭은 색상/패턴 세부 탭 도크가 없어야 함",
-            detailScreenText.contains("} else if (customizationPagerState.currentPage == BACKGROUND_TAB_PAGE_INDEX) {")
+            Regex("""else if \((customizationPagerState\.)?currentPage == BACKGROUND_TAB_PAGE_INDEX\)""").containsMatchIn(detailScreenText)
         )
 
         assertEquals(1, Regex("""StickerWorkspace\(""").findAll(detailScreenText).count())
-        assertFalse(detailScreenText.contains("} else if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {"))
+        assertFalse(Regex("""else if \((customizationPagerState\.)?currentPage == STICKER_TAB_PAGE_INDEX\)""").containsMatchIn(detailScreenText))
         val workspaceCall = detailScreenText.indexOf("StickerWorkspace(")
         assertTrue(workspaceCall >= 0)
         assertTrue(detailScreenText.substring(workspaceCall).contains("onMake ="))
@@ -76,7 +72,7 @@ class EditorSubcategoryNavBarStructureTest {
         assertTrue(
             "TapeWorkspaceDock 호출은 MASKING_TAPE_TAB_PAGE_INDEX 조건 안에 있어야 함",
             beforeMaskingTape.trimEnd().endsWith(
-                "if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {"
+                "if (currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {"
             )
         )
 
@@ -95,8 +91,14 @@ class EditorSubcategoryNavBarStructureTest {
         assertTrue(
             "낙서 작업대 호출은 DOODLE_TAB_PAGE_INDEX 조건 안에 있어야 함",
             beforeDoodle.trimEnd().endsWith(
-                "} else if (customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX) {"
+                "} else if (currentPage == DOODLE_TAB_PAGE_INDEX) {"
             )
+        )
+
+        assertTrue(
+            "하단 작업대에는 지금 보고 있는 탭을 넘겨야 함",
+            detailScreenText.substring(detailScreenText.indexOf("EditorBottomDock("))
+                .contains("currentPage = customizationPagerState.currentPage")
         )
 
         val topCallIndex = detailScreenText.indexOf("EditorTopTabBar(")
