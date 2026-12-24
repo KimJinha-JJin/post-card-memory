@@ -1,5 +1,12 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 171일차 절
 
+## 171일차 추가 — DetailScreen 1차 책임 분리 (2026-12-24)
+
+- 최종 JVM XML **1723/1723**, **202 suites**, 실패·오류·skip 0(직전 대비 +6). src/test 1595건/181파일 유지, src/testDebug 122→128건, 19→20파일. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
+- 신규 `ui/detail/DetailScreenChromeIntegrationTest` 6건(Robolectric 실제 `DetailScreen`·ViewModel, DAO만 Fake): 일곱 탭과 앞뒤 뒤집기, 저장 진행 표시, 더보기 메뉴, 미래 우체통 창의 취소·확인, 삭제 확인, 저장 결과 창이 자기 상태만 되돌리는지, 보관 무늬 빼기 확인, 공유 창과 파일 없음 처리. 장면별 그림과 접근성 정보는 `app/build/reports/detail-chrome/`에 남아 전후 비교에 쓴다. 기준 그림과 자동으로 대조하지는 않는다.
+- 수정(건수·보호 의도 동일): `EditorTopBarIconsTest`·`PostcardFlipFoldTest`·`PostcardFrontExportRoutingStructureTest`·`RectangularDialogDay148StructureTest`·`SaveErrorDialogStructureTest`·`SaveResultDialogColorStructureTest`·`SharePreviewBottomSheetStructureTest`. 옮긴 UI는 새 파일에서, 상태와 실행 연결은 `DetailScreen` 호출부에서 본다.
+- 보호 밖: 실제 폰의 조작감, 다른 앱으로 실제 보내기, 미래 우체통 실제 저장, 큰 글꼴, TalkBack.
+
 ## 171일차 추가 — 퇴역 코드 전용 테스트 정리 (2026-12-24)
 
 - 최종 JVM XML **1717/1717**, **201 suites**, 실패·오류·skip 0(직전 대비 -25). src/test 1617→1595건, 183→181파일. src/testDebug 125→122건, 19파일 유지. instrumentation 21건/8파일 유지·미실행(컴파일만). Room 20 유지.
