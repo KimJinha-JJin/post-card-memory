@@ -27,11 +27,14 @@ data class TextStickerItem(
  * text 자체에는 개행을 허용하지 않는다(입력 UI에서 막는다) — 줄 단위로
  * 읽는 저장 파일 형식과 충돌하지 않기 위함이며, 문자열 내용을 임의로
  * 정리하는 것과는 다르다.
+ *
+ * 172일차: 탭과 캐리지 리턴은 이 형식의 칸·줄 구분자라 그대로 쓰면 다시 열 때
+ * 스티커가 통째로 버려진다. 쓰기 직전에 [singleLineForStorage]로 막는다.
  */
 fun TextStickerItem.serialize(): String =
     listOf(
         id,
-        text,
+        text.singleLineForStorage(),
         offset?.x?.toString() ?: "~",
         offset?.y?.toString() ?: "~",
         scale.toString(),
@@ -65,3 +68,13 @@ fun deserializeTextStickerItem(
         )
     }.getOrNull()
 }
+
+/**
+ * 글자·라벨 스티커는 한 줄이다. 탭은 공백으로 바꿔 받고, 줄바꿈이 섞인 입력은 예전처럼 받지 않는다(null).
+ * `\r`도 저장 파일에서 줄바꿈으로 읽히므로 `\n`과 똑같이 다룬다.
+ */
+internal fun acceptStickerText(input: String, maxLength: Int): String? =
+    input.replace('\t', ' ').takeIf { it.length <= maxLength && '\n' !in it && '\r' !in it }
+
+/** 입력을 거치지 않고 들어온 문구(옛 임시 저장 등)가 저장 파일의 칸과 줄을 깨지 않게 한다. */
+internal fun String.singleLineForStorage(): String = replace('\t', ' ').replace('\r', ' ')

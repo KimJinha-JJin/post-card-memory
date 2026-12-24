@@ -418,13 +418,7 @@ private fun LabelStickerCreateDialog(
                 OutlinedTextField(
                     value = textDraft,
                     onValueChange = { newValue ->
-                        if (
-                            newValue.length <= LABEL_STICKER_MAX_LENGTH &&
-                            !newValue.contains('\n') &&
-                            !newValue.contains('\t')
-                        ) {
-                            textDraft = newValue
-                        }
+                        acceptStickerText(newValue, LABEL_STICKER_MAX_LENGTH)?.let { textDraft = it }
                     },
                     placeholder = {
                         Text("SUMMER")
@@ -556,13 +550,7 @@ private fun LabelStickerEditDialog(
                 OutlinedTextField(
                     value = textDraft,
                     onValueChange = { newValue ->
-                        if (
-                            newValue.length <= LABEL_STICKER_MAX_LENGTH &&
-                            !newValue.contains('\n') &&
-                            !newValue.contains('\t')
-                        ) {
-                            textDraft = newValue
-                        }
+                        acceptStickerText(newValue, LABEL_STICKER_MAX_LENGTH)?.let { textDraft = it }
                     },
                     placeholder = {
                         Text("SUMMER")
