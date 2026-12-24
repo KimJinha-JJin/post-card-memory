@@ -54,7 +54,6 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.io.FileOutputStream
-import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -319,6 +318,13 @@ class DetailViewModel @Inject constructor(
     @param:ExitSaveScope private val exitSaveScope: CoroutineScope
 ) : ViewModel() {
 
+    /** 장식 확정 파일과 누끼 파일을 읽고 준비하는 담당. 상태는 갖지 않는다(ConfirmedDecorationFiles). */
+    private val decorationFiles =
+        ConfirmedDecorationFiles(
+            filesDir = { context.filesDir },
+            cacheDir = { context.cacheDir }
+        )
+
     private val _postcard =
         MutableStateFlow<Postcard?>(null)
 
@@ -424,7 +430,6 @@ class DetailViewModel @Inject constructor(
 
     val stickerStashMessages: Flow<String> =
         _stickerStashMessages.receiveAsFlow()
-
 
 
     // 사진 조정 종류마다 마지막 저장 하나. 같은 종류의 새 저장이 이전 저장을 취소한다(savePhotoAdjustment).
@@ -599,12 +604,12 @@ class DetailViewModel @Inject constructor(
         clearMaskingTapeHistory()
 
         viewModelScope.launch(Dispatchers.IO) {
-            val confirmedStickers = readConfirmedStickerState(postcardId)
-            val confirmedSeals = readConfirmedSealState(postcardId)
-            val confirmedDoodles = readConfirmedDoodleState(postcardId)
-            val confirmedTextStickers = readConfirmedTextStickerState(postcardId)
-            val confirmedMaskingTapes = readConfirmedMaskingTapeState(postcardId)
-            val confirmedLabelStickers = readConfirmedLabelStickerState(postcardId)
+            val confirmedStickers = decorationFiles.readStickers(postcardId)
+            val confirmedSeals = decorationFiles.read(DecorationStateFile.SEAL, postcardId, ::deserializePostcardSealItem)
+            val confirmedDoodles = decorationFiles.read(DecorationStateFile.DOODLE, postcardId, ::deserializeDoodleStroke)
+            val confirmedTextStickers = decorationFiles.read(DecorationStateFile.TEXT_STICKER, postcardId, ::deserializeTextStickerItem)
+            val confirmedMaskingTapes = decorationFiles.read(DecorationStateFile.MASKING_TAPE, postcardId, ::deserializeMaskingTapeItem)
+            val confirmedLabelStickers = decorationFiles.read(DecorationStateFile.LABEL_STICKER, postcardId, ::deserializeLabelStickerItem)
 
             // 120일차: 화면에 스티커를 올리기 전에 확정 기준선부터 채운다. 그래야 화면에 보인
             // 확정 스티커를 지울 때 정리 판정(isStickerFileStillReferenced)이 늘 그 확정
@@ -806,43 +811,6 @@ class DetailViewModel @Inject constructor(
     }
 
     /**
-     * 초안을 저장하기 전에 배경제거된 스티커의 누끼 파일을 캐시에서
-     * draft_sticker_bgs/<postcardId>/로 승격한다. onCleared()가 화면
-     * 이탈 시 cacheDir/photo_stickers를 정리하므로, 이 승격이 없으면
-     * 완료 버튼을 누르지 않고 나간 초안이 참조하는 누끼 파일이 다음 진입
-     * 전에 사라질 수 있다. 승격에 실패한 스티커가 하나라도 있으면 null을
-     * 반환해 이번 초안 저장 전체를 실패로 처리하고, 이미 저장된 초안은
-     * 손상시키지 않는다.
-     */
-    private fun promoteDraftStickerBackgrounds(
-        postcardId: Long,
-        stickers: List<PhotoStickerItem>
-    ): List<PhotoStickerItem>? {
-        val draftPersistDir =
-            PostcardDraftStorage.draftStickerBackgroundDir(context, postcardId)
-
-        if (
-            !draftPersistDir.exists() &&
-            !draftPersistDir.mkdirs()
-        ) {
-            return null
-        }
-
-        val promoted = mutableListOf<PhotoStickerItem>()
-        for (sticker in stickers) {
-            val persisted =
-                persistStickerBackground(
-                    sticker = sticker,
-                    // undo/redo 스택이 아직 캐시 경로를 참조 중일 수 있으니
-                    // 초안 자동저장에서는 캐시 원본을 지우지 않는다(이 함수는 지우지 않음).
-                    persistDir = draftPersistDir
-                ) ?: return null
-            promoted.add(persisted)
-        }
-        return promoted
-    }
-
-    /**
      * 119일차: 초안 승격으로 화면 상태가 draft_sticker_bgs/ 사본을 가리키게 되면, 그 전의
      * cache/photo_stickers/ 누끼는 화면에서 빠진다. 다만 undo/redo가 아직 가리킬 수 있어
      * 여기서는 기억만 하고, 완료 저장 성공 시 정리 후보로 넘긴다(saveEditsAndClearDraft).
@@ -851,17 +819,9 @@ class DetailViewModel @Inject constructor(
         before: List<PhotoStickerItem>,
         after: List<PhotoStickerItem>
     ) {
-        val stickerCacheDir =
-            File(context.cacheDir, "photo_stickers").canonicalFile
-
-        before.zip(after).forEach { (previous, promoted) ->
-            val source = previous.removedBgUri ?: return@forEach
-            if (source == promoted.removedBgUri) return@forEach
-            val sourceFile = uriToLocalStickerFile(source) ?: return@forEach
-            if (isInsideDirectory(stickerCacheDir, sourceFile.canonicalFile)) {
-                promotedStickerCacheSources.add(source)
-            }
-        }
+        promotedStickerCacheSources.addAll(
+            decorationFiles.releasedCacheSources(before = before, after = after)
+        )
     }
 
     private suspend fun persistDraftNow() {
@@ -905,7 +865,7 @@ class DetailViewModel @Inject constructor(
                 }
 
                 val promoted =
-                    promoteDraftStickerBackgrounds(
+                    decorationFiles.promoteDraftStickers(
                         postcardId = postcardId,
                         stickers = snapshotStickers
                     ) ?: return@writeUnlessClosed false
@@ -1002,18 +962,28 @@ class DetailViewModel @Inject constructor(
             var stagedStickers: StagedStickerSave? = null
             val allStaged =
                 try {
-                    stagedStickers = persistStickerEditState(postcardId, transaction)
+                    stagedStickers = decorationFiles.stageStickers(postcardId, _photoStickers.value, transaction)
                     val stickersSaved = stagedStickers != null
                     val sealsSaved =
-                        stickersSaved && persistSealEditState(postcardId, transaction)
+                        stickersSaved && decorationFiles.stage(
+                            DecorationStateFile.SEAL, postcardId, _photoSeals.value, transaction
+                        ) { it.serialize() }
                     val doodlesSaved =
-                        sealsSaved && persistDoodleEditState(postcardId, transaction)
+                        sealsSaved && decorationFiles.stage(
+                            DecorationStateFile.DOODLE, postcardId, _doodleStrokes.value, transaction
+                        ) { it.serializeDoodleStroke() }
                     val textStickersSaved =
-                        doodlesSaved && persistTextStickerEditState(postcardId, transaction)
+                        doodlesSaved && decorationFiles.stage(
+                            DecorationStateFile.TEXT_STICKER, postcardId, _textStickers.value, transaction
+                        ) { it.serialize() }
                     val maskingTapesSaved =
-                        textStickersSaved && persistMaskingTapeEditState(postcardId, transaction)
+                        textStickersSaved && decorationFiles.stage(
+                            DecorationStateFile.MASKING_TAPE, postcardId, _photoMaskingTapes.value, transaction
+                        ) { it.serialize() }
                     val labelStickersSaved =
-                        maskingTapesSaved && persistLabelStickerEditState(postcardId, transaction)
+                        maskingTapesSaved && decorationFiles.stage(
+                            DecorationStateFile.LABEL_STICKER, postcardId, _labelStickers.value, transaction
+                        ) { it.serialize() }
                     shouldConfirmSaveSucceed(
                         stickersSaved = stickersSaved,
                         sealsSaved = sealsSaved,
@@ -1177,106 +1147,6 @@ class DetailViewModel @Inject constructor(
         _selectedStickerId.value = id
     }
 
-    /**
-     * 121일차: 완료 저장에서 준비까지 끝난 스티커 목록(확정 누끼 경로로 바뀐 상태)과, 교체가
-     * 성공하면 더 이상 화면이 가리키지 않게 될 캐시 누끼. 교체 성공 전에는 화면에도 캐시에도
-     * 반영하지 않는다.
-     */
-    private class StagedStickerSave(
-        val stickers: List<PhotoStickerItem>,
-        val releasedCacheSources: List<Uri>
-    )
-
-    /**
-     * 스티커 확정 상태를 [transaction]에 준비한다. 확정 누끼 복사와 상태 파일은 임시 파일로만
-     * 쓰고, 기존 확정 파일·StateFlow·undo/redo·캐시 누끼는 건드리지 않는다. 준비에 실패하면
-     * null을 반환한다(호출자가 [ConfirmedEditTransaction.discard]).
-     */
-    private fun persistStickerEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): StagedStickerSave? {
-        val stickerCacheDir =
-            File(
-                context.cacheDir,
-                "photo_stickers"
-            ).canonicalFile
-        val persistDir =
-            PostcardAssetDirectory.CONFIRMED_STICKER_BACKGROUNDS
-                .directory(context.filesDir, postcardId)
-        if (
-            !persistDir.exists() &&
-            !persistDir.mkdirs()
-        ) {
-            return null
-        }
-
-        val currentStickers = _photoStickers.value
-        val updatedStickers = mutableListOf<PhotoStickerItem>()
-        for (sticker in currentStickers) {
-            val persisted =
-                persistStickerBackground(
-                    sticker = sticker,
-                    persistDir = persistDir,
-                    transaction = transaction
-                ) ?: return null
-            updatedStickers.add(persisted)
-        }
-
-        val stateFile =
-            DecorationStateFile.PHOTO_STICKER.file(context.filesDir, postcardId)
-        val staged =
-            transaction.stageText(
-                targetFile = stateFile,
-                content = updatedStickers.joinToString("\n") {
-                    it.serialize()
-                }
-            )
-
-        if (!staged) {
-            return null
-        }
-
-        val releasedCacheSources =
-            currentStickers.zip(updatedStickers).mapNotNull { (before, after) ->
-                val source = before.removedBgUri ?: return@mapNotNull null
-                if (source == after.removedBgUri) return@mapNotNull null
-                val sourceFile = uriToLocalStickerFile(source) ?: return@mapNotNull null
-                source.takeIf { isInsideDirectory(stickerCacheDir, sourceFile.canonicalFile) }
-            }
-
-        return StagedStickerSave(
-            stickers = updatedStickers,
-            releasedCacheSources = releasedCacheSources
-        )
-    }
-
-    /** 확정 저장된 스티커 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedStickerState(
-        postcardId: Long
-    ): List<PhotoStickerItem> {
-        val file =
-            DecorationStateFile.PHOTO_STICKER.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        val persistDir =
-            PostcardAssetDirectory.CONFIRMED_STICKER_BACKGROUNDS
-                .directory(context.filesDir, postcardId)
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                val item =
-                    deserializePhotoStickerItem(
-                        line
-                    ) ?: return@mapNotNull null
-                restorePersistedStickerBackground(
-                    sticker = item,
-                    persistDir = persistDir
-                )
-            }
-    }
-
     private val _photoSeals =
         MutableStateFlow(listOf<PostcardSealItem>())
 
@@ -1300,37 +1170,6 @@ class DetailViewModel @Inject constructor(
         id: String?
     ) {
         _selectedSealId.value = id
-    }
-
-    /** 도장 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistSealEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.SEAL.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _photoSeals.value.joinToString("\n") {
-                it.serialize()
-            }
-        )
-    }
-
-    /** 확정 저장된 도장 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedSealState(
-        postcardId: Long
-    ): List<PostcardSealItem> {
-        val file =
-            DecorationStateFile.SEAL.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializePostcardSealItem(line)
-            }
     }
 
     // ---- 텍스트 스티커 상태 ----
@@ -1362,37 +1201,6 @@ class DetailViewModel @Inject constructor(
             _selectedLabelStickerId.value = null
         }
         _selectedTextStickerId.value = id
-    }
-
-    /** 텍스트 스티커 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistTextStickerEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.TEXT_STICKER.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _textStickers.value.joinToString("\n") {
-                it.serialize()
-            }
-        )
-    }
-
-    /** 확정 저장된 텍스트 스티커 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedTextStickerState(
-        postcardId: Long
-    ): List<TextStickerItem> {
-        val file =
-            DecorationStateFile.TEXT_STICKER.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializeTextStickerItem(line)
-            }
     }
 
     // ---- 마스킹테이프 상태 ----
@@ -1466,37 +1274,6 @@ class DetailViewModel @Inject constructor(
         scheduleDraftAutosave()
     }
 
-    /** 마스킹테이프 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistMaskingTapeEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.MASKING_TAPE.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _photoMaskingTapes.value.joinToString("\n") {
-                it.serialize()
-            }
-        )
-    }
-
-    /** 확정 저장된 마스킹테이프 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedMaskingTapeState(
-        postcardId: Long
-    ): List<MaskingTapeItem> {
-        val file =
-            DecorationStateFile.MASKING_TAPE.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializeMaskingTapeItem(line)
-            }
-    }
-
     // ---- 라벨 스티커 상태 ----
 
     private val _labelStickers =
@@ -1528,37 +1305,6 @@ class DetailViewModel @Inject constructor(
         _selectedLabelStickerId.value = id
     }
 
-    /** 라벨 스티커 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistLabelStickerEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.LABEL_STICKER.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _labelStickers.value.joinToString("\n") {
-                it.serialize()
-            }
-        )
-    }
-
-    /** 확정 저장된 라벨 스티커 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedLabelStickerState(
-        postcardId: Long
-    ): List<LabelStickerItem> {
-        val file =
-            DecorationStateFile.LABEL_STICKER.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializeLabelStickerItem(line)
-            }
-    }
-
     // ---- 낙서 상태 ----
 
     private val _doodleStrokes =
@@ -1572,37 +1318,6 @@ class DetailViewModel @Inject constructor(
     ) {
         _doodleStrokes.value = strokes
         scheduleDraftAutosave()
-    }
-
-    /** 낙서 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistDoodleEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.DOODLE.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _doodleStrokes.value.joinToString("\n") {
-                it.serializeDoodleStroke()
-            }
-        )
-    }
-
-    /** 확정 저장된 낙서 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedDoodleState(
-        postcardId: Long
-    ): List<DoodleStroke> {
-        val file =
-            DecorationStateFile.DOODLE.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializeDoodleStroke(line)
-            }
     }
 
     private data class SealSnapshot(
@@ -2199,181 +1914,6 @@ class DetailViewModel @Inject constructor(
                 refreshHandDrawnStash()
             }
         }
-    }
-
-    /**
-     * 스티커의 누끼(배경제거) 이미지를 persistDir로 승격한다. 초안 저장
-     * (draft_sticker_bgs/<postcardId>)과 확정 저장(sticker_bgs/<postcardId>)
-     * 양쪽에서 재사용하므로, 원본 위치가 캐시든 다른 영구 디렉터리(예: 초안
-     * 전용 폴더)든 모두 처리할 수 있어야 한다. 승격에 필요한 원본 파일을
-     * 끝내 찾지 못하면 null을 반환해 저장 전체를 실패로 처리하게 한다 —
-     * 이전에는 이 경우 조용히 isBackgroundRemoved=false로 격하시켜 사용자가
-     * 모르는 새 누끼 편집 내용이 사라졌다.
-     *
-     * transaction(121일차): 확정 저장은 [ConfirmedEditTransaction]을 넘겨 누끼를
-     * `<id>.png` 옆 임시 파일로만 준비한다. 같은 id의 기존 확정 누끼는 교체 전까지
-     * 그대로라, 뒤이은 다른 종류의 저장이 실패해도 기존 확정본이 바뀌지 않는다. 초안
-     * 자동저장은 null을 넘겨 초안 전용 폴더에 바로 복사한다.
-     *
-     * 이 함수는 캐시 원본을 지우지 않는다. 확정 저장은 교체가 성공한 뒤 정리 후보로
-     * 넘겨 참조 확인을 거쳐 지우고(saveEditsAndClearDraft), 초안 자동저장은 undo/redo가
-     * 아직 캐시 경로를 가리킬 수 있어 남겨 둔다 — cacheDir는 OS가 회수 가능한 영역이다.
-     */
-    private fun persistStickerBackground(
-        sticker: PhotoStickerItem,
-        persistDir: File,
-        transaction: ConfirmedEditTransaction? = null
-    ): PhotoStickerItem? {
-        if (!sticker.isBackgroundRemoved) {
-            return sticker
-        }
-
-        val removedUri =
-            sticker.removedBgUri
-        val destFile =
-            File(
-                persistDir,
-                "${sticker.id}.png"
-            ).canonicalFile
-
-        if (removedUri == null) {
-            val restoredFile =
-                destFile.takeIf {
-                    it.exists() && it.canRead()
-                }
-            val restoredUri =
-                restoredFile?.let { Uri.fromFile(it) }
-                    ?: return null
-
-            return sticker.copy(
-                displayedUri = restoredUri,
-                removedBgUri = restoredUri,
-                isBackgroundRemoved = true
-            )
-        }
-
-        if (removedUri.scheme != "file") {
-            return sticker.copy(
-                displayedUri = removedUri,
-                removedBgUri = removedUri,
-                isBackgroundRemoved = true
-            )
-        }
-
-        val srcPath =
-            removedUri.path
-                ?: return null
-        val srcFile =
-            File(srcPath).canonicalFile
-
-        // 이미 이 목적지 파일 자체를 가리키고 있다면(같은 postcardId로
-        // 같은 종류의 디렉터리에 재저장하는 경우) 복사가 필요 없다.
-        val finalFile =
-            if (srcFile == destFile) {
-                srcFile.takeIf { it.exists() && it.canRead() }
-                    ?: destFile.takeIf { it.exists() && it.canRead() }
-            } else if (
-                srcFile.exists() &&
-                srcFile.canRead()
-            ) {
-                if (transaction != null) {
-                    // 교체(commit)가 끝나면 destFile이 생긴다. 준비 실패는 저장 실패다.
-                    if (!transaction.stageCopy(srcFile, destFile)) {
-                        return null
-                    }
-                    destFile
-                } else {
-                    val copied =
-                        try {
-                            srcFile.copyTo(
-                                destFile,
-                                overwrite = true
-                            )
-                            true
-                        } catch (_: IOException) {
-                            // 예전에는 잡지 않아 초안 자동저장 코루틴이 앱을 종료시켰다(121일차).
-                            false
-                        }
-                    if (!copied) {
-                        return null
-                    }
-                    if (
-                        destFile.exists() &&
-                        destFile.canRead()
-                    ) {
-                        destFile
-                    } else {
-                        srcFile
-                    }
-                }
-            } else if (
-                destFile.exists() &&
-                destFile.canRead()
-            ) {
-                destFile
-            } else {
-                null
-            }
-
-        val finalUri =
-            finalFile?.let { Uri.fromFile(it) }
-                ?: return null
-
-        return sticker.copy(
-            displayedUri = finalUri,
-            removedBgUri = finalUri,
-            isBackgroundRemoved = true
-        )
-    }
-
-    private fun restorePersistedStickerBackground(
-        sticker: PhotoStickerItem,
-        persistDir: File
-    ): PhotoStickerItem {
-        if (!sticker.isBackgroundRemoved) {
-            return sticker.copy(
-                displayedUri = sticker.originalUri,
-                removedBgUri = null,
-                isBackgroundRemoved = false
-            )
-        }
-
-        val persistedFile =
-            File(
-                persistDir,
-                "${sticker.id}.png"
-            )
-        val removedFile =
-            sticker.removedBgUri
-                ?.takeIf { it.scheme == "file" }
-                ?.path
-                ?.let { File(it) }
-        val validFile =
-            when {
-                removedFile?.exists() == true &&
-                        removedFile.canRead() ->
-                    removedFile
-
-                persistedFile.exists() &&
-                        persistedFile.canRead() ->
-                    persistedFile
-
-                else -> null
-            }
-
-        val validUri =
-            validFile?.let { Uri.fromFile(it) }
-                ?: return sticker.copy(
-                    displayedUri = sticker.originalUri,
-                    removedBgUri = null,
-                    isBackgroundRemoved = false
-                )
-
-        return sticker.copy(
-            displayedUri = validUri,
-            removedBgUri = validUri,
-            isBackgroundRemoved = true
-        )
     }
 
     /**
@@ -3543,18 +3083,6 @@ class DetailViewModel @Inject constructor(
         _stickerBackgroundRemovalState.value =
             StickerBackgroundRemovalState.Idle
     }
-
-    private fun uriToLocalStickerFile(
-        uri: Uri
-    ): File? =
-        uri
-            .takeIf { cachedUri ->
-                cachedUri.scheme == "file"
-            }
-            ?.path
-            ?.let { path ->
-                File(path)
-            }
 
     private fun deleteStickerCacheFile(
         file: File

@@ -112,7 +112,7 @@ class StickerStorageLifecycleStructureTest {
             body,
             "val confirmEditGeneration = draftEditGeneration.get()",
             "ConfirmedStickerBackgroundCleanup.readStickerIds(",
-            "persistStickerEditState(postcardId, transaction)",
+            "decorationFiles.stageStickers(postcardId, _photoStickers.value, transaction)",
             "PostcardDraftStorage.deleteDraft(context, postcardId)",
             "confirmedStickersBaseline = _photoStickers.value",
             "draftPersistedGeneration.accumulateAndGet(confirmEditGeneration",
