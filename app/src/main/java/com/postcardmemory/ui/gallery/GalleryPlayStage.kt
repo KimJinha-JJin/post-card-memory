@@ -68,6 +68,7 @@ import com.postcardmemory.ui.theme.GalleryPaperWhite
 import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.PaperDivider
 import com.postcardmemory.ui.theme.PaperSurface
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -1096,7 +1097,7 @@ private fun GalleryPlayStageCard(
                     Modifier.pointerInput(postcard.id, floorY, stageWidthPx, stageHeightPx) {
                         coroutineScope {
                     val gestureScope = this
-                    launch {
+                    launch(start = CoroutineStart.UNDISPATCHED) {
                         awaitEachGesture {
                             val firstDown = awaitFirstDown(requireUnconsumed = false)
                             var stretchStarted = false
@@ -1243,7 +1244,7 @@ private fun GalleryPlayStageCard(
 
                         }
                     }
-                    launch {
+                    launch(start = CoroutineStart.UNDISPATCHED) {
                         detectTapGestures(
                             onPress = {
                                 if (!isGrabbed && !isDropping && !isStretching) {
@@ -1280,7 +1281,7 @@ private fun GalleryPlayStageCard(
                             }
                         )
                     }
-                    launch {
+                    launch(start = CoroutineStart.UNDISPATCHED) {
                         detectDragGesturesAfterLongPress(
                             onDragStart = {
                                 if (!isStretching && stretchingCardId.value == null) {

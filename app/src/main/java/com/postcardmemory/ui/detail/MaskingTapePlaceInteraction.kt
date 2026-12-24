@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.postcardmemory.R
 import com.postcardmemory.ui.components.MaskingTapeContent
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.cos
@@ -327,12 +328,12 @@ internal fun MaskingTapeAimLayer(
                 if (interactive) {
                     Modifier.pointerInput(Unit) {
                         coroutineScope {
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTapGestures(
                                     onTap = { position -> currentOnMoveAim(position) }
                                 )
                             }
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTransformGestures { _, pan, _, rotationChange ->
                                     currentOnMoveAim(currentCenter + pan)
                                     currentOnRotateAim(rotationChange)

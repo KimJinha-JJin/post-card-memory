@@ -119,6 +119,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import com.postcardmemory.utils.HandDrawnPatternCodec
@@ -2512,7 +2513,7 @@ fun DetailScreen(
                                 var photoTransformGestureSnapshotPending = true
 
                                 coroutineScope {
-                                    launch {
+                                    launch(start = CoroutineStart.UNDISPATCHED) {
                                         awaitEachGesture {
                                             val down =
                                                 awaitFirstDown(
@@ -2533,7 +2534,7 @@ fun DetailScreen(
                                         }
                                     }
 
-                                    launch {
+                                    launch(start = CoroutineStart.UNDISPATCHED) {
                                     detectTransformGestures { _, pan, zoom, _ ->
                                         if (
                                             !latestControlsEnabled ||
@@ -2944,7 +2945,7 @@ fun DetailScreen(
                                             var activeStickerPointerCount = 0
 
                                             coroutineScope {
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 // 130일차 B: 닿음·이동·뗌만 지켜본다(소비 없음).
                                                 trackPhotoStickerLift(stickerLift) { localDelta ->
                                                     val current =
@@ -2959,7 +2960,7 @@ fun DetailScreen(
                                                     ).x
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 awaitEachGesture {
                                                     awaitFirstDown(
                                                         requireUnconsumed = false
@@ -2967,7 +2968,7 @@ fun DetailScreen(
                                                     stickerGestureSnapshotPending = true
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 awaitPointerEventScope {
                                                     while (true) {
                                                         val event =
@@ -2981,7 +2982,7 @@ fun DetailScreen(
                                                     }
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 detectTapGestures(
                                                     onTap = {
                                                         if (selectedStickerId == sticker.id) {
@@ -2995,7 +2996,7 @@ fun DetailScreen(
                                                     }
                                                 )
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                             when (perStickerEditMode) {
                                                 StickerEditMode.Move -> {
                                                     detectTransformGestures {
@@ -3679,7 +3680,7 @@ fun DetailScreen(
                                         var activeSealPointerCount = 0
 
                                         coroutineScope {
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 awaitEachGesture {
                                                     awaitFirstDown(
                                                         requireUnconsumed = false
@@ -3687,7 +3688,7 @@ fun DetailScreen(
                                                     sealGestureSnapshotPending = true
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 awaitPointerEventScope {
                                                     while (true) {
                                                         val event =
@@ -3746,7 +3747,7 @@ fun DetailScreen(
                                                     }
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 detectTapGestures(
                                                     onTap = {
                                                         viewModel.setSelectedSealId(
@@ -3759,7 +3760,7 @@ fun DetailScreen(
                                                     }
                                                 )
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 detectTransformGestures { _, pan, zoom, rotationChange ->
                                                     if (postcardPreviewSize == IntSize.Zero) {
                                                         return@detectTransformGestures
@@ -3935,7 +3936,7 @@ fun DetailScreen(
                                         var textStickerGestureSnapshotPending = true
 
                                         coroutineScope {
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 // 131일차: 닿음·이동·뗌만 지켜본다(소비 없음).
                                                 trackDecorationLift(textStickerLift) { localDelta ->
                                                     val current =
@@ -3950,7 +3951,7 @@ fun DetailScreen(
                                                     ).x
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 awaitEachGesture {
                                                     awaitFirstDown(
                                                         requireUnconsumed = false
@@ -3958,7 +3959,7 @@ fun DetailScreen(
                                                     textStickerGestureSnapshotPending = true
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 detectTapGestures(
                                                     onTap = {
                                                         viewModel.setSelectedTextStickerId(
@@ -3971,7 +3972,7 @@ fun DetailScreen(
                                                     }
                                                 )
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 detectTransformGestures { _, pan, zoom, rotationChange ->
                                                     val currentTextSticker =
                                                         latestTextStickers.find {
@@ -4465,7 +4466,7 @@ fun DetailScreen(
                                         var labelStickerGestureSnapshotPending = true
 
                                         coroutineScope {
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 // 131일차: 닿음·이동·뗌만 지켜본다(소비 없음).
                                                 trackDecorationLift(labelStickerLift) { localDelta ->
                                                     val current =
@@ -4480,7 +4481,7 @@ fun DetailScreen(
                                                     ).x
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 awaitEachGesture {
                                                     awaitFirstDown(
                                                         requireUnconsumed = false
@@ -4488,7 +4489,7 @@ fun DetailScreen(
                                                     labelStickerGestureSnapshotPending = true
                                                 }
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 detectTapGestures(
                                                     onTap = {
                                                         viewModel.setSelectedLabelStickerId(
@@ -4501,7 +4502,7 @@ fun DetailScreen(
                                                     }
                                                 )
                                             }
-                                            launch {
+                                            launch(start = CoroutineStart.UNDISPATCHED) {
                                                 // zoom은 의도적으로 무시한다 — 라벨은 문구에
                                                 // 맞춰 기계가 뽑아 주는 고정 크기의 물건이라
                                                 // 사용자가 크기를 바꾸는 조작 자체를 두지 않는다.
