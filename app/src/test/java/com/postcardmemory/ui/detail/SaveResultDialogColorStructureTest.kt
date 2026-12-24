@@ -14,7 +14,7 @@ class SaveResultDialogColorStructureTest {
     private val detail: String by lazy {
         File(
             listOf("src/main", "app/src/main").first { File(it).exists() },
-            "java/com/postcardmemory/ui/detail/DetailScreen.kt"
+            "java/com/postcardmemory/ui/detail/EditorSaveResultDialogs.kt"
         ).readText()
     }
 

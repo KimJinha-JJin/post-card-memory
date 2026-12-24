@@ -17,11 +17,12 @@ import org.junit.Test
  *    Context/Intent/FileProvider/Toast/공유 실행/ViewModel/Repository는
  *    전혀 참조하지 않음
  *  - 공유 실행(Context 획득, Intent 생성, FileProvider, chooser 실행, Toast)과
- *    `isLaunchingShareChooser` 가드는 DetailScreen.kt 호출부에 그대로 남음
+ *    `isLaunchingShareChooser` 가드는 호출부인 PostcardShareSheet.kt가 맡음(171일차에
+ *    DetailScreen.kt에서 분리). DetailScreen은 준비된 파일과 끝났을 때의 상태 초기화만 넘김
  *  - `sheetState`(ModalBottomSheet 상태)는 호출부에서 hoist되어 전달됨 —
  *    공유 버튼 클릭 후의 "애니메이션과 함께 닫기"는 실행 결과에 달려 있어
  *    호출부가 계속 제어해야 하기 때문
- *  - DetailScreen.kt의 단일 호출부가 계산된 값·콜백을 그대로 전달함
+ *  - PostcardShareSheet.kt의 단일 호출부가 계산된 값·콜백을 그대로 전달함
  *
  * 제3차에서 "AlertDialog(" 부분 문자열이 "SaveResultAlertDialog(" 안에도
  * 걸려 개수를 잘못 세었던 오탐을 반복하지 않기 위해 함수 선언 검사는 줄 시작
@@ -34,6 +35,15 @@ class SharePreviewBottomSheetStructureTest {
             listOf(
                 "src/main/java/com/postcardmemory/ui/detail/SharePreviewBottomSheet.kt",
                 "app/src/main/java/com/postcardmemory/ui/detail/SharePreviewBottomSheet.kt"
+            )
+        )
+    }
+
+    private val shareSheetText: String by lazy {
+        readStructureTestSource(
+            listOf(
+                "src/main/java/com/postcardmemory/ui/detail/PostcardShareSheet.kt",
+                "app/src/main/java/com/postcardmemory/ui/detail/PostcardShareSheet.kt"
             )
         )
     }
@@ -110,41 +120,41 @@ class SharePreviewBottomSheetStructureTest {
     }
 
     @Test
-    fun detailScreen_stillOwnsShareExecutionAndFileProviderLogic() {
+    fun shareSheet_ownsShareExecutionAndFileProviderLogic() {
         assertTrue(
-            "Intent(Intent.ACTION_SEND) 생성이 DetailScreen.kt에 남아 있어야 함",
-            detailScreenText.contains("Intent(Intent.ACTION_SEND)")
+            "Intent(Intent.ACTION_SEND) 생성이 PostcardShareSheet.kt에 있어야 함",
+            shareSheetText.contains("Intent(Intent.ACTION_SEND)")
         )
         assertTrue(
-            "FileProvider.getUriForFile 호출이 DetailScreen.kt에 남아 있어야 함",
-            detailScreenText.contains("FileProvider.getUriForFile(")
+            "FileProvider.getUriForFile 호출이 PostcardShareSheet.kt에 있어야 함",
+            shareSheetText.contains("FileProvider.getUriForFile(")
         )
         assertTrue(
-            "context.startActivity 호출이 DetailScreen.kt에 남아 있어야 함",
-            detailScreenText.contains("context.startActivity(")
+            "context.startActivity 호출이 PostcardShareSheet.kt에 있어야 함",
+            shareSheetText.contains("context.startActivity(")
         )
         assertTrue(
-            "Intent.createChooser 호출이 DetailScreen.kt에 남아 있어야 함",
-            detailScreenText.contains("Intent.createChooser(")
+            "Intent.createChooser 호출이 PostcardShareSheet.kt에 있어야 함",
+            shareSheetText.contains("Intent.createChooser(")
         )
     }
 
     @Test
-    fun detailScreen_hasExactlyOneCallSiteWiringHoistedStateAndCallbacks() {
+    fun shareSheet_hasExactlyOneCallSiteWiringHoistedStateAndCallbacks() {
         val callStarts = Regex("""(?m)^\s*SharePreviewBottomSheet\(""")
-            .findAll(detailScreenText)
+            .findAll(shareSheetText)
             .map { it.range.first + it.value.indexOf("SharePreviewBottomSheet") }
             .toList()
 
         assertEquals(
-            "DetailScreen.kt의 SharePreviewBottomSheet 호출은 정확히 1곳이어야 함",
+            "PostcardShareSheet.kt의 SharePreviewBottomSheet 호출은 정확히 1곳이어야 함",
             1,
             callStarts.size
         )
 
-        val block = extractBalancedCall(detailScreenText, callStarts.single())
+        val block = extractBalancedCall(shareSheetText, callStarts.single())
 
-        assertTrue("file = 전달", block.contains("file = readyShareState.file"))
+        assertTrue("file = 전달", block.contains("file = file"))
         assertTrue(
             "enabled = 기존 가드(!isLaunchingShareChooser) 전달",
             block.contains("enabled = !isLaunchingShareChooser")
@@ -155,11 +165,17 @@ class SharePreviewBottomSheetStructureTest {
         )
         assertTrue(
             "onDismissed = 기존 콜백 그대로 전달",
-            block.contains("onDismissed = { viewModel.resetShareState() }")
+            block.contains("onDismissed = onFinished")
         )
         assertTrue(
             "onShare = 기존 공유 실행 함수 그대로 전달",
             block.contains("onShare = { launchShareChooser() }")
         )
+
+        assertEquals("공유 창은 한 곳에서만 띄움", 1, Regex("""\bPostcardShareSheet\(""").findAll(detailScreenText).count())
+        val wiring = extractBalancedCall(detailScreenText, detailScreenText.indexOf("PostcardShareSheet("))
+        assertTrue("준비된 파일을 그대로 넘김", wiring.contains("file = ready.file"))
+        assertTrue("끝나면 공유 상태를 되돌림", wiring.contains("onFinished = { viewModel.resetShareState() }"))
+        assertTrue("준비 완료 상태에서만 띄움", detailScreenText.contains("(shareState as? ShareState.Ready)?.let { ready ->"))
     }
 }

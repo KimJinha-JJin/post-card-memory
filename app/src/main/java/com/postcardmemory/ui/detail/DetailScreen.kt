@@ -1,14 +1,10 @@
 package com.postcardmemory.ui.detail
 
-import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
-import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
-import com.postcardmemory.ui.theme.InkDisabled
-import com.postcardmemory.ui.theme.PaperDivider
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -16,8 +12,6 @@ import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
 import androidx.activity.compose.BackHandler
-import androidx.core.content.FileProvider
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -25,8 +19,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -38,7 +30,6 @@ import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -57,28 +48,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.SelectableDates
-import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -132,9 +108,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.paneTitle
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.res.imageResource
@@ -149,8 +122,6 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.coroutineScope
-import kotlin.time.Duration.Companion.milliseconds
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.postcardmemory.utils.HandDrawnPatternCodec
 import com.postcardmemory.utils.HandDrawnPatternLayerCache
@@ -180,19 +151,11 @@ import com.postcardmemory.data.FUTURE_MAIL_STATE_SENT
 import com.postcardmemory.ui.detail.stickerpaper.PhotoStickerLook
 import com.postcardmemory.ui.futuremail.daysUntilFutureMail
 import com.postcardmemory.ui.futuremail.isFutureMailArrived
-import com.postcardmemory.ui.futuremail.isSelectableFutureMailDate
-import com.postcardmemory.ui.futuremail.localStartOfDayToMaterialDatePickerUtcMillis
-import com.postcardmemory.ui.futuremail.materialDatePickerUtcMillisToLocalStartOfDay
-import com.postcardmemory.ui.futuremail.startOfDayMillis
 import com.postcardmemory.ui.gallery.rememberTodayDate
 import com.postcardmemory.ui.theme.BrutalBlack
-import com.postcardmemory.ui.theme.SunsetGold
-import com.postcardmemory.ui.theme.GalleryDangerRed
-import com.postcardmemory.ui.theme.GalleryPaperWhite
 import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.BrutalWhite
 import com.postcardmemory.ui.theme.InkPrimary
-import com.postcardmemory.ui.theme.InkSecondary
 import com.postcardmemory.ui.theme.PaperSurface
 import com.postcardmemory.ui.theme.ScreenBackgroundGray
 import com.postcardmemory.ui.theme.SealInkBlack
@@ -5874,109 +5837,11 @@ fun DetailScreen(
                 Spacer(
                     modifier = Modifier.height(14.dp)
                 )
-                if (
-                    layoutUpdateState
-                            is LayoutUpdateState.Saving
-                ) {
-                    Spacer(
-                        modifier = Modifier.height(14.dp)
-                    )
-
-                    Row(
-                        verticalAlignment =
-                            Alignment.CenterVertically,
-                        horizontalArrangement =
-                            Arrangement.spacedBy(10.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = BrutalBlack,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(22.dp)
-                        )
-
-                        Text(
-                            text = "레이아웃 저장 중...",
-                            color = BrutalBlack,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                if (
-                    backgroundUpdateState
-                            is BackgroundUpdateState.Saving
-                ) {
-                    Spacer(
-                        modifier = Modifier.height(14.dp)
-                    )
-
-                    Row(
-                        verticalAlignment =
-                            Alignment.CenterVertically,
-                        horizontalArrangement =
-                            Arrangement.spacedBy(10.dp)
-                    ) {
-                        CircularProgressIndicator(
-                            color = BrutalBlack,
-                            strokeWidth = 3.dp,
-                            modifier = Modifier.size(22.dp)
-                        )
-
-                        Text(
-                            text = "배경 저장 중...",
-                            color = BrutalBlack,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                run {
-                    // "저장됨"은 잠깐 보였다 스스로 사라진다. 나머지 상태는 그대로 유지된다.
-                    var showSavedBriefly by remember { mutableStateOf(false) }
-
-                    LaunchedEffect(draftSaveStatus) {
-                        if (draftSaveStatus is DraftSaveStatus.Saved) {
-                            showSavedBriefly = true
-                            delay(1500.milliseconds)
-                            showSavedBriefly = false
-                        } else {
-                            showSavedBriefly = false
-                        }
-                    }
-
-                    val draftSaveStatusText = when (draftSaveStatus) {
-                        DraftSaveStatus.PendingChanges,
-                        DraftSaveStatus.Saving -> "꾸미기 저장 중…"
-                        DraftSaveStatus.Saved ->
-                            "✓ 편집 내용 임시 저장됨".takeIf { showSavedBriefly }
-                        DraftSaveStatus.Failed -> "꾸미기를 저장하지 못했어"
-                        DraftSaveStatus.Idle -> null
-                    }
-
-                    AnimatedVisibility(
-                        visible = draftSaveStatusText != null,
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                        Column {
-                            Spacer(
-                                modifier = Modifier.height(6.dp)
-                            )
-
-                            Text(
-                                text = draftSaveStatusText.orEmpty(),
-                                color =
-                                    if (draftSaveStatus is DraftSaveStatus.Failed) {
-                                        GalleryDangerRed
-                                    } else {
-                                        InkSecondary
-                                    },
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
+                EditorSaveProgress(
+                    layoutSaving = layoutUpdateState is LayoutUpdateState.Saving,
+                    backgroundSaving = backgroundUpdateState is BackgroundUpdateState.Saving,
+                    draftSaveStatus = draftSaveStatus
+                )
 
                 Spacer(
                     modifier = Modifier.height(
@@ -5990,236 +5855,65 @@ fun DetailScreen(
         Column(
             modifier = Modifier.onGloballyPositioned { editorTopHeightPx = it.size.height }
         ) {
-            // 125일차: 화면에 보이는 제목은 없앴지만 접근성 서비스가 이 화면의 목적을
-            // 알 수 있게 상단바에 같은 이름을 paneTitle로 남긴다.
-            // 높이 56dp = 버튼 터치 칸 48dp + 위아래 4dp(실기기 비교 후 64dp에서 축소).
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(GalleryPaperWhite)
-                    .semantics { paneTitle = "엽서 꾸미기" }
-                    .padding(
-                        horizontal = 8.dp,
-                        vertical = 4.dp
-                    ),
-                verticalAlignment =
-                    Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = navigateBackAfterPendingStyleSaves,
-                    enabled = controlsEnabled
-                ) {
-                    Icon(
-                        imageVector =
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = "뒤로",
-                        tint = BrutalBlack
-                    )
-                }
-
-                // 뒤로가기와 오른쪽 기능 묶음을 양끝으로 나눈다.
-                Spacer(modifier = Modifier.weight(1f))
-
-                IconButton(
-                    onClick = triggerFlip,
-                    enabled = controlsEnabled && !isFlipAnimating
-                ) {
-                    Icon(
-                        imageVector = EditorTopBarIcons.Flip,
-                        contentDescription =
-                            if (isBackFace) {
-                                "앞면으로 뒤집기"
-                            } else {
-                                "뒷면으로 뒤집기"
-                            },
-                        tint = BrutalBlack
-                    )
-                }
-
-                IconButton(
-                    onClick = {
-                        viewModel.saveEditsAndClearDraft(
-                            postcardId
-                        )
-                    },
-                    enabled = controlsEnabled
-                ) {
-                    Icon(
-                        imageVector = EditorTopBarIcons.Save,
-                        contentDescription = "꾸미기 완료 저장",
-                        tint = SunsetGold
-                    )
-                }
-
-                // 125일차: 공유·파일 내보내기는 케밥 메뉴에서 상단바로 옮겼다. 실행 블록은
-                // 메뉴에 있던 그대로다(뒷면 분기 → 크기 미측정 안내 → 공통 조립 진입점).
-                // 준비 중에는 controlsEnabled가 꺼져 다시 누를 수 없고, 아이콘 자리에
-                // 같은 크기의 진행 표시를 보여 준다(버튼 칸 48dp는 그대로).
-                IconButton(
-                    onClick = {
-                        postcard?.let { pc ->
-                            if (isBackFace) {
-                                backFocusManager.clearFocus()
-                                backExportRequest = pc to true
-                                return@let
-                            }
-                            if (postcardPreviewSize == IntSize.Zero) {
-                                Toast.makeText(
-                                    context,
-                                    "엽서를 준비하는 중이야. 잠시 후 다시 시도해줘.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                return@let
-                            }
-
-                            viewModel.sharePostcard(
-                                createCurrentFrontOverlaysForExport(pc.capturedAt)
-                            )
+            EditorTopActionBar(
+                enabled = controlsEnabled,
+                isBackFace = isBackFace,
+                isFlipAnimating = isFlipAnimating,
+                sharePreparing = shareState is ShareState.Preparing,
+                exporting = exportState is ExportState.Exporting,
+                hasBookmark = hasBookmark,
+                canOpenBookmark = postcard != null,
+                menuExpanded = moreMenuExpanded,
+                onMenuExpandedChange = { moreMenuExpanded = it },
+                onBack = navigateBackAfterPendingStyleSaves,
+                onFlip = triggerFlip,
+                onSave = { viewModel.saveEditsAndClearDraft(postcardId) },
+                onShare = {
+                    postcard?.let { pc ->
+                        if (isBackFace) {
+                            backFocusManager.clearFocus()
+                            backExportRequest = pc to true
+                            return@let
                         }
-                    },
-                    enabled = controlsEnabled
-                ) {
-                    if (shareState is ShareState.Preparing) {
-                        CircularProgressIndicator(
-                            color = BrutalBlack,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .semantics { contentDescription = "공유 준비 중" }
-                        )
-                    } else {
-                        Icon(
-                            imageVector = EditorTopBarIcons.Share,
-                            contentDescription = "공유",
-                            tint = BrutalBlack
-                        )
-                    }
-                }
-
-                IconButton(
-                    onClick = {
-                        postcard?.let { pc ->
-                            if (isBackFace) {
-                                backFocusManager.clearFocus()
-                                backExportRequest = pc to false
-                                return@let
-                            }
-                            if (postcardPreviewSize == IntSize.Zero) {
-                                Toast.makeText(
-                                    context,
-                                    "엽서를 준비하는 중이야. 잠시 후 다시 시도해줘.",
-                                    Toast.LENGTH_SHORT
-                                ).show()
-                                return@let
-                            }
-
-                            viewModel.exportPostcardToGallery(
-                                createCurrentFrontOverlaysForExport(pc.capturedAt)
-                            )
+                        if (postcardPreviewSize == IntSize.Zero) {
+                            Toast.makeText(
+                                context,
+                                "엽서를 준비하는 중이야. 잠시 후 다시 시도해줘.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@let
                         }
-                    },
-                    enabled = controlsEnabled
-                ) {
-                    if (exportState is ExportState.Exporting) {
-                        CircularProgressIndicator(
-                            color = BrutalBlack,
-                            strokeWidth = 2.dp,
-                            modifier = Modifier
-                                .size(18.dp)
-                                .semantics { contentDescription = "파일 내보내는 중" }
-                        )
-                    } else {
-                        Icon(
-                            imageVector = EditorTopBarIcons.Export,
-                            contentDescription = "파일 내보내기",
-                            tint = BrutalBlack
+
+                        viewModel.sharePostcard(
+                            createCurrentFrontOverlaysForExport(pc.capturedAt)
                         )
                     }
-                }
+                },
+                onExport = {
+                    postcard?.let { pc ->
+                        if (isBackFace) {
+                            backFocusManager.clearFocus()
+                            backExportRequest = pc to false
+                            return@let
+                        }
+                        if (postcardPreviewSize == IntSize.Zero) {
+                            Toast.makeText(
+                                context,
+                                "엽서를 준비하는 중이야. 잠시 후 다시 시도해줘.",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            return@let
+                        }
 
-                Box {
-                    IconButton(
-                        onClick = {
-                            moreMenuExpanded = true
-                        },
-                        enabled = controlsEnabled
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MoreVert,
-                            contentDescription = "더보기",
-                            tint = BrutalBlack
+                        viewModel.exportPostcardToGallery(
+                            createCurrentFrontOverlaysForExport(pc.capturedAt)
                         )
                     }
-
-                    DropdownMenu(
-                        expanded = moreMenuExpanded,
-                        onDismissRequest = {
-                            moreMenuExpanded = false
-                        },
-                        shape = RectangleShape,
-                        containerColor = PaperSurface
-                    ) {
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = if (hasBookmark) "기억 책갈피 다시 꾸미기" else "기억 책갈피 만들기",
-                                    color = BrutalBlack
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = EditorTopBarIcons.Bookmark,
-                                    contentDescription = null,
-                                    tint = BrutalBlack
-                                )
-                            },
-                            enabled = controlsEnabled && postcard != null,
-                            onClick = {
-                                moreMenuExpanded = false
-                                bookmarkViewModel.session.open(postcardId)
-                            }
-                        )
-
-                        DropdownMenuItem(
-                            text = {
-                                Text(text = "미래 우체통", color = BrutalBlack)
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = EditorTopBarIcons.FutureMail,
-                                    contentDescription = null,
-                                    tint = BrutalBlack
-                                )
-                            },
-                            enabled = controlsEnabled,
-                            onClick = {
-                                moreMenuExpanded = false
-                                showFutureMailDatePicker = true
-                            }
-                        )
-
-                        DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = "삭제",
-                                    color = GalleryDangerRed
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = EditorTopBarIcons.Delete,
-                                    contentDescription = null,
-                                    tint = GalleryDangerRed
-                                )
-                            },
-                            onClick = {
-                                moreMenuExpanded = false
-                                showDeleteDialog = true
-                            }
-                        )
-                    }
-                }
-            }
+                },
+                onOpenBookmark = { bookmarkViewModel.session.open(postcardId) },
+                onSendToFuture = { showFutureMailDatePicker = true },
+                onDelete = { showDeleteDialog = true }
+            )
 
             HorizontalDivider(color = SurfaceGray, thickness = 1.dp)
             if (postcard != null) {
@@ -6280,29 +5974,12 @@ fun DetailScreen(
     }
 
     pendingRemoveStashedHash?.let { hash ->
-        AlertDialog(
-            onDismissRequest = { pendingRemoveStashedHash = null },
-            containerColor = PaperSurface,
-            titleContentColor = InkPrimary,
-            textContentColor = InkPrimary,
-            shape = RectangleShape,
-            title = { Text(text = "이 무늬를 보관함에서 뺄까?", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
-            text = { Text(text = "엽서에 이미 깐 무늬는 그대로 남아.") },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.removeStashedHandDrawnPattern(hash)
-                        pendingRemoveStashedHash = null
-                    }
-                ) {
-                    Text(text = "빼기", color = GalleryDangerRed, fontWeight = FontWeight.Bold)
-                }
+        RemoveStashedPatternDialog(
+            onConfirm = {
+                viewModel.removeStashedHandDrawnPattern(hash)
+                pendingRemoveStashedHash = null
             },
-            dismissButton = {
-                TextButton(onClick = { pendingRemoveStashedHash = null }) {
-                    Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium)
-                }
-            }
+            onDismiss = { pendingRemoveStashedHash = null }
         )
     }
 
@@ -6331,255 +6008,50 @@ fun DetailScreen(
     }
 
     if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = {
+        DeletePostcardDialog(
+            onConfirm = {
+                viewModel.deletePostcard()
                 showDeleteDialog = false
             },
-            // 148일차: Material 기본(28dp·기본 바탕) 대신 다른 꾸미기 창과 같은 종이색·직각.
-            // 위험 강조는 아래 "삭제" 버튼의 GalleryDangerRed가 그대로 맡는다.
-            containerColor = PaperSurface,
-            titleContentColor = InkPrimary,
-            textContentColor = InkPrimary,
-            shape = RectangleShape,
-            title = {
-                Text(
-                    text = "이 엽서를 삭제할까?",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-            },
-            text = {
-                Text(
-                    text =
-                        "삭제하면 되돌릴 수 없어."
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deletePostcard()
-                        showDeleteDialog = false
-                    }
-                ) {
-                    Text(
-                        text = "삭제",
-                        color = GalleryDangerRed,
-                        fontWeight =
-                            FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showDeleteDialog = false
-                    }
-                ) {
-                    Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium)
-                }
-            }
+            onDismiss = { showDeleteDialog = false }
         )
     }
 
     if (showFutureMailDatePicker) {
-        val nowMillis = remember { System.currentTimeMillis() }
-
-        val tomorrowLocalStartOfDay = remember(nowMillis) {
-            startOfDayMillis(nowMillis + 24L * 60 * 60 * 1000)
-        }
-
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis =
-                localStartOfDayToMaterialDatePickerUtcMillis(tomorrowLocalStartOfDay),
-            selectableDates = remember {
-                object : SelectableDates {
-                    override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                        isSelectableFutureMailDate(
-                            selectedDateMillis =
-                                materialDatePickerUtcMillisToLocalStartOfDay(utcTimeMillis),
-                            nowMillis = nowMillis
-                        )
-                }
-            }
-        )
-
-        // 171일차: 바탕을 지정하지 않으면 Material 기본 연보라가 나온다. 달력 구조는 그대로 두고 종이색만 맞춘다.
-        val datePickerColors = DatePickerDefaults.colors(
-            containerColor = PaperSurface,
-            dividerColor = PaperDivider
-        )
-
-        DatePickerDialog(
-            onDismissRequest = {
+        FutureMailDatePickerDialog(
+            onDateChosen = { deliverAt ->
+                pendingFutureMailDeliverAt = deliverAt
                 showFutureMailDatePicker = false
+                showFutureMailConfirmDialog = true
             },
-            shape = RectangleShape,
-            colors = datePickerColors,
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val selectedUtcMillis = datePickerState.selectedDateMillis
-                        if (selectedUtcMillis != null) {
-                            pendingFutureMailDeliverAt =
-                                materialDatePickerUtcMillisToLocalStartOfDay(selectedUtcMillis)
-                            showFutureMailDatePicker = false
-                            showFutureMailConfirmDialog = true
-                        }
-                    },
-                    enabled = datePickerState.selectedDateMillis != null
-                ) {
-                    Text(
-                        text = "다음",
-                        color = if (datePickerState.selectedDateMillis != null) SunsetGold else InkDisabled,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        showFutureMailDatePicker = false
-                    }
-                ) {
-                    Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium)
-                }
-            }
-        ) {
-            DatePicker(
-                state = datePickerState,
-                colors = datePickerColors,
-                title = {
-                    Text(
-                        text = "이 엽서를 언제 다시 만나고 싶어?",
-                        modifier = Modifier.padding(
-                            start = 24.dp,
-                            end = 12.dp,
-                            top = 16.dp
-                        )
-                    )
-                },
-                headline = {
-                    Text(
-                        text = "한 번 보낸 엽서는 도착하는 날까지\n다시 열어볼 수 없어.",
-                        color = InkSecondary,
-                        fontSize = 13.sp,
-                        modifier = Modifier.padding(
-                            start = 24.dp,
-                            end = 12.dp,
-                            bottom = 8.dp
-                        )
-                    )
-                }
-            )
-        }
+            onDismiss = { showFutureMailDatePicker = false }
+        )
     }
 
     if (showFutureMailConfirmDialog) {
         val deliverAt = pendingFutureMailDeliverAt
 
         if (deliverAt != null) {
-            val formattedDate = remember(deliverAt) {
-                DateTimeFormatter
-                    .ofPattern("yyyy년 M월 d일", Locale.KOREA)
-                    .format(Instant.ofEpochMilli(deliverAt).atZone(ZoneId.systemDefault()))
-            }
-
-            AlertDialog(
-                onDismissRequest = {
+            FutureMailConfirmDialog(
+                deliverAt = deliverAt,
+                onConfirm = {
+                    viewModel.sendToFuture(deliverAt)
                     showFutureMailConfirmDialog = false
+                    pendingFutureMailDeliverAt = null
                 },
-                // 148일차: 종이색 바탕·잉크 글자·직각(Material 기본 28dp 대신).
-                containerColor = PaperSurface,
-                titleContentColor = InkPrimary,
-                textContentColor = InkPrimary,
-                shape = RectangleShape,
-                title = {
-                    Text(
-                        text = "정말 보낼까?",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                text = {
-                    Text(
-                        text = "${formattedDate}까지\n이 엽서를 다시 열어볼 수 없어."
-                    )
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            viewModel.sendToFuture(deliverAt)
-                            showFutureMailConfirmDialog = false
-                            pendingFutureMailDeliverAt = null
-                        }
-                    ) {
-                        Text(
-                            text = "엽서 보내기",
-                            color = SunsetGold,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                },
-                dismissButton = {
-                    TextButton(
-                        onClick = {
-                            showFutureMailConfirmDialog = false
-                        }
-                    ) {
-                        Text("아직 안 보낼래", color = InkSecondary, fontWeight = FontWeight.Medium)
-                    }
-                }
+                onDismiss = { showFutureMailConfirmDialog = false }
             )
         }
     }
 
-    if (exportState is ExportState.Success) {
-        SaveResultAlertDialog(
-            title = "저장 완료!",
-            titleColor = BrutalBlack,
-            body = "1:1 포스트카드 이미지를 휴대폰 갤러리에 저장했어.\n\nPictures/PostcardMemory 앨범에서 확인할 수 있어.",
-            onAcknowledge = { viewModel.resetExportState() },
-            // 상단 내보내기 버튼 연타가 창을 닫고 새 내보내기로 이어지지 않게 한다.
-            dismissOnClickOutside = false
+        EditorSaveResultDialogs(
+            exportState = exportState,
+            backgroundUpdateState = backgroundUpdateState,
+            layoutUpdateState = layoutUpdateState,
+            onResetExport = { viewModel.resetExportState() },
+            onResetBackground = { viewModel.resetBackgroundUpdateState() },
+            onResetLayout = { viewModel.resetLayoutUpdateState() }
         )
-    }
-
-    (exportState as? ExportState.Error)?.let {
-            exportError ->
-
-        SaveResultAlertDialog(
-            title = "저장하지 못했어",
-            titleColor = GalleryDangerRed,
-            body = exportError.message,
-            onAcknowledge = { viewModel.resetExportState() }
-        )
-    }
-
-    (
-            backgroundUpdateState
-                    as? BackgroundUpdateState.Error
-            )?.let { backgroundError ->
-
-            SaveResultAlertDialog(
-                title = "배경을 저장하지 못했어",
-                titleColor = GalleryDangerRed,
-                body = backgroundError.message,
-                onAcknowledge = { viewModel.resetBackgroundUpdateState() }
-            )
-        }
-
-    (
-            layoutUpdateState
-                    as? LayoutUpdateState.Error
-            )?.let { layoutError ->
-
-            SaveResultAlertDialog(
-                title = "레이아웃을 저장하지 못했어",
-                titleColor = GalleryDangerRed,
-                body = layoutError.message,
-                onAcknowledge = { viewModel.resetLayoutUpdateState() }
-            )
-        }
 
         if (postcard != null) {
             // 102일차: 하단 편집 메뉴 바닥에도 엽서 바깥과 같은 종이를 깐다. 무늬 기준점을 화면
@@ -6821,83 +6293,10 @@ fun DetailScreen(
         )
     }
 
-    val readyShareState = shareState as? ShareState.Ready
-    if (readyShareState != null) {
-        val shareSheetState = rememberModalBottomSheetState()
-        val shareScope = rememberCoroutineScope()
-        var isLaunchingShareChooser by remember { mutableStateOf(false) }
-
-        fun dismissShareSheet() {
-            shareScope.launch {
-                shareSheetState.hide()
-                viewModel.resetShareState()
-            }
-        }
-
-        fun launchShareChooser() {
-            if (isLaunchingShareChooser) return
-
-            val file = readyShareState.file
-
-            if (!file.exists() || file.length() == 0L) {
-                Toast.makeText(
-                    context,
-                    "공유 이미지를 준비하지 못했어",
-                    Toast.LENGTH_SHORT
-                ).show()
-                return
-            }
-
-            isLaunchingShareChooser = true
-
-            val shareUri =
-                runCatching {
-                    FileProvider.getUriForFile(
-                        context,
-                        "${context.packageName}.fileprovider",
-                        file
-                    )
-                }.getOrNull()
-
-            if (shareUri == null) {
-                Toast.makeText(
-                    context,
-                    "엽서를 공유할 수 없어",
-                    Toast.LENGTH_SHORT
-                ).show()
-                isLaunchingShareChooser = false
-                return
-            }
-
-            val shareIntent =
-                Intent(Intent.ACTION_SEND).apply {
-                    type = "image/png"
-                    putExtra(Intent.EXTRA_STREAM, shareUri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-
-            runCatching {
-                context.startActivity(
-                    Intent.createChooser(shareIntent, "엽서 공유하기")
-                )
-            }.onFailure {
-                Toast.makeText(
-                    context,
-                    "이 이미지를 받을 수 있는 앱이 없어",
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
-
-            isLaunchingShareChooser = false
-            dismissShareSheet()
-        }
-
-        SharePreviewBottomSheet(
-            file = readyShareState.file,
-            enabled = !isLaunchingShareChooser,
-            sheetState = shareSheetState,
-            onDismissed = { viewModel.resetShareState() },
-            onShare = { launchShareChooser() }
+    (shareState as? ShareState.Ready)?.let { ready ->
+        PostcardShareSheet(
+            file = ready.file,
+            onFinished = { viewModel.resetShareState() }
         )
     }
 }

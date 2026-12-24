@@ -1,5 +1,7 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.extractBalancedCall
+import com.postcardmemory.testsupport.readStructureTestSource
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -21,7 +23,7 @@ import org.junit.Test
  * 4개 다이얼로그는 모두 공통 Composable `SaveResultAlertDialog`
  * (SaveResultAlertDialog.kt)로 그린다. 이 테스트가 고정하는 지점은 두 층으로
  * 나뉜다:
- *  - DetailScreen.kt: 4개 호출부가 여전히 올바른 상태 조건에서, 올바른 제목·
+ *  - EditorSaveResultDialogs.kt(171일차 DetailScreen.kt에서 분리): 4개 호출부가 여전히 올바른 상태 조건에서, 올바른 제목·
  *    제목색·본문·reset 콜백으로 SaveResultAlertDialog를 호출하는지
  *  - SaveResultAlertDialog.kt: 공통 Composable 자체가 dismiss와 confirm 모두
  *    같은 onAcknowledge를 부르고, dismissButton이 없고, ViewModel을 직접
@@ -41,22 +43,22 @@ class SaveErrorDialogStructureTest {
             "backgroundError" to "as? BackgroundUpdateState.Error",
             "layoutError" to "as? LayoutUpdateState.Error"
         )
-        // 125일차 크게 보기 제거로 조건이 줄었다. 마지막 다이얼로그 뒤의 하단 편집 도크 시작점.
-        private const val TERMINAL_ANCHOR = "if (postcard != null) {"
+        // 마지막 다이얼로그 뒤의 함수 끝.
+        private const val TERMINAL_ANCHOR = "\n}\n"
 
         val blocks: Map<String, String> by lazy { sliceBlocks() }
 
         private fun readSource(): String {
             val candidates = listOf(
-                File("src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"),
-                File("app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt")
+                File("src/main/java/com/postcardmemory/ui/detail/EditorSaveResultDialogs.kt"),
+                File("app/src/main/java/com/postcardmemory/ui/detail/EditorSaveResultDialogs.kt")
             )
             val file = candidates.firstOrNull { it.exists() }
                 ?: error(
-                    "DetailScreen.kt를 찾을 수 없음(cwd=${File(".").absolutePath}). " +
+                    "EditorSaveResultDialogs.kt를 찾을 수 없음(cwd=${File(".").absolutePath}). " +
                         "정적 구조 테스트가 소스 파일 위치를 못 찾음 - candidates 경로를 갱신해야 함."
                 )
-            return file.readText()
+            return file.readText().replace("\r\n", "\n")
         }
 
         // 4개 앵커 + 종료 앵커를 코드에 실제로 등장하는 순서대로 찾아 각 구간을
@@ -101,6 +103,17 @@ class SaveErrorDialogStructureTest {
         }
     }
 
+    private val detailScreenCall: String by lazy {
+        val text = readStructureTestSource(
+            listOf(
+                "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
+                "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
+            )
+        )
+        assertEquals("결과 창 묶음 호출은 한 곳", 1, Regex("""\bEditorSaveResultDialogs\(""").findAll(text).count())
+        extractBalancedCall(text, text.indexOf("EditorSaveResultDialogs("))
+    }
+
     private fun assertSingleCallSite(label: String, block: String) {
         assertEquals(
             "[$label] SaveResultAlertDialog 호출 수",
@@ -109,9 +122,11 @@ class SaveErrorDialogStructureTest {
         )
     }
 
+    /** 창의 onAcknowledge가 받은 콜백 이름을 찾고, DetailScreen이 그 자리에 넘긴 reset 함수까지 따라간다. */
     private fun assertOnAcknowledgeCallsReset(label: String, block: String, expected: String) {
-        val called = Regex("onAcknowledge\\s*=\\s*\\{\\s*viewModel\\s*\\.\\s*(\\w+)\\(\\)")
-            .find(block)?.groupValues?.get(1)
+        val callback = Regex("onAcknowledge\\s*=\\s*(\\w+)").find(block)?.groupValues?.get(1)
+        val called = Regex("$callback\\s*=\\s*\\{\\s*viewModel\\s*\\.\\s*(\\w+)\\(\\)")
+            .find(detailScreenCall)?.groupValues?.get(1)
         assertEquals("[$label] onAcknowledge가 호출하는 reset 함수", expected, called)
     }
 

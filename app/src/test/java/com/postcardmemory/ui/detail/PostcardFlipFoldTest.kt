@@ -2,6 +2,7 @@ package com.postcardmemory.ui.detail
 
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Matrix
+import com.postcardmemory.testsupport.extractBalancedCall
 import com.postcardmemory.testsupport.readStructureTestSource
 import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
@@ -32,6 +33,15 @@ class PostcardFlipFoldTest {
             listOf(
                 "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
                 "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"
+            )
+        )
+    }
+
+    private val topActionBarText: String by lazy {
+        readStructureTestSource(
+            listOf(
+                "src/main/java/com/postcardmemory/ui/detail/EditorTopActionBar.kt",
+                "app/src/main/java/com/postcardmemory/ui/detail/EditorTopActionBar.kt"
             )
         )
     }
@@ -106,7 +116,12 @@ class PostcardFlipFoldTest {
                 "val triggerFlip: () -> Unit = {\n        if (!isFlipAnimating) {"
             )
         )
-        assertTrue(source.contains("onClick = triggerFlip,\n                    enabled = controlsEnabled && !isFlipAnimating"))
+        // 171일차: 버튼 모양은 EditorTopActionBar로 옮겼다. 화면이 넘기는 값과 버튼이 잠기는 조건을 함께 본다.
+        val barCall = extractBalancedCall(source, source.indexOf("EditorTopActionBar("))
+        listOf("enabled = controlsEnabled", "isFlipAnimating = isFlipAnimating", "onFlip = triggerFlip").forEach {
+            assertTrue(it, barCall.contains(it))
+        }
+        assertTrue(topActionBarText.contains("onClick = onFlip,\n            enabled = enabled && !isFlipAnimating"))
         assertTrue(POSTCARD_FLIP_DURATION_MS in 650 until 1100)
         // 115일차 QA: 날개가 생긴 뒤 정지 화면의 dog-ear 힌트는 불필요해져 제거했다.
         assertFalse(source.contains("drawIdleCornerFoldHint"))

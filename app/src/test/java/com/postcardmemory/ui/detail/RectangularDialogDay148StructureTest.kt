@@ -73,10 +73,8 @@ class RectangularDialogDay148StructureTest {
 
     @Test
     fun confirmDialogs_areSquarePaper_andDeleteKeepsDangerColor() {
-        val detail = read("ui/detail/DetailScreen.kt")
-
-        val delete = slice(detail, "if (showDeleteDialog) {", "if (showFutureMailDatePicker) {")
-        val future = slice(detail, "if (showFutureMailConfirmDialog) {", "if (exportState is ExportState.Success) {")
+        val delete = slice(read("ui/detail/EditorConfirmDialogs.kt"), "internal fun DeletePostcardDialog(")
+        val future = slice(read("ui/detail/FutureMailSendDialogs.kt"), "internal fun FutureMailConfirmDialog(")
         for ((label, body) in listOf("엽서 삭제 확인창" to delete, "미래로 보내기 확인창" to future)) {
             assertSquare(label, body, 1)
             assertTrue("$label: 종이색 바탕", body.contains("containerColor = PaperSurface"))
@@ -108,7 +106,7 @@ class RectangularDialogDay148StructureTest {
         assertSquare("놀이 화면 안내", slice(read("ui/gallery/GalleryPlayStage.kt"), "if (showNotEnoughHint)", "엽서가 3장 모이면"), 2)
         assertTrue(
             "미래 우체통 날짜 창",
-            slice(read("ui/detail/DetailScreen.kt"), "DatePickerDialog(\n", "confirmButton").contains("shape = RectangleShape")
+            slice(read("ui/detail/FutureMailSendDialogs.kt"), "    DatePickerDialog(\n", "confirmButton").contains("shape = RectangleShape")
         )
     }
 
