@@ -173,7 +173,6 @@ import com.postcardmemory.ui.components.PostcardBackExportCapture
 import com.postcardmemory.data.Postcard
 import androidx.compose.ui.platform.LocalFocusManager
 import com.postcardmemory.ui.components.PostcardDateFormat
-import com.postcardmemory.ui.components.PostcardLayoutPicker
 import com.postcardmemory.ui.components.MaskingTapeContent
 import com.postcardmemory.ui.components.PostcardLayoutStyle
 import com.postcardmemory.ui.components.PostcardTextFont
@@ -471,9 +470,6 @@ internal fun snappedDoodleLineEndpoint(
     DoodleLineSnapDirection.VERTICAL -> Offset(start.x, current.y)
     DoodleLineSnapDirection.NONE -> current
 }
-
-/** 사진 탭의 페이지 인덱스. 하단 고정 영역에 레이아웃/사진 편집 선택 EditorSubcategoryNavBar가 이 탭에서만 얹힌다. */
-internal const val PHOTO_TAB_PAGE_INDEX = 0
 
 /** 배경 탭의 페이지 인덱스. 하단 고정 영역에 색상/패턴 선택 EditorSubcategoryNavBar가 이 탭에서만 얹힌다. */
 internal const val BACKGROUND_TAB_PAGE_INDEX = 1
@@ -1798,15 +1794,6 @@ fun DetailScreen(
     val customizationPagerScope = rememberCoroutineScope()
     val customizationPageLabels = remember {
         listOf("사진", "배경", "글귀", "스티커", "테이프", "도장", "낙서")
-    }
-
-    /**
-     * "사진" 탭 안의 레이아웃 선택과 사진 편집(크기·블러)을 하위 선택으로
-     * 나눈다. 엽서 데이터가 아니라 지금 어떤 패널을 보여줄지만 나타내는
-     * 값이라 Room·ViewModel로 확장하지 않고 화면 로컬 상태로 둔다.
-     */
-    var photoSubTabIndex by rememberSaveable {
-        mutableStateOf(0)
     }
 
     // 통합 작업 공간에서 선택한 조각이나 조준 중인 제작 도구의 종류만 보관한다.
@@ -5078,33 +5065,21 @@ fun DetailScreen(
                 ) { page ->
                     when (page) {
                         0 -> {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment =
-                                    Alignment.CenterHorizontally
-                            ) {
-                            Column(
-                                modifier =
-                                    Modifier.fillMaxWidth(0.92f)
-                            ) {
-                    if (photoSubTabIndex == 0) {
-                    PostcardLayoutPicker(
-                        selectedLayout =
-                            selectedLayout,
-                        onLayoutSelected = { layout ->
-                            viewModel.updateLayoutStyle(
-                                layout.name
-                            )
-                        },
-                        enabled = controlsEnabled,
-                        modifier =
-                            Modifier.fillMaxWidth()
-                    )
-                    } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
+                            // 171일차: 레이아웃과 크기·블러를 사진첩 한 장으로 합쳤다. 저장·실행 취소 연결은 그대로다.
+                            PhotoAlbumPanel(
+                                selectedLayout = selectedLayout,
+                                onLayoutSelected = { layout ->
+                                    viewModel.updateLayoutStyle(layout.name)
+                                },
+                                thumbnails = rememberPhotoAlbumThumbnails(
+                                    postcard = pc,
+                                    handDrawnPattern = HandDrawnPatternCodec
+                                        .hashOf(pc.backgroundPattern)
+                                        ?.let(handDrawnPatterns::get)
+                                ),
+                                enabled = controlsEnabled,
+                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+                                history = {
                         EditorUndoRedoButtons(
                             canUndo = canUndoPhotoTransform,
                             canRedo = canRedoPhotoTransform,
@@ -5118,12 +5093,8 @@ fun DetailScreen(
                             undoContentDescription = "실행 취소",
                             redoContentDescription = "다시 실행"
                         )
-                    }
-
-                    Spacer(
-                        modifier = Modifier.height(10.dp)
-                    )
-
+                                }
+                            ) {
                     if (
                         selectedLayout ==
                         PostcardLayoutStyle.POLAROID
@@ -5155,6 +5126,8 @@ fun DetailScreen(
                                         percent / 100f
                                     )
                             },
+                            inactiveTrackColor = InkPrimary.copy(alpha = .2f),
+                            compact = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                     } else {
@@ -5168,6 +5141,7 @@ fun DetailScreen(
 
                         EditorPercentSlider(
                             label = "크기",
+                            note = "세 레이아웃에 함께 적용",
                             percent =
                                 stampPhotoScalePercent,
                             minPercent = if (isNarrowScaleRange) 85 else 70,
@@ -5193,13 +5167,11 @@ fun DetailScreen(
                                         percent / 100f
                                     )
                             },
+                            inactiveTrackColor = InkPrimary.copy(alpha = .2f),
+                            compact = true,
                             modifier = Modifier.fillMaxWidth()
                         )
                     }
-
-                    Spacer(
-                        modifier = Modifier.height(14.dp)
-                    )
 
                     EditorPercentSlider(
                         label = "블러",
@@ -5228,10 +5200,10 @@ fun DetailScreen(
                                     percent / 100f
                                 )
                         },
+                        inactiveTrackColor = InkPrimary.copy(alpha = .2f),
+                        compact = true,
                         modifier = Modifier.fillMaxWidth()
                     )
-                    }
-                            }
                             }
                         }
 
@@ -6661,14 +6633,7 @@ fun DetailScreen(
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (customizationPagerState.currentPage == PHOTO_TAB_PAGE_INDEX) {
-                        EditorSubcategoryNavBar(
-                            options = listOf("레이아웃", "사진 편집"),
-                            selectedIndex = photoSubTabIndex,
-                            onOptionSelected = { photoSubTabIndex = it },
-                            enabled = controlsEnabled
-                        )
-                    } else if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {
+                    if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {
                         TapeWorkspaceDock(tapeWorkspace,controlsEnabled && !maskingTapePlaceSession.isAiming && !maskingTapePlaceSession.isPlacing)
                     } else if (customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX) {
                         DoodleStationeryTray(

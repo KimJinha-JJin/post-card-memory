@@ -180,7 +180,14 @@ class DecorationDieLineRenderTest {
                 }
                 selected = false
                 case = next
-                val plain = shot().all()
+                var plain = shot().all()
+                if (next.source === LabelDieLine) {
+                    // 라벨은 임시 그림으로 시작해 백그라운드에서 만든 재질로 바뀐다. 느린 컴퓨터에서
+                    // 임시 그림을 기준으로 삼지 않도록 바뀔 때까지(이미 바뀌었으면 3초) 기다린다.
+                    val first = plain
+                    val deadline = System.nanoTime() + 3_000_000_000L
+                    while (plain.contentEquals(first) && System.nanoTime() < deadline) plain = shot().all()
+                }
                 selected = true
                 val marked = shot()
                 File(out, "${next.name}.png").outputStream().use { marked.compress(Bitmap.CompressFormat.PNG, 100, it) }

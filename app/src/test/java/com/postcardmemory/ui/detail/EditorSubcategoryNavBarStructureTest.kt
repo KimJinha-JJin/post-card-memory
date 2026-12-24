@@ -47,23 +47,13 @@ class EditorSubcategoryNavBarStructureTest {
     }
 
     @Test
-    fun detailScreen_keepsPhotoNavAndUsesUnifiedStickerWorkspaceAndDoodleTray() {
-        assertEquals(
-            "EditorSubcategoryNavBar 호출은 사진 탭 1곳이어야 함",
-            1,
-            Regex("""EditorSubcategoryNavBar\(""")
-                .findAll(detailScreenText)
-                .count()
+    fun detailScreen_usesPhotoAlbumUnifiedStickerWorkspaceAndDoodleTray() {
+        assertFalse(
+            "171일차: 사진 탭은 사진첩 한 장으로 합쳐 하단 선택줄이 없어야 함",
+            detailScreenText.contains("EditorSubcategoryNavBar(")
         )
-
-        val photoCallIndex = detailScreenText.indexOf("EditorSubcategoryNavBar(")
-        val beforePhoto = detailScreenText.substring(0, photoCallIndex)
-        assertTrue(
-            "첫 번째 EditorSubcategoryNavBar 호출은 PHOTO_TAB_PAGE_INDEX 조건 안에 있어야 함",
-            beforePhoto.trimEnd().endsWith(
-                "if (customizationPagerState.currentPage == PHOTO_TAB_PAGE_INDEX) {"
-            )
-        )
+        assertEquals("사진첩 호출은 1곳", 1, Regex("""PhotoAlbumPanel\(""").findAll(detailScreenText).count())
+        val photoCallIndex = detailScreenText.indexOf("PhotoAlbumPanel(")
 
         assertFalse(
             "156일차: 배경 탭은 색상/패턴 세부 탭 도크가 없어야 함",
@@ -74,19 +64,19 @@ class EditorSubcategoryNavBarStructureTest {
         assertFalse(detailScreenText.contains("} else if (customizationPagerState.currentPage == STICKER_TAB_PAGE_INDEX) {"))
         val workspaceCall = detailScreenText.indexOf("StickerWorkspace(")
         assertTrue(workspaceCall >= 0)
-        assertTrue(detailScreenText.substring(workspaceCall, photoCallIndex).contains("onMake ="))
+        assertTrue(detailScreenText.substring(workspaceCall).contains("onMake ="))
 
         val maskingTapeCallIndex =
             detailScreenText.indexOf("TapeWorkspaceDock(", photoCallIndex + 1)
         assertTrue(
-            "사진 다음 TapeWorkspaceDock 호출을 찾지 못함",
+            "사진첩 다음 TapeWorkspaceDock 호출을 찾지 못함",
             maskingTapeCallIndex > photoCallIndex
         )
         val beforeMaskingTape = detailScreenText.substring(0, maskingTapeCallIndex)
         assertTrue(
-            "네 번째 EditorSubcategoryNavBar 호출은 MASKING_TAPE_TAB_PAGE_INDEX 조건 안에 있어야 함",
+            "TapeWorkspaceDock 호출은 MASKING_TAPE_TAB_PAGE_INDEX 조건 안에 있어야 함",
             beforeMaskingTape.trimEnd().endsWith(
-                "} else if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {"
+                "if (customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX) {"
             )
         )
 
@@ -113,7 +103,7 @@ class EditorSubcategoryNavBarStructureTest {
         val dockIndex = detailScreenText.indexOf("var editorDockOffsetInRoot")
         assertTrue(
             "상단 기능바와 하단 도구는 분리되고 작업대는 하단 도크에 남아야 함",
-            topCallIndex in 0 until dockIndex && dockIndex < photoCallIndex && maskingTapeCallIndex < doodleCallIndex
+            topCallIndex in 0 until dockIndex && photoCallIndex < dockIndex && dockIndex < maskingTapeCallIndex && maskingTapeCallIndex < doodleCallIndex
         )
         assertFalse("하단 도크에 메인 기능바를 중복 표시하지 않음", detailScreenText.substring(dockIndex).contains("EditorTopTabBar("))
     }
