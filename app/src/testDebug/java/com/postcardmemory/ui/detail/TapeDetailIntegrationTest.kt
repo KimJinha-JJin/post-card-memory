@@ -250,7 +250,7 @@ class TapeDetailIntegrationTest {
         click("다음",host)
         var view=ui();shot("design-done")
         repeat(3){
-            click("디자인 고치기",view);view=ui()
+            click("디자인 편집",view);view=ui()
             assertEquals("#2E2638",hex("바탕색",view));assertEquals("#3A7BC8",hex("무늬색",view))
             assertFalse("고치기는 저장이 아님",nodes(view).any {text(it)=="담기"})
             untouched();click("다음",view);view=ui()

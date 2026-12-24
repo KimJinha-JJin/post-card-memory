@@ -217,47 +217,7 @@ fun PhotoStickerPickerPanel(
             horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // 166일차: 스크롤 없이 바로 보이도록 선택한 스티커의 동작을 맨 윗줄에 둔다.
-            if (selectedSticker != null && !isPlaceAiming) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (workspaceMode) {
-                        workspacePicker?.invoke()
-                        EditorActionDivider()
-                    }
-                    EditorTextAction(
-                        text = "복제",
-                        onClick = { onDuplicateSticker(selectedSticker.id) },
-                        enabled = enabled
-                    )
-
-                    EditorActionDivider()
-
-                    // 110일차: 엽서의 스티커는 그대로 두고 통 전용 복사본만 만든다.
-                    if (onStashSticker != null) {
-                        EditorTextAction(
-                            text = "통에 넣기",
-                            onClick = { onStashSticker(selectedSticker.id) },
-                            enabled = enabled
-                        )
-
-                        EditorActionDivider()
-                    }
-
-                    EditorTextAction(
-                        text = "삭제",
-                        onClick = { onDeleteSticker(selectedSticker.id) },
-                        enabled = enabled,
-                        contentColor = GalleryDangerRed
-                    )
-                }
-            }
-
-            if (workspaceMode && selectedSticker == null && !isPlaceAiming) {
+            if (workspaceMode && !isPlaceAiming) {
                 Row(Modifier.weight(1f)) { workspacePicker?.invoke() }
             }
 
@@ -277,6 +237,41 @@ fun PhotoStickerPickerPanel(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
+        }
+
+        // 171일차: 선택한 조각의 동작은 사진·텍스트·라벨 모두 윗줄 바로 아래 한 줄에 둔다.
+        // '붙인 조각'·되돌리기와 같은 줄에 넣으면 좁은 폭에서 '삭제'가 화면 밖으로 밀린다.
+        if (selectedSticker != null && !isPlaceAiming) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EditorTextAction(
+                    text = "복제",
+                    onClick = { onDuplicateSticker(selectedSticker.id) },
+                    enabled = enabled
+                )
+
+                EditorActionDivider()
+
+                // 110일차: 엽서의 스티커는 그대로 두고 통 전용 복사본만 만든다.
+                if (onStashSticker != null) {
+                    EditorTextAction(
+                        text = "통에 넣기",
+                        onClick = { onStashSticker(selectedSticker.id) },
+                        enabled = enabled
+                    )
+
+                    EditorActionDivider()
+                }
+
+                EditorTextAction(
+                    text = "삭제",
+                    onClick = { onDeleteSticker(selectedSticker.id) },
+                    enabled = enabled,
+                    contentColor = GalleryDangerRed
+                )
+            }
         }
 
         if (!workspaceMode || isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
@@ -405,7 +400,7 @@ fun PhotoStickerPickerPanel(
         }
 
         if (selectedSticker != null) {
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(4.dp))
 
             StickerEditModeToolbar(
                 sticker = selectedSticker,

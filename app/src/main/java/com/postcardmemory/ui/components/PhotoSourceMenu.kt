@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.NeutralLight
-import com.postcardmemory.ui.theme.ScreenBackgroundGray
+import com.postcardmemory.ui.theme.PaperSurface
 import kotlinx.coroutines.launch
 
 /** 카메라·갤러리·파일 중 사진 출처를 고르는 공용 바텀시트 */
@@ -67,7 +67,7 @@ fun PhotoSourceMenu(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RectangleShape,
-        containerColor = ScreenBackgroundGray
+        containerColor = PaperSurface
     ) {
         Column(
             modifier = Modifier

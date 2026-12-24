@@ -20,6 +20,7 @@ val InkSecondary = Color(0xFF5B5046) // 보조 텍스트·비활성·선택 채�
 val SunsetGold = Color(0xFF8C5F00)   // 선택 상태·활성 강조 (편집 UI)
 val SunsetCoral = Color(0xFFFF7F8E)  // 콘텐츠 팔레트·장식 포인트
 val DangerRed = Color(0xFFC0392B)    // 삭제·위험 행동
+val InkDisabled = InkSecondary.copy(alpha = 0.45f) // 창에서 아직 누를 수 없는 버튼 글자(누를 수 있는 '취소'와 구분)
 
 /*
  * 포스트카드 콘텐츠(엽서 배경)용 파스텔 — UI 토큰과 무관한 콘텐츠 색

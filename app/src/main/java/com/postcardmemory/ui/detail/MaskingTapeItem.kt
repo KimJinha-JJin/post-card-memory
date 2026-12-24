@@ -158,7 +158,7 @@ enum class MaskingTapeStyle(
         alpha = 0.7f
     ),
     CUSTOM(
-        label = "커스텀",
+        label = "직접 디자인",
         baseColorArgb = 0xFFF4ECDEL,
         patternColorArgb = 0xFF8C5F00L,
         patternKind = MaskingTapePatternKind.PLAIN,

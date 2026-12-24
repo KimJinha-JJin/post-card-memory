@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>UI 일관성 비교 보드</title><link rel="stylesheet" href="style.css"></head><body>
+<header><h1>UI 일관성 비교 보드</h1>
+<p>탭마다 재질과 손동작이 다른 건 문제가 아니었어. 어긋난 곳은 주로 <b>창, 버튼 말, 선택 표시</b>처럼 어느 탭에서나 똑같이 읽혀야 하는 부분이야.</p>
+<div class="sum" id="sum"></div>
+<p class="sub">2026-12-24, main <code>d9f2a97</code>의 코드를 읽고 만들었어. 1~8절은 고치기 전 상태 그대로고, 고친 결과는 맨 위 0절에 있어. <span class="kind">앱 렌더</span>는 앱 코드가 PC 테스트에서 그린 그림이고, <span class="kind">재현 목업</span>은 코드의 치수와 색으로 다시 그린 그림이야. 실기기 캡처는 없어.</p></header>
+<nav><a href="#s0">0 정비 전후</a><a href="#s1">1 전체 현황</a><a href="#s2">2 형태·아이콘</a><a href="#s3">3 색·글자</a><a href="#s4">4 여백·배치</a><a href="#s5">5 조작·피드백</a><a href="#s6">6 물성</a><a href="#s7">7 통일과 유지</a><a href="#s8">8 후속 후보</a></nav>
+
+<section id="s0"><h2>0. 정비 전후</h2><p>같은 화면 크기(390×844dp)와 같은 상태로 앱 코드를 PC에서 그렸어. 폰에서 찍은 건 아니야.</p>
+<div class="g p" id="pairs"></div>
+<h3>조사 항목별 판정</h3><div class="scroll" tabindex="0"><table id="judge"></table></div></section>
+
+<section id="s1"><h2>1. 앱 전체 디자인 현황</h2><p>이미 자리 잡은 공통 문법은 크림 종이 바탕, 직각, 1dp 구분선, 금색 저장, 빨강 삭제, 공용 색 견본집이야.</p>
+<div class="g w">
+<figure><div class="crop" style="aspect-ratio:1152/845"><img src="assets/photo-album.png" alt="사진 탭 사진첩"></div><figcaption><b>사진</b> — 사진첩 한 장과 인덱스 <span class="kind">앱 렌더</span></figcaption></figure>
+<figure><div class="scr pad" id="bg"></div><figcaption><b>배경</b> — 견본집과 무늬 띠 <span class="kind">재현 목업</span> <span class="src">무늬 그림은 단순화했어</span></figcaption></figure>
+<figure><div class="crop" style="aspect-ratio:384/250"><img src="assets/letter-paper.png" alt="글귀 탭 겹친 종이"></div><figcaption><b>글귀</b> — 겹친 종이를 눌러 쓰기 <span class="kind">앱 렌더</span></figcaption></figure>
+<figure><div class="scr" style="padding:8px 0"><div class="desk"></div><div class="tin"></div></div><figcaption><b>스티커</b> — 코르크 작업대와 양철통 <span class="kind">재현 목업</span> 원본 이미지 사용</figcaption></figure>
+<figure><div class="crop" style="aspect-ratio:390/844"><img src="assets/tape-screen.png" alt="테이프 탭 전체 화면"></div><figcaption><b>테이프</b> — 상단바와 천 라벨까지 보이는 전체 화면 <span class="kind">앱 렌더</span></figcaption></figure>
+<div class="g" style="grid-template-columns:1fr;margin:0">
+<figure><div class="crop" style="aspect-ratio:384/365;background:#fff"><img src="assets/stamp-bench.png" alt="도장 작업대"></div><figcaption><b>도장</b> — 끌어 찍는 작업대 <span class="kind">앱 렌더</span> 테스트 바탕이라 흰색</figcaption></figure>
+<figure><div class="scr tray" style="padding:8px 0 0"></div><figcaption><b>낙서</b> — 필기구 받침 <span class="kind">재현 목업</span> 펜을 집은 상태</figcaption></figure></div>
+</div></section>
+
+<section id="s2"><h2>2. 형태·아이콘 비교</h2><p>직각 전환은 거의 끝났어. 남은 4dp 모서리는 대부분 일부러 둔 거야.</p>
+<h3>같은 휴지통인데 선 굵기가 달라 <span class="t B">B6</span></h3>
+<div class="scr pad row" style="gap:20px;max-width:none" id="ic"></div><p class="sub">앞의 다섯은 170일차에 맞춘 선 아이콘, 마지막 하나가 갤러리에 남은 채운 휴지통. <span class="kind">재현 목업</span> <code>detail/EditorTopBarIcons.kt</code> <code>gallery/GalleryScreen.kt:1337</code></p>
+<h3>창의 모서리는 자리마다 정해져 있어 <span class="t C">유지</span></h3>
+<div class="scroll"><table><tr><th>모서리</th><th>쓰는 곳</th><th>판단</th></tr><tr><td>0dp</td><td>편집·확인 창, 시트, 메뉴, 검색칸, 엽서 카드</td><td>공통 문법</td></tr><tr><td>4dp</td><td>갤러리 삭제 창, 책갈피, 테이프 사각 체크, 우체통 버튼</td><td>148·170일차에 남긴 모양</td></tr><tr><td>5·8dp</td><td>오림 종류 견본, 목록의 작은 사진</td><td>170일차에 남긴 모양</td></tr><tr><td>원·알약</td><td>카메라 버튼, 슬라이더 손잡이 / 빈 갤러리 문구</td><td>앞의 둘은 유지, 빈 갤러리 문구는 B8</td></tr></table></div>
+<h3>빈 갤러리만 알약 상자와 이모지 <span class="t B">B8</span></h3><div class="g"><figure><div class="scr pad" style="text-align:center"><div style="display:inline-block;background:#E8DCC6;border-radius:99px;padding:32px 38px;font-size:18px;font-weight:700"><div style="font-size:64px;line-height:1.2;margin-bottom:16px">📮</div>아직 추억이 없어<br>첫 번째 사진을 찍어봐!</div></div><figcaption>지금 <span class="kind">재현 목업</span></figcaption></figure><figure><div class="scr pad" style="text-align:center"><svg width="52" height="52" viewBox="0 0 24 24" style="margin:0 auto 6px"><path d="M4 6H20V18H4ZM4 7L12 13L20 7" fill="none" stroke="#5B5046" stroke-width="1.300"/></svg><span style="font-size:18px;font-weight:700">아직 추억이 없어<br>첫 번째 사진을 찍어봐!</span></div><figcaption>형태 힌트: 상자를 걷고 우편 그림으로</figcaption></figure></div></section>
+
+<section id="s3"><h2>3. 색상·타이포 비교</h2>
+<h3>종이색 앱에 연보라 창이 섞여 있어 <span class="t A">A1</span></h3>
+<div class="g" id="d1"></div><p class="v">바탕색을 안 적은 창에는 부품의 기본색이 나와. 테마에 그 색 자리가 비어 있어서 연보라 #ECE6F0이야. 앱이 쓰는 Material 1.4.0 원본에서 확인했고, 실기기 화면으로는 아직 안 봤어.</p>
+<h3>‘취소’와 ‘지우기’가 창마다 다르게 생겼어 <span class="t A">A3</span> <span class="t A">A4</span></h3>
+<div class="g" id="d2"></div><p class="v">위 창은 코드의 색·굵기·제목 크기로 그린 <span class="kind">재현 목업</span>이야. 점선은 어긋난 자리.</p>
+<h3>저장 창은 이미 잘 맞아 <span class="t C">기준으로 추천</span></h3>
+<div class="g"><figure><img src="assets/letter-dialog.png" alt="글귀 창" style="width:100%;max-width:384px"><figcaption>글귀 창: 취소는 흐린 먹, 저장은 금색 <span class="kind">앱 렌더</span></figcaption></figure><figure><img src="assets/tape-dialog.png" alt="테이프 창" style="width:100%;max-width:390px"><figcaption>테이프 창: 제목은 ‘커스텀’, 들어온 버튼은 ‘직접 디자인’ <span class="t A">A5</span> <span class="kind">앱 렌더</span></figcaption></figure></div>
+<h3>UI 색과 네가 고르는 색은 따로야 <span class="t C">유지</span></h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:0" id="sw"></div><p class="sub">엽서 배경·잉크·테이프 색은 공용 견본집의 콘텐츠 색이라 이 표에 넣지 않았어. <code>theme/Color.kt</code></p>
+<h3>말이 갈리는 곳 <span class="t A">A5</span></h3><div class="scroll"><table><tr><th>뜻</th><th>지금 쓰는 말</th><th>어디서</th><th>추천</th></tr><tr><td>배경에 까는 그림</td><td>패턴 / 무늬</td><td>‘패턴 세기’ 바로 위에 ‘무늬 직접 그리기’</td><td>무늬</td></tr><tr><td>만든 걸 고치기</td><td>편집 / 수정 / 고치기</td><td>테이프·도장 / 글자·라벨 / 테이프 완성 창</td><td>편집</td></tr><tr><td>테이프 만들기</td><td>직접 디자인 / 커스텀</td><td>버튼과 바로 뜨는 창 제목</td><td>직접 디자인</td></tr><tr><td>새로 만들고 확인</td><td>추가 / 저장</td><td>글자 창 / 라벨 창</td><td>추가</td></tr><tr><td>상자에서 테이프 치우기</td><td>빼기 / 삭제</td><td>창 제목은 ‘뺄까?’, 버튼은 ‘삭제’</td><td>빼기</td></tr></table></div>
+<h3>안내 한 줄 <span class="t A">A7</span></h3><div class="scr pad"><p style="font-size:11px;color:#5B5046;font-weight:500;margin:0">좌우로 고르고, 아래로 당겨 써봐</p><p style="font-size:13px;color:#5B5046;margin:10px 0 0"><span class="fix">필기구를 하나 집어 봐</span></p></div><p class="sub">위는 테이프 11sp, 아래는 낙서 13sp. <span class="kind">재현 목업</span></p></section>
+
+<section id="s4"><h2>4. 여백·레이아웃 비교</h2>
+<h3>같은 스티커인데 버튼 자리가 바뀌어 <span class="t A">A6</span></h3><div class="g" id="act"></div>
+<h3>탭 본문의 좌우 여백 <span class="t D">D5</span></h3><div id="mar"></div><p class="sub">384dp 화면 기준. 막대 양옆 빈칸이 실제 여백이야. 통과 받침은 물건 크기를 살린 거라 유지로 봤어. <code>DetailScreen.kt:5081, :5218</code> <code>StickerWorkspace.kt:134–135</code> <code>DoodleStationeryTray.kt</code></p>
+<h3>두 시트의 바탕 <span class="t B">B7</span></h3><div class="g"><figure><div class="scr pad" style="background:#F4ECDE"><div style="background:#E8DCC6;padding:14px;font-size:15px;font-weight:700">사진 가져오기 항목</div></div><figcaption>사진 가져오기 시트 <span class="kind">재현 목업</span></figcaption></figure><figure><div class="scr pad" style="background:#FFFBF3"><div style="background:#8C5F00;color:#fff;padding:14px;text-align:center;font-weight:700;font-size:15px">공유 버튼</div></div><figcaption>공유 시트 <span class="kind">재현 목업</span></figcaption></figure></div></section>
+
+<section id="s5"><h2>5. 공통 조작·피드백 비교</h2>
+<h3>단순 선택지의 표시가 네 가지 <span class="t B">B4</span></h3><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(150px,1fr))" id="sel"></div>
+<p class="v">물건을 드는 표시(도장·필기구·천 라벨·사진 인덱스)는 비교에서 뺐어. 그건 재질에 맞춘 의도된 차이야.</p>
+<h3>대표 버튼의 색 <span class="t B">B5</span></h3><div class="scr pad" id="cta" style="max-width:none"></div>
+<h3>한 통인데 칸마다 할 수 있는 일이 달라 <span class="t A">A2</span></h3><div class="scroll"><table><tr><th>편집 화면의 스티커 통</th><th>누르기</th><th>길게 누르기</th><th>가득 찼을 때 안내</th></tr><tr><td>사진 칸</td><td>꺼내 붙이기</td><td><b style="color:var(--A)">반응 없음</b></td><td>갤러리 달력 아래 통에서 빼라고 해</td></tr><tr><td>텍스트 칸</td><td>꺼내 붙이기</td><td>빼기 확인 창</td><td>길게 눌러 빼라고 해</td></tr><tr><td>라벨 칸</td><td>꺼내 붙이기</td><td>빼기 확인 창</td><td>길게 눌러 빼라고 해</td></tr></table></div>
+<h3>탭별 공통 조작</h3><div class="scroll"><table><tr><th>탭</th><th>실행 취소</th><th>개수</th><th>안내 한 줄</th><th>끝낼 때 진동</th></tr><tr><td>사진</td><td>있음</td><td>1 / 4 (종류)</td><td>있음</td><td>없음</td></tr><tr><td>배경</td><td>있음</td><td>없음</td><td>없음</td><td>견본집만</td></tr><tr><td>글귀</td><td><b>없음</b> <span class="t D">D1</span></td><td>없음</td><td>빈 종이에</td><td>종이 누를 때</td></tr><tr><td>스티커</td><td>있음</td><td>통에만</td><td>있음</td><td>붙는 순간</td></tr><tr><td>테이프</td><td>있음</td><td>상자에만</td><td>있음</td><td>붙는 순간</td></tr><tr><td>도장</td><td>있음</td><td>있음</td><td>있음</td><td>찍는 순간</td></tr><tr><td>낙서</td><td>있음</td><td>있음</td><td>있음</td><td>없음</td></tr></table></div></section>
+
+<section id="s6"><h2>6. 작업대·보관 공간 물성 비교</h2>
+<h3>보관함 셋을 나란히 <span class="t B">B1</span> <span class="t B">B3</span></h3>
+<div class="g w"><figure><div class="scr tin" style="padding:16px 0 0"></div><figcaption><b>편집 화면 스티커 통</b> <span class="t C">기준</span><br>말린 테두리와 안쪽 음영, 둥근 모서리로 두께가 읽혀. <span class="kind">재현 목업</span><span class="src">sticker_workspace_tin_back / divider / front.png</span></figcaption></figure>
+<figure><div class="crop" style="aspect-ratio:780/425"><img src="assets/tape-box.png" alt="테이프 나무 상자"></div><figcaption><b>테이프 상자</b> <span class="t B">B1</span><br>테이프는 둥글고 입체적인데 상자는 평평한 판과 얇은 선이야. 물건과 그릇의 입체감이 안 맞아. <span class="kind">앱 렌더</span><span class="src">MaskingTapeBoxDrawing.kt (코드로 그림)</span></figcaption></figure>
+<figure><div class="scr pad" style="background:#FFFBF3"><svg viewBox="0 0 220 110" width="220"><path d="M6 34H132V98H6Z" fill="#E9E2D2" stroke="#b9ad97"/><path d="M14 58h50M14 64h44M14 86h52M78 58h44M78 64h38M78 86h44" stroke="#aaa08c"/><text x="14" y="50" font-family="serif" font-weight="700" font-size="11" fill="#4d463c">스티커 통</text><text x="146" y="84" font-size="9" fill="#5B5046">최근 담은</text><text x="146" y="97" font-size="9" fill="#5B5046">조각 3개</text></svg></div><figcaption><b>갤러리의 스티커 통</b> <span class="t B">B3</span><br>이름은 같은데 신문지 파우치야. <span class="kind">재현 목업</span> 형태만 단순화<span class="src">gallery/StickerStashPouch.kt</span></figcaption></figure></div>
+<h3>작업대 바닥은 달라도 괜찮아 <span class="t C">유지</span></h3>
+<div class="g w"><figure><div class="scr desk" style="padding:8px 0"></div><figcaption>스티커: 코르크 <span class="kind">재현 목업</span></figcaption></figure><figure><div class="crop" style="aspect-ratio:384/300;background:#fff"><img src="assets/stamp-bench.png" alt="" style="margin-top:-13%"></div><figcaption>도장: 크림 바닥에 나무·인주 <span class="kind">앱 렌더</span></figcaption></figure><figure><div class="scr tray" style="padding:8px 0 0"></div><figcaption>낙서: 크림 받침 <span class="kind">재현 목업</span></figcaption></figure></div>
+<div class="scroll"><table><tr><th>대상</th><th>재질 단서</th><th>빛과 그림자</th><th>보는 각도</th><th>물성 기준과 비교</th></tr><tr><td>도장 작업대</td><td>나뭇결 방향, 잘린 단면, 고무층</td><td>왼쪽 위 빛, 오른쪽 그림자</td><td>비스듬히 위</td><td>나무 단서를 충분히 갖춤</td></tr><tr><td>스티커 작업대</td><td>코르크 알갱이, 옆면 두께, 종이·금속·플라스틱 도구</td><td>아래쪽 바닥 그림자</td><td>위에서</td><td>충분</td></tr><tr><td>양철통</td><td>말린 테두리, 판 두께, 법랑 음영</td><td>통 바닥 그림자는 없음</td><td>거의 정면</td><td>금속 단서 충분. 그림자는 유지하기로 한 상태</td></tr><tr><td>테이프 상자</td><td>나뭇결 선, 옆판</td><td>안쪽 음영만</td><td>정면</td><td>기준이 피하라는 ‘갈색 면 + 반복 곡선’에 가까움</td></tr><tr><td>필기구 받침</td><td>받침 턱, 얇은 테두리</td><td>필기구 그림자</td><td>정면</td><td>배경 역할이라 담백해도 됨</td></tr><tr><td>사진첩</td><td>종이 섬유, 천 책등, 박음질, 겹친 장</td><td>오른쪽 아래</td><td>위에서</td><td>충분</td></tr></table></div><p class="sub">기준: <code>docs/ai/MATERIAL_EXPRESSION_STANDARD.md</code>. 등급 판정은 PC에서 본 그림 기준의 내 판단이야.</p></section>
+
+<section id="s7"><h2>7. 통일 필요 지점과 유지 대상</h2><div class="g w"><div><h3><span class="t A">A</span>맞춰야 해</h3><div id="la"></div></div><div><h3><span class="t B">B</span>조화를 다듬으면 좋아</h3><div id="lb"></div></div><div><h3><span class="t D">D</span>더 보고 정하자</h3><div id="ld"></div></div></div><h3><span class="t C">C</span>일부러 다른 거라 그대로 두자</h3><div class="g w" id="lc"></div></section>
+
+<section id="s8"><h2>8. 후속 작업 후보</h2><p>우선순위는 헷갈리는 정도와 눈에 띄는 정도로 정했어. 쉬운 순서가 아니야. 여기 적힌 건 모두 후보고, 승인된 작업은 없어.</p><div class="scroll" tabindex="0"><table id="cand"></table></div></section>
+<script src="parts.js"></script><script src="data.js"></script><script src="board.js"></script><script src="after.js"></script></body></html>

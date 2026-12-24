@@ -1,5 +1,12 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 171일차 절
 
+## 171일차 추가 — UI 디자인 일관성 정비 (2026-12-24)
+
+- 최종 JVM XML **1742/1742**, **203 suites**, 실패·오류·skip 0(직전 대비 +3). src/test 1614→1617건, 182→183파일. src/testDebug 125건 유지. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
+- 신규 `ui/detail/UiConsistencyDay171StructureTest` 3건(소스 구조): 모든 `AlertDialog`·`ModalBottomSheet`·날짜 창이 종이색 바탕을 지정하는지, 글자형 `취소`가 `InkSecondary`인지(갤러리 여러 장 삭제 창의 테두리 버튼은 제외), 옛 이름(패턴·커스텀·고치기·수정·보관함에서 지우기)이 화면 문구에 돌아오지 않는지.
+- 수정(건수 동일): `TextLabelStickerPropertyEditStructureTest`(새 라벨은 `추가`, 붙인 라벨 편집만 `저장`, 동작 이름 `편집`), `LetterWriteComposeTest`·`TapeDetailIntegrationTest`(바뀐 문구).
+- 보호 밖: 제목 크기와 금색·빨강 버튼, 스티커 동작 줄의 자리와 `삭제`가 가려지지 않는 것, 휴지통 모양(171일차 사용자 실기기 QA 통과), 빈 갤러리(PC 렌더만 확인), 실기기 큰 글꼴, TalkBack.
+
 ## 171일차 추가 — 사진 탭 사진첩 (2026-12-24)
 
 - 최종 JVM XML **1739/1739**, **202 suites**, 실패·오류·skip 0(직전 대비 +7). src/test 1614건/182파일 유지, src/testDebug 118→125건. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.

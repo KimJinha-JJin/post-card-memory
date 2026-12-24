@@ -29,6 +29,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.postcardmemory.ui.theme.InkDisabled
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.InkSecondary
 import com.postcardmemory.ui.theme.PaperSurface
@@ -81,7 +82,7 @@ internal fun HandDrawnPatternDialog(
         titleContentColor = InkPrimary,
         textContentColor = InkPrimary,
         shape = RectangleShape,
-        title = { Text("무늬 하나 그리기", fontSize = 17.sp, fontWeight = FontWeight.Bold) },
+        title = { Text("무늬 하나 그리기", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             Column {
                 Text(
@@ -199,24 +200,24 @@ internal fun HandDrawnPatternDialog(
                         },
                         enabled = !applying
                     ) {
-                        Text("전부 지우기", color = InkPrimary, fontSize = 14.sp)
+                        Text("전체 지우기", color = InkPrimary, fontSize = 14.sp)
                     }
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("닫기", color = InkPrimary, fontWeight = FontWeight.Medium)
+                Text("닫기", color = InkSecondary, fontWeight = FontWeight.Medium)
             }
         },
         confirmButton = {
             val usable = !motif().isEmpty && !applying
             Row {
                 TextButton(onClick = { onApplyOnce(motif()) }, enabled = usable) {
-                    Text("이번 엽서에만", color = if (usable) InkPrimary else InkSecondary, fontWeight = FontWeight.Medium)
+                    Text("이번 엽서에만", color = if (usable) InkPrimary else InkDisabled, fontWeight = FontWeight.Medium)
                 }
                 TextButton(onClick = { onApplyAndKeep(motif()) }, enabled = usable) {
-                    Text("보관하고 쓰기", color = if (usable) SunsetGold else InkSecondary, fontWeight = FontWeight.Bold)
+                    Text("보관하고 쓰기", color = if (usable) SunsetGold else InkDisabled, fontWeight = FontWeight.Bold)
                 }
             }
         }

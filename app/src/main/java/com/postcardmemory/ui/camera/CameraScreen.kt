@@ -69,6 +69,7 @@ import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.BrutalWhite
 import com.postcardmemory.ui.theme.ScreenBackgroundGray
 import com.postcardmemory.ui.theme.SoftGray
+import com.postcardmemory.ui.theme.SunsetGold
 import com.postcardmemory.ui.theme.SurfaceGray
 import java.io.File
 import kotlin.math.max
@@ -763,7 +764,7 @@ private fun CropEditorScreen(
                 },
                 enabled = viewportSize > 0f,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GraphiteAccent,
+                    containerColor = SunsetGold,
                     contentColor = BrutalWhite,
                     disabledContainerColor =
                         NeutralLight,

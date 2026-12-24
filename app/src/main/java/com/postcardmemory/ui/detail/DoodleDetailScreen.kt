@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.postcardmemory.ui.components.EditorQuietHint
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.fandeck.ColorFanDeckButton
@@ -90,11 +91,9 @@ fun DoodlePanel(
             )
             if (!pickToolHintVisible) Spacer(modifier = Modifier.weight(1f))
             if (pickToolHintVisible) {
-                Text(
+                EditorQuietHint(
                     text = "필기구를 하나 집어 봐",
-                    modifier = Modifier.weight(1f).padding(start = 8.dp),
-                    color = GraphiteAccent,
-                    fontSize = 13.sp
+                    modifier = Modifier.weight(1f).padding(start = 8.dp)
                 )
             }
             EditorUndoRedoButtons(
@@ -169,10 +168,10 @@ fun DoodlePanel(
 
                     Box(
                         modifier = Modifier
-                            .size(5.dp)
+                            .size(width = 24.dp, height = 2.dp)
                             .background(
                                 color = if (isWidthSelected) SunsetGold else Color.Transparent,
-                                shape = CircleShape
+                                shape = RoundedCornerShape(1.dp)
                             )
                     )
                 }

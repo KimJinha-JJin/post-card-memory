@@ -1,6 +1,12 @@
 package com.postcardmemory.ui.gallery
 
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.res.painterResource
+import com.postcardmemory.ui.detail.EditorTopBarIcons
+import com.postcardmemory.ui.components.SealPreviewContent
+import com.postcardmemory.ui.detail.SealType
 import java.io.File
 import com.postcardmemory.ui.components.PinkingPhotoShape
 import coil.compose.AsyncImage
@@ -968,34 +974,9 @@ fun GalleryScreen(
                     .padding(paddingValues),
                 contentAlignment = Alignment.Center
             ) {
-                GalleryPaperBackground(modifier = Modifier.matchParentSize())
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .background(
-                            color = PaperTray,
-                            shape = CircleShape
-                        )
-                        .padding(
-                            horizontal = 38.dp,
-                            vertical = 32.dp
-                        )
-                ) {
-                    Text(
-                        text = "📮",
-                        fontSize = 64.sp
-                    )
-
-                    Text(
-                        text = "아직 추억이 없어\n첫 번째 사진을 찍어봐!",
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = BrutalBlack,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 16.dp)
-                    )
-                }
+                val paperTile = rememberGalleryPaperTile()
+                GalleryPaperBackground(tile = paperTile, modifier = Modifier.matchParentSize())
+                GalleryEmptySheet(paperTile)
             }
         } else {
             // 배경과 기억 저울이 같은 종이 디코딩 결과를 공유한다.
@@ -1334,6 +1315,57 @@ fun GalleryScreen(
 }
 
 /**
+ * 엽서가 한 장도 없는 갤러리. 미래 우체통의 빈 장부와 같은 문법(가위 가장자리 종이 한 장, 흐린 봉투와
+ * 빈 소인)으로 비어 있음을 알린다. 안내만 하고, 촬영·불러오기는 화면의 기존 버튼이 맡는다.
+ */
+@Composable
+internal fun GalleryEmptySheet(paper: ImageBitmap) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .padding(horizontal = 32.dp)
+            .calendarPaperSheet(paper)
+            .padding(horizontal = 36.dp, vertical = 28.dp)
+    ) {
+        Box(modifier = Modifier.size(96.dp, 64.dp)) {
+            Image(
+                painter = painterResource(R.drawable.visit_calendar_envelope_base),
+                contentDescription = null,
+                modifier = Modifier
+                    .offset(x = 14.dp, y = 18.dp)
+                    .size(64.dp, 37.dp)
+                    .rotate(-3f)
+                    .alpha(0.85f)
+            )
+            SealPreviewContent(
+                type = SealType.CIRCLE_POSTMARK,
+                color = InkSecondary,
+                modifier = Modifier
+                    .offset(x = 60.dp, y = 4.dp)
+                    .size(32.dp)
+                    .rotate(-12f)
+                    .alpha(0.5f)
+            )
+        }
+        Text(
+            text = "아직 추억이 없어",
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = InkPrimary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 10.dp)
+        )
+        Text(
+            text = "첫 번째 사진을 찍어봐!",
+            fontSize = 14.sp,
+            color = InkSecondary,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 4.dp)
+        )
+    }
+}
+
+/**
  * 141일차 B안: 선택 모드 상단 삭제 버튼. 휴지통 아이콘과 "삭제" 글자를 적갈색 테두리·종이색
  * 바탕·2dp 모서리 상자에 함께 둔다(알약형 아님). 보이는 상자는 36dp, 터치 영역은 48dp.
  */
@@ -1355,7 +1387,7 @@ private fun GallerySelectionDeleteButton(onClick: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.Delete,
+                imageVector = EditorTopBarIcons.Delete,
                 contentDescription = null,
                 tint = GalleryDangerRed,
                 modifier = Modifier.size(18.dp)

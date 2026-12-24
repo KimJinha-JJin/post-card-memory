@@ -112,7 +112,7 @@ internal fun LetterPaperStack(
             .padding(top = 28.dp, bottom = 24.dp, start = 16.dp, end = 16.dp)
             .size(paperSize)
             .semantics {
-                contentDescription = if (written) "글귀 고치기: $message" else "글귀 쓰기"
+                contentDescription = if (written) "글귀 편집: $message" else "글귀 쓰기"
             }
             .clickable(
                 interactionSource = interaction,

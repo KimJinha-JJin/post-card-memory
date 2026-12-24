@@ -152,11 +152,11 @@ class LetterWriteComposeTest {
                 open = false
                 message = "처음 같이 본 바다\n바람이 많이 불었지"
                 screen.settle()
-                assertNotNull("쓴 편지지", screen.described("글귀 고치기"))
+                assertNotNull("쓴 편지지", screen.described("글귀 편집"))
                 assertNull(screen.described("글귀 쓰기"))
                 save(screen.capture(), "paper-written-$w")
 
-                screen.click(screen.described("글귀 고치기"))
+                screen.click(screen.described("글귀 편집"))
                 assertEquals("닫았다 다시 열 수 있음", 2, opened)
                 open = false
                 message = longMessage
@@ -170,7 +170,7 @@ class LetterWriteComposeTest {
     fun paperStack_disabledDoesNotOpen() {
         var opened = 0
         show(384, 832, content = { LetterPaperStack("글", enabled = false, isOpen = false, onOpen = { opened++ }) }) { screen ->
-            val node = screen.described("글귀 고치기")!!
+            val node = screen.described("글귀 편집")!!
             assertNotNull(node.config.getOrNull(SemanticsProperties.Disabled))
             assertEquals(0, opened)
         }

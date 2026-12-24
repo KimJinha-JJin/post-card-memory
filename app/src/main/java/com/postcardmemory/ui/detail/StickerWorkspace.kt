@@ -62,6 +62,10 @@ import com.postcardmemory.R
 import com.postcardmemory.ui.components.LabelStickerContent
 import com.postcardmemory.ui.components.TextStickerContent
 import com.postcardmemory.ui.components.EditorTextAction
+import com.postcardmemory.ui.theme.GalleryDangerRed
+import com.postcardmemory.ui.theme.InkPrimary
+import com.postcardmemory.ui.theme.InkSecondary
+import com.postcardmemory.ui.theme.PaperSurface
 import com.postcardmemory.utils.StashedPhotoSticker
 import kotlin.math.roundToInt
 
@@ -88,7 +92,10 @@ internal fun PlacedStickerPicker(
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = RectangleShape,
-        title = { Text("붙인 조각 고르기") },
+        containerColor = PaperSurface,
+        titleContentColor = InkPrimary,
+        textContentColor = InkPrimary,
+        title = { Text("붙인 조각 고르기", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
         text = {
             LazyColumn(Modifier.heightIn(max = 320.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(photos, key = { "p:${it.id}" }) { photo ->
@@ -109,7 +116,7 @@ internal fun PlacedStickerPicker(
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("닫기") } }
+        confirmButton = { TextButton(onClick = onDismiss) { Text("닫기", color = InkSecondary, fontWeight = FontWeight.Medium) } }
     )
 }
 
@@ -246,9 +253,23 @@ private fun WorkspaceTin(
         }
     }
     pendingRemoval?.let { (kind, id) ->
-        AlertDialog(onDismissRequest = { pendingRemoval = null }, shape = RectangleShape, title = { Text("통에서 조각을 뺄까?") }, text = { Text("이미 엽서에 붙인 스티커는 그대로 남아.") }, confirmButton = {
-            TextButton(onClick = { if (kind == 1) onRemoveText(id) else onRemoveLabel(id); pendingRemoval = null }) { Text("빼기") }
-        }, dismissButton = { TextButton(onClick = { pendingRemoval = null }) { Text("취소") } })
+        AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            shape = RectangleShape,
+            containerColor = PaperSurface,
+            titleContentColor = InkPrimary,
+            textContentColor = InkPrimary,
+            title = { Text("이 조각을 통에서 뺄까?", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
+            text = { Text("엽서에 이미 붙인 스티커는 그대로 남아.") },
+            confirmButton = {
+                TextButton(onClick = { if (kind == 1) onRemoveText(id) else onRemoveLabel(id); pendingRemoval = null }) {
+                    Text("빼기", color = GalleryDangerRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) { Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium) }
+            }
+        )
     }
 }
 

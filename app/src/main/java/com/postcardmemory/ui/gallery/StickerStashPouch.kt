@@ -67,7 +67,6 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
-import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.InkSecondary
 import com.postcardmemory.ui.theme.PaperSurface
@@ -398,7 +397,7 @@ internal fun StickerStashPage(
             containerColor = PaperSurface,
             titleContentColor = BrutalBlack,
             textContentColor = BrutalBlack,
-            title = { Text("이 조각을 통에서 뺄까?", fontWeight = FontWeight.SemiBold) },
+            title = { Text("이 조각을 통에서 뺄까?", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
             text = { Text("엽서에 이미 붙인 스티커는 그대로 남아.") },
             confirmButton = {
                 TextButton(
@@ -408,12 +407,12 @@ internal fun StickerStashPage(
                         onRemove(target)
                     }
                 ) {
-                    Text("빼기", color = GalleryDangerRed, fontWeight = FontWeight.SemiBold)
+                    Text("빼기", color = GalleryDangerRed, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { confirmRemove = null }) {
-                    Text("취소", color = GraphiteAccent, fontWeight = FontWeight.Bold)
+                    Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium)
                 }
             }
         )
