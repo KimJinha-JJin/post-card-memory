@@ -92,8 +92,8 @@ class EditorTopBarIconsTest {
     @Test
     fun topBarKeepsButtonOrderLabelsAndTints() {
         val source = readStructureTestSource(listOf(
-            "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-            "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"))
+            "src/main/java/com/postcardmemory/ui/detail/EditorTopActionBar.kt",
+            "app/src/main/java/com/postcardmemory/ui/detail/EditorTopActionBar.kt"))
         val start = source.indexOf("paneTitle = \"엽서 꾸미기\"")
         val bar = source.substring(start, source.indexOf("DropdownMenu(", start))
         val expected = listOf(
@@ -120,10 +120,10 @@ class EditorTopBarIconsTest {
     @Test
     fun moreMenuKeepsItemOrderLabelsAndTints() {
         val source = readStructureTestSource(listOf(
-            "src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt",
-            "app/src/main/java/com/postcardmemory/ui/detail/DetailScreen.kt"))
+            "src/main/java/com/postcardmemory/ui/detail/EditorTopActionBar.kt",
+            "app/src/main/java/com/postcardmemory/ui/detail/EditorTopActionBar.kt"))
         val start = source.indexOf("DropdownMenu(", source.indexOf("paneTitle = \"엽서 꾸미기\""))
-        val menu = source.substring(start, source.indexOf("HorizontalDivider(", start))
+        val menu = source.substring(start)
         val items = menu.split("DropdownMenuItem(").drop(1)
         assertEquals("메뉴 3개", 3, items.size)
         listOf(

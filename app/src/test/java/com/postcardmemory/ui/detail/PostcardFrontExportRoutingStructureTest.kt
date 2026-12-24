@@ -30,36 +30,61 @@ class PostcardFrontExportRoutingStructureTest {
     private fun count(text: String, pattern: String): Int =
         Regex(pattern).findAll(text).count()
 
+    private val topActionBar by lazy {
+        source("com/postcardmemory/ui/detail/EditorTopActionBar.kt")
+    }
+
     /**
      * 상단바 버튼의 onClick·enabled·진행 표시 부분. 125일차에 공유·파일 내보내기를 케밥 메뉴에서
      * 상단바 IconButton으로 옮겨, 그 버튼의 contentDescription 직전 IconButton( 부터 자른다.
+     * 171일차에 버튼 모양은 EditorTopActionBar.kt로 옮겼고, 누르면 하는 일은 [menuHandler]가 본다.
      */
-    private fun menuHandler(label: String): String {
-        val description = detailScreen.indexOf("contentDescription = \"$label\"")
+    private fun topBarButton(label: String): String {
+        val description = topActionBar.indexOf("contentDescription = \"$label\"")
         assertTrue("[$label] 상단바 버튼을 찾지 못했다", description >= 0)
         assertEquals(
             "[$label] 버튼은 한 곳에만 있어야 한다",
             description,
-            detailScreen.lastIndexOf("contentDescription = \"$label\"")
+            topActionBar.lastIndexOf("contentDescription = \"$label\"")
         )
-        val start = detailScreen.lastIndexOf("IconButton(", description)
+        val start = topActionBar.lastIndexOf("IconButton(", description)
         assertTrue("[$label] IconButton 안에 있어야 한다", start >= 0)
-        return detailScreen.substring(start, description)
+        return topActionBar.substring(start, description)
+    }
+
+    /** DetailScreen이 상단바에 넘기는 공유·내보내기 실행 블록. */
+    private fun menuHandler(label: String): String {
+        val call = topActionBarCall()
+        val start = call.indexOf(if (label == "공유") "onShare = {" else "onExport = {")
+        assertTrue("[$label] 실행 블록을 찾지 못했다", start >= 0)
+        return call.substring(start, call.indexOf(if (label == "공유") "onExport = {" else "onOpenBookmark = {", start))
+    }
+
+    private fun topActionBarCall(): String {
+        assertEquals("상단바는 한 곳에서만 그린다", 1, count(detailScreen, """\bEditorTopActionBar\("""))
+        return extractBalancedCall(detailScreen, detailScreen.indexOf("EditorTopActionBar("))
     }
 
     /** 옮긴 버튼도 메뉴 항목과 같은 조건으로 막히고, 준비 중에는 같은 상태로 진행 표시를 보여 준다. */
     @Test
     fun topBarButtonsKeepTheMenuGuardAndProgressState() {
         mapOf(
-            "공유" to "if (shareState is ShareState.Preparing)",
-            "파일 내보내기" to "if (exportState is ExportState.Exporting)"
+            "공유" to "if (sharePreparing)",
+            "파일 내보내기" to "if (exporting)"
         ).forEach { (label, progress) ->
-            val handler = menuHandler(label)
-            assertTrue("[$label] controlsEnabled로 막혀야 한다", handler.contains("enabled = controlsEnabled"))
+            val handler = topBarButton(label)
+            assertTrue("[$label] 넘겨받은 잠금으로 막혀야 한다", handler.contains("enabled = enabled"))
+            assertTrue("[$label] 자기 실행 블록에 연결돼야 한다", handler.contains(if (label == "공유") "onClick = onShare" else "onClick = onExport"))
             assertTrue("[$label] 진행 표시가 기존 상태를 읽어야 한다", handler.contains(progress))
             assertTrue("[$label] 진행 표시가 있어야 한다", handler.contains("CircularProgressIndicator("))
             assertTrue("[$label] 진행 표시는 기존 18dp", handler.contains(".size(18.dp)"))
         }
+        val call = topActionBarCall()
+        listOf(
+            "enabled = controlsEnabled",
+            "sharePreparing = shareState is ShareState.Preparing",
+            "exporting = exportState is ExportState.Exporting"
+        ).forEach { assertTrue("[$it] 기존 상태를 그대로 넘겨야 한다", call.contains(it)) }
     }
 
     @Test
