@@ -27,7 +27,6 @@ import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -61,9 +60,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -75,7 +72,6 @@ import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -125,7 +121,6 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -140,7 +135,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.res.imageResource
@@ -1126,47 +1120,6 @@ internal fun createFrontOverlaysForExport(
             )
     )
 
-/**
- * 편집 패널의 보조 행동(예: 사진에서 색 가져오기)에 쓰는 가벼운 외곽선
- * 버튼. 주요 선택지와 달리 검은 풀폭 버튼으로 강조하지 않고, 아이콘+라벨만
- * 얇은 테두리로 보여 준다.
- */
-@Composable
-private fun EditorSecondaryButton(
-    text: String,
-    icon: ImageVector,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, SurfaceGray),
-        colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = BrutalBlack
-        ),
-        modifier = modifier
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp)
-        )
-
-        Spacer(
-            modifier = Modifier.size(6.dp)
-        )
-
-        Text(
-            text = text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-    }
-}
-
 private fun isPositionInsideTapedFilmPhotoBounds(
     position: Offset,
     previewSize: IntSize,
@@ -1596,7 +1549,6 @@ fun DetailScreen(
 
     val photoMaskingTapes by viewModel.photoMaskingTapes.collectAsState()
     val selectedMaskingTapeId by viewModel.selectedMaskingTapeId.collectAsState()
-    val latestPhotoMaskingTapes by rememberUpdatedState(photoMaskingTapes)
     val canUndoMaskingTape by viewModel.canUndoMaskingTape.collectAsState()
     val canRedoMaskingTape by viewModel.canRedoMaskingTape.collectAsState()
 
@@ -2540,7 +2492,7 @@ fun DetailScreen(
 
     /**
      * 배경색 선택(160일차부터 색 견본집 팬덱, 이전 HSV 피커) 전용 — controlsEnabled에서
-     * backgroundUpdateState 조건만 뺀 값. updateBackgroundColor()는 HSV
+     * backgroundUpdateState 조건만 뺀 값. 당시 배경색 저장은 HSV
      * 드래그 프레임마다 즉시 호출돼 backgroundUpdateState를 Saving→Success로
      * 매우 빠르게 반복 전환시키므로, controlsEnabled를 그대로 이 피커의
      * enabled로 넘기면 피커 자신의 저장 상태가 자신의 입력을 계속 막았다

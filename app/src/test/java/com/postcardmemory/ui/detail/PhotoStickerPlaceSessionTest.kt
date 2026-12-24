@@ -285,39 +285,6 @@ class PhotoStickerPlaceSessionTest {
         )
     }
 
-    @Test
-    fun gripOffset_forCutout_isLowestOpaquePointAfterRotation() {
-        val points = listOf(Offset(-0.3f, 0.1f), Offset(0.2f, 0.4f))
-
-        val upright = photoStickerGripOffset(points, stickerSidePx = 100f, rotationDegrees = 0f, gripInsetPx = 2f)
-        assertEquals(20f, upright.x, 0.001f)
-        assertEquals(38f, upright.y, 0.001f)
-
-        // 180도 돌리면 두 점이 (30, -10)·(-20, -40)이 되고, 더 아래인 (30, -10)을 집는다 —
-        // 그림이 모두 중심 위에 있어도 허공(중심)이 아니라 그림 끝을 문다.
-        val flipped = photoStickerGripOffset(points, stickerSidePx = 100f, rotationDegrees = 180f, gripInsetPx = 2f)
-        assertEquals(30f, flipped.x, 0.001f)
-        assertEquals(-12f, flipped.y, 0.001f)
-    }
-
-    @Test
-    fun gripOffset_withoutCutout_isLowerEdgeCenter() {
-        assertEquals(
-            Offset(0f, 58f),
-            photoStickerGripOffset(null, stickerSidePx = 120f, rotationDegrees = 35f, gripInsetPx = 2f)
-        )
-        assertEquals(
-            Offset(0f, 58f),
-            photoStickerGripOffset(emptyList(), stickerSidePx = 120f, rotationDegrees = 0f, gripInsetPx = 2f)
-        )
-    }
-
-    @Test
-    fun gripDistance_reachesLowerEdgeMinusInset_andNeverGoesNegative() {
-        assertEquals(58f, photoStickerGripDistance(stickerSidePx = 120f, gripInsetPx = 2f), 0f)
-        assertEquals(0f, photoStickerGripDistance(stickerSidePx = 2f, gripInsetPx = 5f), 0f)
-    }
-
     // ---- 166일차: 이형지에서 떼기 · 쓸어 붙이기 ----
 
     private fun freshlyCut(): PhotoStickerPlaceSession<String> =

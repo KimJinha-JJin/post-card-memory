@@ -230,28 +230,6 @@ class BackgroundEditViewModelTest {
     }
 
     @Test
-    fun customColorDialogSessionIsOneHistoryUnitAndNoNetChangeLeavesNoEntry() {
-        vm.beginBackgroundColorDialog()
-        vm.updateBackgroundColor(0xFF112233L)
-        vm.updateBackgroundColor(0xFF223344L)
-        vm.updateBackgroundColor(0xFF334455L)
-        vm.endBackgroundColorDialog()
-        assertBoth(Triple(0xFF334455L, "NONE", 1f))
-        vm.undoBackgroundChange(); assertBoth(Triple(colorA, "NONE", 1f))
-        assertFalse("창 한 번 = 기록 하나", vm.canUndoBackground.value)
-
-        vm.redoBackgroundChange(); settle()
-        vm.undoBackgroundChange(); settle()
-        vm.beginBackgroundColorDialog()
-        vm.updateBackgroundColor(0xFF998877L)
-        vm.updateBackgroundColor(colorA)
-        vm.endBackgroundColorDialog()
-        settle()
-        assertFalse("결국 같은 색이면 빈 기록을 남기지 않음", vm.canUndoBackground.value)
-        assertEquals(colorA, room().first)
-    }
-
-    @Test
     fun saveFailureRestoresLastGoodStateAndHistory() {
         vm.commitBackgroundColor(colorB); settle()
         failNextWrite = true
@@ -278,17 +256,6 @@ class BackgroundEditViewModelTest {
         assertTrue("되돌리기 실패 후에도 같은 기록으로 다시 되돌릴 수 있어야 함", vm.canUndoBackground.value)
         assertFalse(vm.canRedoBackground.value)
         vm.undoBackgroundChange(); assertBoth(Triple(colorA, "NONE", 1f))
-    }
-
-    @Test
-    fun customDialogFailureLeavesNoEmptyEntry() {
-        vm.beginBackgroundColorDialog()
-        failNextWrite = true
-        vm.updateBackgroundColor(0xFF445566L)
-        settle()
-        vm.endBackgroundColorDialog()
-        assertEquals(Triple(colorA, "NONE", 1f), ui())
-        assertFalse("저장되지 않은 창 변경은 기록을 남기지 않음", vm.canUndoBackground.value)
     }
 
     @Test
@@ -335,20 +302,6 @@ class BackgroundEditViewModelTest {
         assertTrue("다시하기 실패 뒤에도 다시하기 기록이 남아야 함", vm.canRedoBackground.value)
         assertFalse(vm.canUndoBackground.value)
         vm.redoBackgroundChange(); assertBoth(Triple(colorB, "NONE", 1f))
-    }
-
-    @Test
-    fun customDialogMidSessionFailureKeepsEarlierSavedColorAndOneEntry() {
-        vm.beginBackgroundColorDialog()
-        vm.updateBackgroundColor(0xFF112233L); settle()
-        failNextWrite = true
-        vm.updateBackgroundColor(0xFF223344L); settle()
-        assertTrue(vm.backgroundUpdateState.value is BackgroundUpdateState.Error)
-        assertEquals("실패하면 직전에 저장된 창 색으로", Triple(0xFF112233L, "NONE", 1f), ui())
-        assertEquals(Triple(0xFF112233L, "NONE", 1f), room())
-        vm.endBackgroundColorDialog()
-        vm.undoBackgroundChange(); assertBoth(Triple(colorA, "NONE", 1f))
-        assertFalse("창 한 번 = 기록 하나", vm.canUndoBackground.value)
     }
 
     @Test

@@ -50,7 +50,6 @@ class RectangularDialogDay148StructureTest {
         assertSquare("라벨 편집 창", slice(label, "private fun LabelStickerEditDialog("), 2)
 
         val tape = read("ui/detail/MaskingTapeDetailScreen.kt")
-        assertSquare("테이프 기본 디자인 생성 창", slice(tape, "private fun MaskingTapePresetCreateDialog("), 1)
         assertSquare("테이프 커스텀 생성 창", slice(tape, "private fun MaskingTapeCustomCreateDialog("), 1)
         assertSquare("테이프 편집 창", slice(tape, "private fun MaskingTapeEditDialog("), 1)
         // 160일차: 테이프 색 줄·직접 고르기 창은 공통 색 견본집(팬덱)으로 바뀌었다(아래에서 견본집 전체를 확인).

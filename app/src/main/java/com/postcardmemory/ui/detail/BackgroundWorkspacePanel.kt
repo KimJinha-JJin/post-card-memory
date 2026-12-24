@@ -13,8 +13,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,47 +29,28 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Palette
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.nativeCanvas
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.setProgress
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -86,11 +65,6 @@ import com.postcardmemory.utils.PostcardRenderSpec
  * 156일차 배경 리뉴얼: 색상·패턴 세부 탭과 하단 도크를 없애고 한 화면에 모은 배경 작업 영역.
  * 위에서부터 색 바 + 직접 고르기 / 사진에서 색 가져오기 + 되돌리기 / 사진 색 / 무늬 견본 띠 / 무늬 세기.
  */
-
-private val BarHeight = 12.dp
-private val ThumbRadius = 11.dp
-private val ChipSlotWidth = 22.dp
-private val ChipSize = 16.dp
 
 /** 무늬 견본 한 칸(dp). */
 internal const val BACKGROUND_PATTERN_SAMPLE_WIDTH_DP = 60
@@ -256,40 +230,6 @@ internal fun BackgroundWorkspacePanel(
     }
 }
 
-/** 팔레트+ 아이콘 칸(48dp). 배경 탭과 테이프 디자인 창(159일차)이 같이 쓴다. */
-@Composable
-internal fun PalettePlusButton(
-    contentDescription: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    Box(
-        modifier = modifier
-            .size(48.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .semantics { this.contentDescription = contentDescription }
-            .alpha(if (enabled) 1f else 0.38f),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Default.Palette,
-            contentDescription = null,
-            tint = BrutalBlack,
-            modifier = Modifier.size(22.dp)
-        )
-        Icon(
-            imageVector = Icons.Default.Add,
-            contentDescription = null,
-            tint = BrutalBlack,
-            modifier = Modifier
-                .size(12.dp)
-                .align(Alignment.BottomEnd)
-                .offset(x = (-8).dp, y = (-9).dp)
-        )
-    }
-}
-
 @Composable
 private fun ExtractedColorRow(
     colors: List<PhotoColorExtractor.ExtractedColor>,
@@ -331,144 +271,6 @@ private fun ExtractedColorRow(
             }
         }
     }
-}
-
-/**
- * 색 바. 외형·보간은 [DoodleInkGradientBar]와 같고(낙서 바 코드는 건드리지 않음) 배경 전용 규칙을 더했다.
- * - 끄는 동안 [onPreview]만 부르고, 손을 떼면 [onCommit] 한 번, 취소되면 [onCancel](시작 색 그대로).
- * - 정지점 ±[BACKGROUND_STOP_SNAP_DP] 안에서는 기존 12색 정확값으로 붙는다. 눈금은 그리지 않는다.
- * - 바 위에 정확히 없는 색(직접 고른 색·사진 색)이면 손잡이를 숨긴다. 값은 바꾸지 않는다.
- * - 159일차: 테이프 디자인 창은 [stops]·[label]만 바꿔 같은 바를 쓴다. 기본값은 배경 그대로다.
- */
-@Composable
-internal fun BackgroundColorGradientBar(
-    colorArgb: Long,
-    enabled: Boolean,
-    onPreview: (Long) -> Unit,
-    onCommit: (Long) -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-    stops: List<Long> = BACKGROUND_GRADIENT_STOPS,
-    label: String = "배경 색"
-) {
-    val latestColor by rememberUpdatedState(colorArgb)
-    val latestOnPreview by rememberUpdatedState(onPreview)
-    val latestOnCommit by rememberUpdatedState(onCommit)
-    val latestOnCancel by rememberUpdatedState(onCancel)
-    val brushColors = remember(stops) { stops.map { Color(it.toInt()) } }
-    val position = backgroundGradientPositionFor(colorArgb, stops)
-    val stopIndex = stops.indexOf(colorArgb)
-    val snapPx = with(LocalDensity.current) { BACKGROUND_STOP_SNAP_DP.dp.toPx() }
-    var dragColor by remember { mutableStateOf<Long?>(null) }
-    Canvas(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .padding(horizontal = 2.dp)
-            .alpha(if (enabled) 1f else 0.3f)
-            .semantics {
-                contentDescription = label
-                stateDescription = when {
-                    stopIndex >= 0 -> "기본색 ${stopIndex + 1}번째"
-                    position != null -> "기본색 사이 색"
-                    else -> "색 바에 없는 색, 그대로 유지 중"
-                }
-                progressBarRangeInfo = ProgressBarRangeInfo(position ?: 0f, 0f..1f)
-                if (enabled) {
-                    setProgress { value ->
-                        val p = snapBackgroundPosition(value, 1f, 0f, stops)
-                        latestOnCommit(backgroundColorAt(p, stops))
-                        true
-                    }
-                    customActions = listOf(
-                        CustomAccessibilityAction("다음 기본색") {
-                            latestOnCommit(adjacentBackgroundStop(latestColor, +1, stops)); true
-                        },
-                        CustomAccessibilityAction("이전 기본색") {
-                            latestOnCommit(adjacentBackgroundStop(latestColor, -1, stops)); true
-                        }
-                    )
-                } else {
-                    disabled()
-                }
-            }
-            .then(
-                if (enabled) {
-                    Modifier
-                        .pointerInput(stops) {
-                            val inset = ThumbRadius.toPx()
-                            detectTapGestures { offset ->
-                                val inner = size.width - 2f * inset
-                                val p = snapBackgroundPosition((offset.x - inset) / inner, inner, snapPx, stops)
-                                latestOnCommit(backgroundColorAt(p, stops))
-                            }
-                        }
-                        .pointerInput(stops) {
-                            val inset = ThumbRadius.toPx()
-                            fun colorFor(x: Float): Long {
-                                val inner = size.width - 2f * inset
-                                return backgroundColorAt(snapBackgroundPosition((x - inset) / inner, inner, snapPx, stops), stops)
-                            }
-                            detectHorizontalDragGestures(
-                                onDragStart = { offset ->
-                                    val c = colorFor(offset.x)
-                                    dragColor = c
-                                    latestOnPreview(c)
-                                },
-                                onDragEnd = {
-                                    val c = dragColor
-                                    dragColor = null
-                                    if (c != null) latestOnCommit(c)
-                                },
-                                onDragCancel = {
-                                    dragColor = null
-                                    latestOnCancel()
-                                }
-                            ) { change, _ ->
-                                change.consume()
-                                val c = colorFor(change.position.x)
-                                dragColor = c
-                                latestOnPreview(c)
-                            }
-                        }
-                } else {
-                    Modifier
-                }
-            )
-    ) {
-        val inset = ThumbRadius.toPx()
-        val barH = BarHeight.toPx()
-        val top = (size.height - barH) / 2f
-        val barWidth = size.width - 2f * inset
-        drawRoundRect(
-            brush = Brush.horizontalGradient(brushColors, startX = inset, endX = inset + barWidth),
-            topLeft = Offset(inset, top),
-            size = Size(barWidth, barH),
-            cornerRadius = CornerRadius(barH / 2f)
-        )
-        drawRoundRect(
-            color = Color(0x33473A28),
-            topLeft = Offset(inset, top),
-            size = Size(barWidth, barH),
-            cornerRadius = CornerRadius(barH / 2f),
-            style = Stroke(width = 1.dp.toPx())
-        )
-        if (position != null) {
-            val center = Offset(inset + barWidth * position, size.height / 2f)
-            val r = ThumbRadius.toPx()
-            drawCircle(Color(0x33473A28), radius = r + 1.dp.toPx(), center = center + Offset(0f, 1.dp.toPx()))
-            drawCircle(Color(0xFFFBF7EF), radius = r, center = center)
-            drawCircle(Color(colorArgb.toInt()), radius = r - 3.dp.toPx(), center = center)
-            drawCircle(Color(0x55473A28), radius = r - 3.dp.toPx(), center = center, style = Stroke(width = 1.dp.toPx()))
-        }
-    }
-}
-
-/** 정지점 위치는 정지점 값 그대로, 그 밖은 보간. */
-private fun backgroundColorAt(position: Float, stops: List<Long>): Long {
-    val n = stops.size - 1
-    val k = Math.round(position * n)
-    return if (position == backgroundStopPosition(k, stops)) stops[k] else backgroundGradientColorAt(position, stops)
 }
 
 /** 견본 띠 사이의 얇은 구분선 칸 폭. */

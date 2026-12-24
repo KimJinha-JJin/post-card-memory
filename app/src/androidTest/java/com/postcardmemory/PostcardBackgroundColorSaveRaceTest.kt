@@ -23,7 +23,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * DetailViewModel.updateBackgroundColor의 경합 안전성을 실제 DetailViewModel +
+ * DetailViewModel.commitBackgroundColor의 경합 안전성을 실제 DetailViewModel +
  * 실제 in-memory Room으로 검증한다. `BackgroundColorSaveRaceTest`(JVM replica,
  * `ui.detail` 패키지)가 같은 계열의 시나리오를 FakeViewModel로 이미 재현하고
  * 있고, 이 파일은 그중 "현재 실제 UI 호출자가 있는" 시나리오만 골라 production
@@ -33,7 +33,7 @@ import org.junit.Test
  * 그 값을 쓰는 실제 호출자가 없어(replica 자체 주석 참고) 여기서는 재현하지
  * 않았다 — 존재하지 않는 호출 경로를 꾸며내는 대신 미검증으로 남긴다.
  *
- * 79일차 후속 감사에서 바로잡은 점: production `updateBackgroundColor`는
+ * 79일차 후속 감사에서 바로잡은 점: production 배경 저장은
  * 매 호출마다 `backgroundColorSaveJob?.cancel()`로 **이전 저장 Job 자체를
  * 취소**한다(같은 필드를 대상으로 하는 Job이 하나뿐이라 replica가 가정한
  * "두 저장이 서로 독립적으로 동시에 실행되다 하나가 실패로 끝난다"는 구조는
@@ -87,13 +87,13 @@ class PostcardBackgroundColorSaveRaceTest {
                 withContext(Dispatchers.Main) { vm.loadPostcard(id) }
                 vm.postcard.filterNotNull().first()
 
-                withContext(Dispatchers.Main) { vm.updateBackgroundColor(COLOR_STALE) }
+                withContext(Dispatchers.Main) { vm.commitBackgroundColor(COLOR_STALE) }
                 staleEntered.await() // 오래된 저장이 Mutex를 쥔 채 멈춰 있다.
 
                 // 아직 멈춰 있는 저장이 커밋되기 전에, 사용자가 바로 다른 색을 고른다.
                 // production은 이 호출에서 backgroundColorSaveJob?.cancel()로
                 // 위 멈춰 있는 Job을 취소한다.
-                withContext(Dispatchers.Main) { vm.updateBackgroundColor(COLOR_FRESH) }
+                withContext(Dispatchers.Main) { vm.commitBackgroundColor(COLOR_FRESH) }
 
                 withContext(Dispatchers.Main) { vm.awaitPendingStyleSaves() }
 
@@ -135,7 +135,7 @@ class PostcardBackgroundColorSaveRaceTest {
                 val initialColor = vm.postcard.value!!.backgroundColorArgb
 
                 withContext(Dispatchers.Main) {
-                    vm.updateBackgroundColor(0xFFFF0000L)
+                    vm.commitBackgroundColor(0xFFFF0000L)
                     vm.awaitPendingStyleSaves()
                 }
                 // 실패한 저장은 자기 낙관적 갱신만 되돌린다.
@@ -143,7 +143,7 @@ class PostcardBackgroundColorSaveRaceTest {
                 assertEquals(initialColor, dao.getPostcardById(id)!!.backgroundColorArgb)
 
                 withContext(Dispatchers.Main) {
-                    vm.updateBackgroundColor(0xFF00FF00L)
+                    vm.commitBackgroundColor(0xFF00FF00L)
                     vm.awaitPendingStyleSaves()
                 }
                 assertEquals(0xFF00FF00L, vm.postcard.value!!.backgroundColorArgb)
