@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
@@ -43,6 +45,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.imageResource
@@ -64,6 +67,12 @@ import kotlin.math.roundToInt
 
 private val toolNames = listOf("사진", "텍스트", "라벨")
 private val toolImages = listOf(R.drawable.sticker_workspace_photo, R.drawable.sticker_workspace_text, R.drawable.sticker_workspace_label)
+
+/** 도구 그림은 바닥 그림자가 잘리지 않게 둘레 여백을 두고 구웠다. 그만큼 키워 그려야 도구가 제 크기로 보인다. */
+private const val TOOL_IMAGE_SCALE = 1.2f
+
+/** 세 도구가 한 줄로 서지 않게, 칸에 남는 높이 안에서 위아래로 조금씩 옮긴다. */
+private val toolShifts = listOf(-.3f, .34f, -.12f)
 
 @Composable
 internal fun StickerPlacedPickerAction(enabled: Boolean, onClick: () -> Unit) {
@@ -137,8 +146,14 @@ private fun WorkspaceDesk(height: Dp, enabled: Boolean, onMake: (Int) -> Unit, m
             val w = size.width.roundToInt()
             val h = size.height.roundToInt() - edgeHeight
             val factor = cork.width / 344.dp.toPx()
+            // 작업대가 종이 위에 놓인 그림자. 겹쳐 칠해 가장자리로 갈수록 옅어진다.
+            for (spread in 3 downTo -2) {
+                val e = spread.dp.toPx()
+                drawRect(Color(0xFF4B3218), topLeft = Offset(1.dp.toPx() - e, 3.dp.toPx() - e), size = Size(size.width + 2 * e, size.height + 2 * e), alpha = .05f)
+            }
             drawImage(cork, srcSize = IntSize((w * factor).roundToInt().coerceIn(1, cork.width), (h * factor).roundToInt().coerceIn(1, cork.height)), dstSize = IntSize(w, h))
             drawImage(edge, srcSize = IntSize((w * factor).roundToInt().coerceIn(1, edge.width), edge.height), dstOffset = IntOffset(0, h), dstSize = IntSize(w, edgeHeight))
+            drawRect(Color(0xFFF6E6CB), size = Size(size.width, 1.2.dp.toPx()), alpha = .7f)
         }
         Row(Modifier.fillMaxSize().padding(bottom = 5.dp)) {
             toolNames.forEachIndexed { index, name ->
@@ -146,7 +161,11 @@ private fun WorkspaceDesk(height: Dp, enabled: Boolean, onMake: (Int) -> Unit, m
                     Modifier.weight(1f).fillMaxHeight().clickable(enabled = enabled) { onMake(index) }.padding(horizontal = 2.dp, vertical = 2.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Image(painterResource(toolImages[index]), contentDescription = "$name 만들기", modifier = Modifier.weight(1f).fillMaxWidth(), contentScale = ContentScale.Fit)
+                    Image(painterResource(toolImages[index]), contentDescription = "$name 만들기", modifier = Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                        scaleX = TOOL_IMAGE_SCALE
+                        scaleY = TOOL_IMAGE_SCALE
+                        translationY = toolShifts[index] * (size.height - size.minDimension)
+                    }, contentScale = ContentScale.Fit)
                     Text(name, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Color(0xFF4A2F16), maxLines = 1)
                 }
             }

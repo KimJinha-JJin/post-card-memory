@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>171일차 스티커 작업대 비교</title>
+<style>
+body{margin:0;background:#2F2B28;color:#F3ECE0;font:15px/1.5 'Noto Sans KR','Malgun Gothic',sans-serif}
+header{background:#24211F;padding:16px 20px;border-bottom:1px solid #4A443E}
+h1{font-size:18px;margin:0 0 10px}h2{font-size:16px;margin:0 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0;align-items:center}.row>b{font-size:13px;width:44px;color:#C9BBA6;font-weight:500}
+button{font:inherit;font-size:13px;min-height:34px;padding:4px 11px;border:1px solid #5B534B;background:none;color:inherit;cursor:pointer}
+button[aria-pressed=true]{background:#E8D9BC;color:#24211F;border-color:#E8D9BC;font-weight:700}button:focus-visible{outline:2px solid #8FC4F0;outline-offset:2px}
+main,.pair{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:flex-start}main{padding:20px}
+figure{margin:0;max-width:100%}figcaption{font-size:14px;margin-bottom:8px;color:#F0E4CF;font-weight:600}
+svg.screen{display:block;max-width:100%;height:auto;overflow:hidden}
+section{padding:20px;max-width:1680px;margin:auto}.big{display:block;width:100%;max-width:760px;height:auto}.big+.big{margin-top:16px}
+p{color:#DCCFBA;max-width:760px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs id="defs"></defs></svg>
+<header><h1>171일차 스티커 작업대 비교</h1><div class="row" id="rs"><b>상황</b></div><div class="row" id="rz"><b>크기</b></div></header>
+<main id="screens"></main>
+<section><h2>작업대만 2배로 보기</h2><div id="zoom"></div></section>
+<section><p>엽서와 위쪽 메뉴는 자리를 보여 주는 그림이고, A의 작업대와 통은 170일차까지 앱에 있던 이미지로 재현했어. 통은 네 안이 모두 같아. 확정한 안은 D야. 폰 화면을 찍은 건 아니야.</p></section>
+<script src="../day168-sticker-workspace/art.js"></script>
+<script src="../day168-sticker-workspace/screen.js"></script>
+<script src="style.js"></script>
+<script>
+const $=id=>document.getElementById(id),q=new URLSearchParams(location.search);
+$('defs').innerHTML=DEFS+STYLE_DEFS;
+const state={scenario:STATES[q.get('state')]?q.get('state'):'many',size:SIZES[q.get('size')]?q.get('size'):'s936'};
+function buttons(row,entries,key){while($(row).children.length>1)$(row).lastChild.remove();for(const [id,e] of Object.entries(entries)){const b=document.createElement('button');b.textContent=e.name;b.setAttribute('aria-pressed',state[key]===id);b.onclick=()=>{state[key]=id;draw()};$(row).append(b)}}
+function draw(){
+  buttons('rs',STATES,'scenario');buttons('rz',SIZES,'size');
+  const all=Object.keys(VARIANTS).map(k=>[VARIANTS[k].name,renderVariant(k,state.scenario,state.size,{})]);
+  $('screens').innerHTML=all.map(([n,s])=>`<figure><figcaption>${n}</figcaption>${s.svg}</figure>`).join('');
+  $('zoom').innerHTML=Object.keys(VARIANTS).map(k=>{const s=renderVariant(k,'many',state.size,{}),g=s.G;return `<figcaption>${VARIANTS[k].name}</figcaption>`+s.svg.replace(/class="screen"/,'class="big"').replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/,`viewBox="${g.deskX-6} ${g.deskY-4} ${g.deskW+12} ${g.D+12}" width="${2*(g.deskW+12)}" height="${2*(g.D+12)}"`)}).join('');
+}
+draw();
+</script>
+</body>
+</html>
