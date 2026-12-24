@@ -144,7 +144,6 @@ import com.postcardmemory.ui.components.SealPreviewContent
 import com.postcardmemory.ui.components.TEXT_STICKER_BASE_FONT_SIZE_SP
 import com.postcardmemory.ui.components.TextStickerContent
 import com.postcardmemory.data.FUTURE_MAIL_STATE_SENT
-import com.postcardmemory.ui.detail.stickerpaper.PhotoStickerLook
 import com.postcardmemory.ui.futuremail.daysUntilFutureMail
 import com.postcardmemory.ui.futuremail.isFutureMailArrived
 import com.postcardmemory.ui.gallery.rememberTodayDate
@@ -4591,121 +4590,29 @@ fun DetailScreen(
                             }
                         }
 
-                        val stampAim =
-                            sealStampSession.phase as? SealStampPhase.Aiming
-                        if (stampAim != null) {
-                            SealStampAimLayer(
-                                aim = stampAim,
-                                capturedAtMillis = pc.capturedAt,
-                                sealBaseSize = SEAL_BASE_SIZE,
-                                postcardSize = postcardPreviewSize,
-                                onMoveAim = sealStampSession::moveAim,
-                                onTransformAim = sealStampSession::transformAim
-                            )
-                        }
-
-                        // 사진 스티커 조준: 조준 중에는 조작 가능한 미리보기 + 십자.
-                        // 방금 배경을 지웠으면 먼저 이형지에서 떼고, 쓸어 붙이는 동안에는 걷는다.
-                        val stickerPlacePhase = photoStickerPlaceSession.phase
-                        val stickerAim =
-                            when (stickerPlacePhase) {
-                                is PhotoStickerPlacePhase.Aiming -> stickerPlacePhase
-                                is PhotoStickerPlacePhase.Placing ->
-                                    stickerPlacePhase.aim.takeIf {
-                                        !stickerPlacePhase.placed && !isPhotoStickerSweepReady
-                                    }
-                                PhotoStickerPlacePhase.Idle -> null
-                            }
-                        if (stickerAim != null && stickerAim.needsPeel) {
-                            PhotoStickerPeelLayer(
-                                aim = stickerAim,
-                                stickerBaseSize = STICKER_BASE_SIZE,
-                                postcardSize = postcardPreviewSize,
-                                onPeeled = {
-                                    photoStickerPlaceSession.finishPeel(stickerAim.stickerId)
-                                }
-                            )
-                        } else if (stickerAim != null) {
-                            PhotoStickerAimLayer(
-                                aim = stickerAim,
-                                stickerBaseSize = STICKER_BASE_SIZE,
-                                postcardSize = postcardPreviewSize,
-                                interactive = stickerPlacePhase is PhotoStickerPlacePhase.Aiming,
-                                onMoveAim = { center ->
-                                    photoStickerPlaceSession.moveAim(
-                                        center = center,
-                                        postcardSize = postcardPreviewSize,
-                                        baseStickerSidePx = baseStickerPx
-                                    )
-                                },
-                                onTransformAim = { zoom, rotationChange ->
-                                    photoStickerPlaceSession.transformAim(
-                                        zoom = zoom,
-                                        rotationChange = rotationChange,
-                                        postcardSize = postcardPreviewSize,
-                                        baseStickerSidePx = baseStickerPx
-                                    )
-                                }
-                            )
-                        }
-
-                        val textPlacePhase = textStickerPlaceSession.phase
-                        val textAim =
-                            when (textPlacePhase) {
-                                is TextStickerPlacePhase.Aiming -> textPlacePhase
-                                is TextStickerPlacePhase.Placing ->
-                                    textPlacePhase.aim.takeIf { !textPlacePhase.placed }
-                                TextStickerPlacePhase.Idle -> null
-                            }
-                        if (textAim != null) {
-                            TextStickerAimLayer(
-                                aim = textAim,
-                                textSize = textStickerAimSize,
-                                interactive = textPlacePhase is TextStickerPlacePhase.Aiming,
-                                onMeasured = { size -> textStickerAimSize = size },
-                                onMoveAim = { center ->
-                                    textStickerPlaceSession.moveAim(
-                                        center = center,
-                                        postcardSize = postcardPreviewSize,
-                                        textSize = textStickerAimSize
-                                    )
-                                },
-                                onTransformAim = { zoom, rotationChange ->
-                                    textStickerPlaceSession.transformAim(
-                                        zoom = zoom,
-                                        rotationChange = rotationChange,
-                                        postcardSize = postcardPreviewSize,
-                                        textSize = textStickerAimSize
-                                    )
-                                }
-                            )
-                        }
-
-                        // 라벨 조준: 사진 스티커 조준과 같은 규칙(조준 중 조작, 손이 오는 동안 표시만).
-                        val labelPlacePhase = labelStickerPlaceSession.phase
-                        val labelAim =
-                            when (labelPlacePhase) {
-                                is LabelStickerPlacePhase.Aiming -> labelPlacePhase
-                                is LabelStickerPlacePhase.Placing ->
-                                    labelPlacePhase.aim.takeIf { !labelPlacePhase.placed }
-                                LabelStickerPlacePhase.Idle -> null
-                            }
-                        if (labelAim != null) {
-                            val labelAimSize = rememberLabelStickerSizePx(labelAim.draft)
-                            LabelStickerAimLayer(
-                                aim = labelAim,
-                                labelSize = labelAimSize,
-                                interactive = labelPlacePhase is LabelStickerPlacePhase.Aiming,
-                                onMoveAim = { center ->
-                                    labelStickerPlaceSession.moveAim(
-                                        center = center,
-                                        postcardSize = postcardPreviewSize,
-                                        labelSize = labelAimSize
-                                    )
-                                },
-                                onRotateAim = labelStickerPlaceSession::rotateAim
-                            )
-                        }
+                        SealAimPreview(
+                            session = sealStampSession,
+                            capturedAtMillis = pc.capturedAt,
+                            sealBaseSize = SEAL_BASE_SIZE,
+                            postcardSize = postcardPreviewSize
+                        )
+                        PhotoStickerAimPreview(
+                            session = photoStickerPlaceSession,
+                            stickerBaseSize = STICKER_BASE_SIZE,
+                            baseStickerPx = baseStickerPx,
+                            postcardSize = { postcardPreviewSize },
+                            sweepReady = isPhotoStickerSweepReady
+                        )
+                        TextStickerAimPreview(
+                            session = textStickerPlaceSession,
+                            textSize = { textStickerAimSize },
+                            onMeasured = { size -> textStickerAimSize = size },
+                            postcardSize = { postcardPreviewSize }
+                        )
+                        LabelStickerAimPreview(
+                            session = labelStickerPlaceSession,
+                            postcardSize = { postcardPreviewSize }
+                        )
 
                         if(latestCustomizationPage==MASKING_TAPE_TAB_PAGE_INDEX && !maskingTapePlaceSession.isAiming && !maskingTapePlaceSession.isPlacing) {
                             TapePlacedSelectionLayer(photoMaskingTapes,maskingTapeSizes,postcardPreviewSize,selectedMaskingTapeId,
@@ -4722,32 +4629,11 @@ fun DetailScreen(
                                 },
                                 liftFor={maskingTapeLiftStates[it]})
                         }
-                        // 테이프 조준: 스티커 조준과 같은 규칙(조준 중 조작, 손이 오는 동안 표시만).
-                        val tapePlacePhase = maskingTapePlaceSession.phase
-                        val tapeAim =
-                            when (tapePlacePhase) {
-                                is MaskingTapePlacePhase.Aiming -> tapePlacePhase
-                                is MaskingTapePlacePhase.Placing ->
-                                    tapePlacePhase.aim.takeIf { !tapePlacePhase.placed }
-                                MaskingTapePlacePhase.Idle -> null
-                            }
-                        if (tapeAim != null) {
-                            MaskingTapeAimLayer(
-                                aim = tapeAim,
-                                interactive = tapePlacePhase is MaskingTapePlacePhase.Aiming,
-                                onMoveAim = { center ->
-                                    maskingTapePlaceSession.moveAim(
-                                        center = center,
-                                        postcardSize = postcardPreviewSize,
-                                        tapeSize = maskingTapeSizePx(
-                                            tapeAim.draft,
-                                            stickerPlaceDensity
-                                        )
-                                    )
-                                },
-                                onRotateAim = maskingTapePlaceSession::rotateAim
-                            )
-                        }
+                        MaskingTapeAimPreview(
+                            session = maskingTapePlaceSession,
+                            postcardSize = { postcardPreviewSize },
+                            density = stickerPlaceDensity
+                        )
                     }
                 }
                 if (isBackFace || isFlipAnimating) {
@@ -5274,172 +5160,73 @@ fun DetailScreen(
 
         TapePullOverlay(tapeWorkspace,detailRootPositionInRoot,Modifier.navigationBarsPadding())
         BackHandler(enabled=tapeWorkspace.pull!=null) {tapeWorkspace.invalidate()}
-        // 신문지 손은 엽서 밖(화면 아래)에서 올라와야 하므로 엽서 clip 바깥,
-        // 화면 전체 위에 그린다. 엽서 콘텐츠가 아니라 저장·export와 무관하다.
-        val draggedContact = sealStampSession.dragContact
-        val draggedAim = sealStampSession.phase as? SealStampPhase.Aiming
-        if (draggedContact != null && draggedAim != null) {
-            SealStampDragOverlay(
-                contact = postcardPositionInRoot - detailRootPositionInRoot + draggedContact,
-                grab = sealStampSession.dragGrab,
-                stampType = draggedAim.type,
-                stampColorArgb = draggedAim.colorArgb,
-                sealSide = SEAL_BASE_SIZE * draggedAim.scale,
-                benchPxPerMm = sealStampSession.dragBenchPxPerMm,
-                approach = sealStampSession.dragApproach
-            )
-        }
-        val stamping = sealStampSession.phase as? SealStampPhase.Stamping
-        if (stamping != null) {
-            SealStampHandOverlay(
-                target = postcardPositionInRoot - detailRootPositionInRoot + stamping.aim.center,
-                stampType = stamping.aim.type,
-                stampColorArgb = stamping.aim.colorArgb,
-                sealSide = SEAL_BASE_SIZE * stamping.aim.scale,
-                fromDrag = stamping.fromDrag,
-                onReleased = sealStampSession::release,
-                onContact = {
-                    val newSeal =
-                        sealStampSession.takeContactSeal(
-                            baseSealSidePx = baseSealPx
-                        )
-                    if (newSeal != null && latestPhotoSeals.size < MAX_SEAL_COUNT) {
-                        vibrateSealStampContact(context)
-                        viewModel.recordSealSnapshotForUndo()
-                        viewModel.setPhotoSeals(latestPhotoSeals + newSeal)
-                    }
-                },
-                onFinished = {
-                    val stampedId = sealStampSession.finish()
-                    if (stampedId != null && latestPhotoSeals.any { it.id == stampedId }) {
-                        viewModel.setSelectedSealId(stampedId)
-                    }
+        val postcardOrigin = { postcardPositionInRoot - detailRootPositionInRoot }
+        SealStampHand(
+            session = sealStampSession,
+            postcardOrigin = postcardOrigin,
+            sealBaseSize = SEAL_BASE_SIZE,
+            baseSealPx = baseSealPx,
+            onContact = { newSeal ->
+                if (latestPhotoSeals.size < MAX_SEAL_COUNT) {
+                    vibrateSealStampContact(context)
+                    viewModel.recordSealSnapshotForUndo()
+                    viewModel.setPhotoSeals(latestPhotoSeals + newSeal)
                 }
-            )
-        }
-
-        // 쓸어 붙이는 스티커도 도장 손과 같이 엽서 clip 바깥, 화면 전체 위에 그린다.
-        val placingSticker = photoStickerPlaceSession.phase as? PhotoStickerPlacePhase.Placing
-        if (placingSticker != null) {
-            PhotoStickerSweepAttachOverlay(
-                look =
-                    PhotoStickerLook(
-                        uri = placingSticker.aim.displayedSource,
-                        isBackgroundRemoved = placingSticker.aim.isBackgroundRemoved,
-                        rotationDegrees = placingSticker.aim.rotationDegrees,
-                        flipHorizontal = placingSticker.aim.flipHorizontal,
-                        flipVertical = placingSticker.aim.flipVertical,
-                        edgeStyle = placingSticker.aim.edgeStyle,
-                        edgeSeed = placingSticker.aim.edgeSeed
-                    ),
-                stickerCenter =
-                    postcardPositionInRoot - detailRootPositionInRoot + placingSticker.aim.center,
-                stickerSide =
-                    with(LocalDensity.current) {
-                        photoStickerSidePx(baseStickerPx, placingSticker.aim.scale, postcardPreviewSize).toDp()
-                    },
-                onReady = { isPhotoStickerSweepReady = true },
-                onBackToAim = photoStickerPlaceSession::returnToAiming,
-                onAttached = {
-                    val newSticker =
-                        photoStickerPlaceSession.takeContactPlacement(
-                            baseStickerSidePx = baseStickerPx,
-                            postcardSize = postcardPreviewSize
-                        )?.toPhotoStickerItem()?.let { placed ->
-                            pendingStashedStickerShape?.applyTo(placed) ?: placed
-                        }
-                    if (newSticker != null) {
-                        val aimSilhouette = placingSticker.aim.activeCutoutSilhouette
-                        if (newSticker.isBackgroundRemoved && aimSilhouette != null) {
-                            viewModel.rememberStickerCutoutSilhouette(
-                                newSticker.displayedUri,
-                                aimSilhouette
-                            )
-                        }
-                        vibratePhotoStickerContact(context)
-                        viewModel.addPlacedPhotoSticker(newSticker)
-                    }
-                },
-                onFinished = {
-                    photoStickerPlaceSession.finish()
+            },
+            onFinished = { stampedId ->
+                if (latestPhotoSeals.any { it.id == stampedId }) {
+                    viewModel.setSelectedSealId(stampedId)
                 }
-            )
-        }
-
-        LaunchedEffect(placingSticker == null) {
-            if (placingSticker == null) isPhotoStickerSweepReady = false
-        }
-
-        val placingText = textStickerPlaceSession.phase as? TextStickerPlacePhase.Placing
-        if (placingText != null) {
-            TextStickerTweezerHandOverlay(
-                aim = placingText.aim,
-                textSize = textStickerAimSize,
-                textCenter =
-                    postcardPositionInRoot - detailRootPositionInRoot + placingText.aim.center,
-                onContact = {
-                    val newText =
-                        textStickerPlaceSession.takeContactText(textStickerAimSize)
-                    if (newText != null) {
-                        vibratePhotoStickerContact(context)
-                        viewModel.recordTextStickerSnapshotForUndo()
-                        viewModel.setTextStickers(viewModel.textStickers.value + newText)
-                        viewModel.setSelectedTextStickerId(newText.id)
-                    }
-                },
-                onFinished = {
-                    textStickerPlaceSession.finish()
+            }
+        )
+        PhotoStickerAttachHand(
+            session = photoStickerPlaceSession,
+            postcardOrigin = postcardOrigin,
+            baseStickerPx = baseStickerPx,
+            postcardSize = { postcardPreviewSize },
+            onSweepReadyChange = { isPhotoStickerSweepReady = it },
+            onAttached = { placed, aimSilhouette ->
+                val newSticker = pendingStashedStickerShape?.applyTo(placed) ?: placed
+                if (newSticker.isBackgroundRemoved && aimSilhouette != null) {
+                    viewModel.rememberStickerCutoutSilhouette(
+                        newSticker.displayedUri,
+                        aimSilhouette
+                    )
                 }
-            )
-        }
-
-        val placingLabel = labelStickerPlaceSession.phase as? LabelStickerPlacePhase.Placing
-        if (placingLabel != null) {
-            val placingLabelSize = rememberLabelStickerSizePx(placingLabel.aim.draft)
-            LabelStickerTweezerHandOverlay(
-                label = placingLabel.aim.draft,
-                labelSize = placingLabelSize,
-                labelCenter =
-                    postcardPositionInRoot - detailRootPositionInRoot + placingLabel.aim.center,
-                labelRotationDegrees = placingLabel.aim.rotationDegrees,
-                onContact = {
-                    val newLabel =
-                        labelStickerPlaceSession.takeContactLabel(placingLabelSize)
-                    if (newLabel != null) {
-                        vibratePhotoStickerContact(context)
-                        viewModel.recordLabelStickerSnapshotForUndo()
-                        viewModel.setLabelStickers(viewModel.labelStickers.value + newLabel)
-                        viewModel.setSelectedLabelStickerId(newLabel.id)
-                    }
-                },
-                onFinished = {
-                    labelStickerPlaceSession.finish()
-                }
-            )
-        }
-
-        val placingTape = maskingTapePlaceSession.phase as? MaskingTapePlacePhase.Placing
-        if (placingTape != null) {
-            MaskingTapePressHandOverlay(
-                tape = placingTape.aim.draft,
-                tapeCenter =
-                    postcardPositionInRoot - detailRootPositionInRoot + placingTape.aim.center,
-                rotationDegrees = placingTape.aim.rotationDegrees,
-                onContact = {
-                    val newTape =
-                        maskingTapePlaceSession.takeContactTape(
-                            maskingTapeSizePx(placingTape.aim.draft, stickerPlaceDensity)
-                        )
-                    if (newTape != null) {
-                        vibratePhotoStickerContact(context)
-                        viewModel.addPlacedMaskingTape(newTape)
-                    }
-                },
-                onFinished = {
-                    maskingTapePlaceSession.finish()
-                }
-            )
-        }
+                vibratePhotoStickerContact(context)
+                viewModel.addPlacedPhotoSticker(newSticker)
+            }
+        )
+        TextStickerAttachHand(
+            session = textStickerPlaceSession,
+            postcardOrigin = postcardOrigin,
+            textSize = { textStickerAimSize },
+            onContact = { newText ->
+                vibratePhotoStickerContact(context)
+                viewModel.recordTextStickerSnapshotForUndo()
+                viewModel.setTextStickers(viewModel.textStickers.value + newText)
+                viewModel.setSelectedTextStickerId(newText.id)
+            }
+        )
+        LabelStickerAttachHand(
+            session = labelStickerPlaceSession,
+            postcardOrigin = postcardOrigin,
+            onContact = { newLabel ->
+                vibratePhotoStickerContact(context)
+                viewModel.recordLabelStickerSnapshotForUndo()
+                viewModel.setLabelStickers(viewModel.labelStickers.value + newLabel)
+                viewModel.setSelectedLabelStickerId(newLabel.id)
+            }
+        )
+        MaskingTapeAttachHand(
+            session = maskingTapePlaceSession,
+            postcardOrigin = postcardOrigin,
+            density = stickerPlaceDensity,
+            onContact = { newTape ->
+                vibratePhotoStickerContact(context)
+                viewModel.addPlacedMaskingTape(newTape)
+            }
+        )
     }
 
     if (showPlacedStickerPicker) {

@@ -47,7 +47,9 @@ private val EDITOR_SCREEN_PARTS = listOf(
     "SealTabContent.kt",
     "DoodleTabContent.kt",
     "EditorBottomDock.kt",
-    "EditorResultEffects.kt"
+    "EditorResultEffects.kt",
+    "PlaceAimPreviews.kt",
+    "PlaceHandOverlays.kt"
 )
 
 /**

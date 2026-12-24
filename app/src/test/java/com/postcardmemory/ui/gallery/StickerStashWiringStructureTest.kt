@@ -104,7 +104,11 @@ class StickerStashWiringStructureTest {
     fun placedStashedSticker_getsItsShapeAtContact() {
         val start = detail.indexOf("PhotoStickerSweepAttachOverlay(")
         val body = detail.substring(start, detail.indexOf("onFinished", start))
-        assertTrue(body.contains("pendingStashedStickerShape?.applyTo(placed) ?: placed"))
+        assertTrue("닿는 순간 한 번만 꺼내 알린다", body.contains("takeContactPlacement(") && body.contains("onAttached(newSticker,"))
+        val call = detail.indexOf("PhotoStickerAttachHand(")
+        val shape = detail.indexOf("pendingStashedStickerShape?.applyTo(placed) ?: placed", call)
+        val placed = detail.indexOf("viewModel.addPlacedPhotoSticker(newSticker)", call)
+        assertTrue("엽서에 더하기 전에 통에 담았던 모양을 입힌다", call >= 0 && shape in call until placed)
     }
 
     @Test
