@@ -71,7 +71,6 @@ internal class BackgroundEditHistory(private val limit: Int = BACKGROUND_HISTORY
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
     val undoSize: Int get() = undoStack.size
-    val redoSize: Int get() = redoStack.size
 
     fun record(before: BackgroundState) {
         undoStack.addLast(before)

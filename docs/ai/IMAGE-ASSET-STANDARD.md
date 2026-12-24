@@ -161,7 +161,7 @@ No paper collage, layered paper crafts, torn-paper crafts, newly drawn vintage i
 - **위치·현재:** `mipmap-anydpi-v26/ic_launcher*.xml`→drawable-nodpi 전경. 1254² RGB 불투명, 1:1. 앱이 아닌 런처에서 사용, 일반/둥근 XML 공용.
 - **권장:** 따뜻한 종이와 손·봉투의 단순 거친 펜선. 일반 기능줄의 투명 오림과 다르다. alpha 제거/추가를 임의 기본값으로 삼지 않는다.
 - **크기·여백·crop:** 실제 adaptive mask·safe area·지원 밀도·런처 변형을 조사해 결정(REVIEW). MAP의 108dp/432px 설명만으로 교체 규격을 확정하지 않는다. 마스크 안 핵심 실루엣을 보존하고 모서리 crop을 검증한다. 색 후처리는 기본 없음.
-- **QA:** 작은 런처·둥근/기타 마스크·불투명 배경·기존 브랜드 식별. 구 `ic_launcher_foreground` 미참조는 삭제 승인이 아니다.
+- **QA:** 작은 런처·둥근/기타 마스크·불투명 배경·기존 브랜드 식별.
 
 ### I. 갤러리 장면 장식 — 레트로 시계 3장
 

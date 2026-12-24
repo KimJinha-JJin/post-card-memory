@@ -322,7 +322,7 @@
 | 자산 | 경로 | 픽셀 | 파일 / APK | 사용 화면·기능 | 코드 참조 | 재사용 | 로딩 | APK 영향 | 메모리 영향 | 상태 |
 |---|---|---|---|---|---|---|---|---|---|---|
 | postcard_app_icon_hand_envelope | nodpi | 1254² RGB 불투명 | 2.00 / 1.89MB | 런처 아이콘(일반·둥근) 전경 | XML `mipmap-anydpi-v26/ic_launcher.xml`, `ic_launcher_round.xml` → `AndroidManifest` `@mipmap/ic_launcher*` | XML 2곳 | 시스템 런처가 108dp(xxxhdpi 432px)로 그림 | 큼 | 앱 프로세스 밖(런처) | APK-OPT, REVIEW |
-| ic_launcher_foreground | drawable | 432² RGBA | 124 / 109KB | 없음. 7547e2c(2026-10-05)에서 런처 전경이 바뀐 뒤 참조 0 | 없음(HANDOFF에 "미참조, 삭제 안 함"으로 기록됨) | — | — | 낮음 | 없음 | UNUSED |
+| ic_launcher_foreground | drawable | 432² RGBA | 124 / 109KB | 없음. 7547e2c(2026-10-05)에서 런처 전경이 바뀐 뒤 참조 0 | 없음 | — | — | — | 없음 | **172일차 삭제**(병합 전) |
 | postcard_paper_fiber_tile | nodpi | 1254² RGB 불투명 | 3.00MB / 로컬 release 2.86MB | 없음. 94일차 종이 질감 실험이 되돌려진 뒤 남은 사용자 제작 자산 | 없음 | — | — | 로컬 빌드만 | 없음 | **PROTECTED**: Git 비추적, 로컬 APK에는 포함, 사용 여부는 사용자 결정 대기. 수정·삭제·이동·stage 금지 |
 
 참고로, 이미지가 아닌 drawable XML은 `drawable/ic_launcher_background.xml`(단색 `#F9EEDF` shape, 런처 배경) 하나뿐이다.
@@ -362,7 +362,7 @@
 - **크기만 다른 동일 이미지:** 발견 못함
 - **거의 같은 이미지:** `quick_select_*` 5장은 같은 손 + 같은 종이 블록 구도에 인쇄 그림만 다르다(카메라·강은 16×16 썸네일 차이가 가장 작음, 육안으로 확인). 합치려면 손과 블록 그림을 따로 합성하는 코드 변경이 필요하다 → DUP 아님, 현재 구조 유지
 - **같은 목적의 여러 자산:** 종이 질감 3종(`gallery_paper_tile` 평균 밝기 222, `postcard_paper_fiber_tile` 197, `visit_calendar_paper` 209)은 서로 다른 그림이다. fiber는 미사용 + 보호
-- **제거된 기능의 잔존:** `ic_launcher_foreground.png`(구 런처 전경), `postcard_paper_fiber_tile.png`(되돌린 94일차 종이 질감 실험)
+- **제거된 기능의 잔존:** `ic_launcher_foreground.png`(구 런처 전경, 172일차 삭제), `postcard_paper_fiber_tile.png`(되돌린 94일차 종이 질감 실험)
 - **동적 lookup**(`getIdentifier` 등): 0건
 - **XML 간접 참조:** 런처 adaptive icon 1건뿐
 - **판정**("검색 결과 없음 = 삭제 가능"으로 보지 않음):
@@ -372,7 +372,7 @@
 | 사용 확인 | 29장 |
 | 간접 사용 | `postcard_app_icon_hand_envelope`(XML), `seal_stamp_hand`(인트로, 컴포저블 경유) |
 | test/preview 전용 | 0 |
-| 미사용 의심 | `ic_launcher_foreground` |
+| 미사용 의심 | 0(`ic_launcher_foreground`는 172일차 삭제) |
 | 보호 대상 | `postcard_paper_fiber_tile` |
 | 조사 불확실 | 0 |
 
@@ -440,7 +440,7 @@
 | **C** | tape_press_hand / seal_stamp_hand / sticker_tweezer_hand | 1.4~1.6배라 과대가 아니다. RAM은 연출하는 동안만 쓴다 | APK 약 −2MB(소폭 축소 시) | 큰 화면에 보여서 품질 손실이 눈에 띌 수 있다. 지금 할 필요 낮음 |
 | **C** | gallery_pick_hand | 거의 적정 | 작음 | — |
 | **C** | visit_calendar_paper | 약 1.3배, drawer가 열린 동안만 | 작음 | 해상도보다 형식 변환(손실 압축)으로 줄일 여지는 있으나 종이 결 품질 판단이 필요하다 |
-| **C** | ic_launcher_foreground | 미사용, APK 0.1MB | APK −0.1MB | 삭제는 별도 승인(오늘 안 함) |
+| **C** | ic_launcher_foreground | 미사용, APK 0.1MB | APK −0.1MB | 172일차 승인받아 삭제 |
 | **D** | gallery_paper_tile | 360dp ≈ 1080px라 해상도가 거의 적정이다. 갤러리·편집 공용의 핵심 질감 | 해상도 축소 이득 적음 | 품질 위험이 크다. 형식 변환은 별도 실험 대상 |
 | **D** | postcard_paper_fiber_tile | **PROTECTED**: 사용자 결정 대기 | — | 건드리지 않음 |
 
