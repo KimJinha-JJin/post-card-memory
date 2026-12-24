@@ -40,6 +40,12 @@ fun readStructureTestSource(candidates: List<String>): String {
 
 /** 171일차 2차 분리로 DetailScreen에서 나온 파일들. 편집 화면의 배선이 여기로 나뉘어 있다. */
 private val EDITOR_SCREEN_PARTS = listOf(
+    "PhotoTabContent.kt",
+    "BackgroundTabContent.kt",
+    "StickerTabTools.kt",
+    "TapeTabContent.kt",
+    "SealTabContent.kt",
+    "DoodleTabContent.kt",
     "EditorBottomDock.kt",
     "EditorResultEffects.kt"
 )

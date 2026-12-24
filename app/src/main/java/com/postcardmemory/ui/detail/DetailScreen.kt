@@ -130,10 +130,8 @@ import com.postcardmemory.ui.detail.inkpad.MiniStampDragListener
 import com.postcardmemory.ui.detail.inkpad.inkStampSpec
 import com.postcardmemory.ui.bookmark.MemoryBookmarkStudio
 import com.postcardmemory.ui.bookmark.MemoryBookmarkViewModel
-import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.components.LABEL_STICKER_BASE_FONT_SIZE_SP
 import com.postcardmemory.ui.components.LabelStickerContent
-import com.postcardmemory.ui.components.PostcardBackgroundPattern
 import com.postcardmemory.ui.components.PostcardBackFaceContent
 import com.postcardmemory.ui.components.PostcardBackExportCapture
 import com.postcardmemory.data.Postcard
@@ -153,7 +151,6 @@ import com.postcardmemory.ui.gallery.rememberTodayDate
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.BrutalWhite
-import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.PaperSurface
 import com.postcardmemory.ui.theme.ScreenBackgroundGray
 import com.postcardmemory.ui.theme.SealInkBlack
@@ -1387,16 +1384,11 @@ fun DetailScreen(
     val confirmSaveState by viewModel.confirmSaveState.collectAsState()
     val backgroundUpdateState by viewModel.backgroundUpdateState.collectAsState()
     val layoutUpdateState by viewModel.layoutUpdateState.collectAsState()
-    val photoColorExtractionState by viewModel.photoColorExtractionState.collectAsState()
     // 156일차: 색 바·세기 슬라이더를 끄는 동안의 임시 배경. 엽서 미리보기에만 보이고 저장·내보내기에는 안 쓴다.
     val backgroundPreview by viewModel.backgroundPreview.collectAsState()
-    val canUndoBackground by viewModel.canUndoBackground.collectAsState()
-    val canRedoBackground by viewModel.canRedoBackground.collectAsState()
     // 157일차 I: 나만의 손그림 무늬.
     val handDrawnDraft by viewModel.handDrawnDraft.collectAsState()
     val handDrawnPatterns by viewModel.handDrawnPatterns.collectAsState()
-    val handDrawnStash by viewModel.handDrawnStash.collectAsState()
-    val handDrawnNotice by viewModel.handDrawnNotice.collectAsState()
     val handDrawnApplying by viewModel.handDrawnApplying.collectAsState()
     val handDrawnAppliedCount by viewModel.handDrawnAppliedCount.collectAsState()
     var showHandDrawnPatternDialog by remember { mutableStateOf(false) }
@@ -1488,46 +1480,24 @@ fun DetailScreen(
     val photoStickers by viewModel.photoStickers.collectAsState()
     val selectedStickerId by viewModel.selectedStickerId.collectAsState()
     val latestPhotoStickers by rememberUpdatedState(photoStickers)
-    val canUndoSticker by viewModel.canUndoSticker.collectAsState()
-    val canRedoSticker by viewModel.canRedoSticker.collectAsState()
 
     val photoSeals by viewModel.photoSeals.collectAsState()
     val selectedSealId by viewModel.selectedSealId.collectAsState()
     val latestPhotoSeals by rememberUpdatedState(photoSeals)
-    val canUndoSeal by viewModel.canUndoSeal.collectAsState()
-    val canRedoSeal by viewModel.canRedoSeal.collectAsState()
 
     val textStickers by viewModel.textStickers.collectAsState()
     val selectedTextStickerId by viewModel.selectedTextStickerId.collectAsState()
     val latestTextStickers by rememberUpdatedState(textStickers)
-    val canUndoTextSticker by viewModel.canUndoTextSticker.collectAsState()
-    val canRedoTextSticker by viewModel.canRedoTextSticker.collectAsState()
     val labelStickers by viewModel.labelStickers.collectAsState()
     val selectedLabelStickerId by viewModel.selectedLabelStickerId.collectAsState()
     val latestLabelStickers by rememberUpdatedState(labelStickers)
-    val canUndoLabelSticker by viewModel.canUndoLabelSticker.collectAsState()
-    val canRedoLabelSticker by viewModel.canRedoLabelSticker.collectAsState()
 
     val photoMaskingTapes by viewModel.photoMaskingTapes.collectAsState()
     val selectedMaskingTapeId by viewModel.selectedMaskingTapeId.collectAsState()
-    val canUndoMaskingTape by viewModel.canUndoMaskingTape.collectAsState()
-    val canRedoMaskingTape by viewModel.canRedoMaskingTape.collectAsState()
 
     val doodleStrokes by viewModel.doodleStrokes.collectAsState()
     val latestDoodleStrokes by rememberUpdatedState(doodleStrokes)
-    val canUndoDoodle by viewModel.canUndoDoodle.collectAsState()
-    val canRedoDoodle by viewModel.canRedoDoodle.collectAsState()
-    val canUndoPhotoTransform by viewModel.canUndoPhotoTransform.collectAsState()
-    val canRedoPhotoTransform by viewModel.canRedoPhotoTransform.collectAsState()
-    var stampPhotoScaleDragSnapshotTaken by remember {
-        mutableStateOf(false)
-    }
-    var polaroidPhotoScaleDragSnapshotTaken by remember {
-        mutableStateOf(false)
-    }
-    var photoEdgeBlurDragSnapshotTaken by remember {
-        mutableStateOf(false)
-    }
+    val photoScaleDrag = remember { PhotoScaleDragSnapshots() }
     val latestPostcard by rememberUpdatedState(postcard)
 
     var stickerEditMode by remember {
@@ -1754,16 +1724,6 @@ fun DetailScreen(
                 ?: PostcardTextFont.SERIF
         }
 
-    val selectedPattern =
-        remember(postcard?.backgroundPattern) {
-            PostcardBackgroundPattern.entries
-                .firstOrNull { pattern ->
-                    pattern.name ==
-                            postcard?.backgroundPattern
-                }
-                ?: PostcardBackgroundPattern.NONE
-        }
-
     val selectedDateFormat =
         remember(postcard?.dateFormat) {
             PostcardDateFormat.entries
@@ -1773,18 +1733,6 @@ fun DetailScreen(
                 }
                 ?: PostcardDateFormat.DOT
         }
-
-    val stampPhotoScalePercent =
-        ((postcard?.stampPhotoScale ?: 1f) * 100f)
-            .roundToInt()
-
-    val polaroidPhotoScalePercent =
-        ((postcard?.polaroidPhotoScale ?: 1f) * 100f)
-            .roundToInt()
-
-    val photoEdgeBlurPercent =
-        ((postcard?.photoEdgeBlur ?: 0f) * 100f)
-            .roundToInt()
 
     LaunchedEffect(postcardId) {
         viewModel.resetShareState()
@@ -4878,20 +4826,6 @@ fun DetailScreen(
             ) {
             postcard?.let { pc ->
 
-                val selectedSticker =
-                    photoStickers.find {
-                        it.id == selectedStickerId
-                    }
-                val selectedStickerIndex =
-                    photoStickers.indexOfFirst {
-                        it.id == selectedStickerId
-                    }
-                val canMoveSelectedStickerForward =
-                    selectedStickerIndex != -1 &&
-                            selectedStickerIndex < photoStickers.lastIndex
-                val canMoveSelectedStickerBackward =
-                    selectedStickerIndex > 0
-
                 // 156일차: 엽서 아래 첫 줄까지 14→6dp. 모든 꾸미기 탭에 공통으로 적용된다.
                 Spacer(
                     modifier = Modifier.height(6.dp)
@@ -4906,200 +4840,28 @@ fun DetailScreen(
                 ) { page ->
                     when (page) {
                         0 -> {
-                            // 171일차: 레이아웃과 크기·블러를 사진첩 한 장으로 합쳤다. 저장·실행 취소 연결은 그대로다.
-                            PhotoAlbumPanel(
+                            PhotoTabContent(
+                                viewModel = viewModel,
+                                postcard = pc,
                                 selectedLayout = selectedLayout,
-                                onLayoutSelected = { layout ->
-                                    viewModel.updateLayoutStyle(layout.name)
-                                },
-                                thumbnails = rememberPhotoAlbumThumbnails(
-                                    postcard = pc,
-                                    handDrawnPattern = HandDrawnPatternCodec
-                                        .hashOf(pc.backgroundPattern)
-                                        ?.let(handDrawnPatterns::get)
-                                ),
-                                enabled = controlsEnabled,
-                                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
-                                history = {
-                        EditorUndoRedoButtons(
-                            canUndo = canUndoPhotoTransform,
-                            canRedo = canRedoPhotoTransform,
-                            onUndo = {
-                                viewModel.undoPhotoTransformChange()
-                            },
-                            onRedo = {
-                                viewModel.redoPhotoTransformChange()
-                            },
-                            enabled = controlsEnabled,
-                            undoContentDescription = "실행 취소",
-                            redoContentDescription = "다시 실행"
-                        )
-                                }
-                            ) {
-                    if (
-                        selectedLayout ==
-                        PostcardLayoutStyle.POLAROID
-                    ) {
-                        EditorPercentSlider(
-                            label = "크기",
-                            percent =
-                                polaroidPhotoScalePercent,
-                            minPercent = 75,
-                            maxPercent = 105,
-                            enabled = controlsEnabled,
-                            onPreviewPercentChanged = { percent ->
-                                if (!polaroidPhotoScaleDragSnapshotTaken) {
-                                    viewModel.recordPhotoTransformSnapshotForUndo()
-                                    polaroidPhotoScaleDragSnapshotTaken = true
-                                }
-                                viewModel
-                                    .setPolaroidPhotoScalePreview(
-                                        percent / 100f
-                                    )
-                            },
-                            onPercentConfirmed = { percent ->
-                                if (!polaroidPhotoScaleDragSnapshotTaken) {
-                                    viewModel.recordPhotoTransformSnapshotForUndo()
-                                }
-                                polaroidPhotoScaleDragSnapshotTaken = false
-                                viewModel
-                                    .savePolaroidPhotoScale(
-                                        percent / 100f
-                                    )
-                            },
-                            inactiveTrackColor = InkPrimary.copy(alpha = .2f),
-                            compact = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    } else {
-                        // TAPED_FILM·LETTER는 layoutFor()에서 0.85~1.15로
-                        // 클램프하므로 슬라이더 범위도 동일하게 맞춘다.
-                        val isNarrowScaleRange =
-                            selectedLayout ==
-                                    PostcardLayoutStyle.TAPED_FILM ||
-                                    selectedLayout ==
-                                    PostcardLayoutStyle.LETTER
-
-                        EditorPercentSlider(
-                            label = "크기",
-                            note = "세 레이아웃에 함께 적용",
-                            percent =
-                                stampPhotoScalePercent,
-                            minPercent = if (isNarrowScaleRange) 85 else 70,
-                            maxPercent = if (isNarrowScaleRange) 115 else 130,
-                            enabled = controlsEnabled,
-                            onPreviewPercentChanged = { percent ->
-                                if (!stampPhotoScaleDragSnapshotTaken) {
-                                    viewModel.recordPhotoTransformSnapshotForUndo()
-                                    stampPhotoScaleDragSnapshotTaken = true
-                                }
-                                viewModel
-                                    .setStampPhotoScalePreview(
-                                        percent / 100f
-                                    )
-                            },
-                            onPercentConfirmed = { percent ->
-                                if (!stampPhotoScaleDragSnapshotTaken) {
-                                    viewModel.recordPhotoTransformSnapshotForUndo()
-                                }
-                                stampPhotoScaleDragSnapshotTaken = false
-                                viewModel
-                                    .saveStampPhotoScale(
-                                        percent / 100f
-                                    )
-                            },
-                            inactiveTrackColor = InkPrimary.copy(alpha = .2f),
-                            compact = true,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-
-                    EditorPercentSlider(
-                        label = "블러",
-                        percent =
-                            photoEdgeBlurPercent,
-                        minPercent = 0,
-                        maxPercent = 100,
-                        enabled = controlsEnabled,
-                        onPreviewPercentChanged = { percent ->
-                            if (!photoEdgeBlurDragSnapshotTaken) {
-                                viewModel.recordPhotoTransformSnapshotForUndo()
-                                photoEdgeBlurDragSnapshotTaken = true
-                            }
-                            viewModel
-                                .setPhotoEdgeBlurPreview(
-                                    percent / 100f
-                                )
-                        },
-                        onPercentConfirmed = { percent ->
-                            if (!photoEdgeBlurDragSnapshotTaken) {
-                                viewModel.recordPhotoTransformSnapshotForUndo()
-                            }
-                            photoEdgeBlurDragSnapshotTaken = false
-                            viewModel
-                                .savePhotoEdgeBlur(
-                                    percent / 100f
-                                )
-                        },
-                        inactiveTrackColor = InkPrimary.copy(alpha = .2f),
-                        compact = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                            }
+                                handDrawnPatterns = handDrawnPatterns,
+                                scaleDrag = photoScaleDrag,
+                                enabled = controlsEnabled
+                            )
                         }
 
                         1 -> {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment =
-                                    Alignment.CenterHorizontally
-                            ) {
-                            Column(
-                                modifier =
-                                    Modifier.fillMaxWidth(0.92f)
-                            ) {
-                    BackgroundWorkspacePanel(
-                        displayColorArgb =
-                            backgroundPreview?.colorArgb ?: pc.backgroundColorArgb,
-                        confirmedColorArgb = pc.backgroundColorArgb,
-                        selectedPattern = selectedPattern,
-                        displayDensity =
-                            backgroundPreview?.density ?: pc.backgroundPatternDensity,
-                        postcardPreviewWidthPx = postcardPreviewSize.width,
-                        photoColorExtractionState = photoColorExtractionState,
-                        canUndo = canUndoBackground,
-                        canRedo = canRedoBackground,
-                        enabled = controlsEnabled,
-                        // 160일차: 견본을 연달아 눌러 비교할 때 자기 저장 상태로 견본집이 잠기지 않게(57일차 같은 이유).
-                        colorPickerEnabled = backgroundColorPickerEnabled,
-                        onPreviewColor = viewModel::previewBackgroundColor,
-                        onCommitColor = viewModel::commitBackgroundColor,
-                        onCancelPreview = viewModel::cancelBackgroundPreview,
-                        onExtractPhotoColors = viewModel::extractBackgroundColorsFromPhoto,
-                        onUndo = viewModel::undoBackgroundChange,
-                        onRedo = viewModel::redoBackgroundChange,
-                        onSelectPattern = { pattern ->
-                            viewModel.updateBackgroundPattern(pattern.name)
-                        },
-                        onPreviewDensityPercent = { percent ->
-                            viewModel.previewBackgroundPatternDensity(percent / 100f)
-                        },
-                        onCommitDensityPercent = { percent ->
-                            viewModel.commitBackgroundPatternDensity(percent / 100f)
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        selectedPatternKey = pc.backgroundPattern,
-                        handDrawnPatterns = handDrawnPatterns,
-                        stashedHandDrawnHashes = handDrawnStash.newestFirst.map { it.hash },
-                        handDrawnNotice = handDrawnNotice,
-                        onOpenHandDrawnPattern = { showHandDrawnPatternDialog = true },
-                        onUseStashedHandDrawn = viewModel::useStashedHandDrawnPattern,
-                        onRemoveStashedHandDrawn = { hash -> pendingRemoveStashedHash = hash },
-                        onRetryStashHandDrawn = viewModel::retryStashHandDrawnPattern,
-                        onDismissHandDrawnNotice = viewModel::dismissHandDrawnNotice
-                    )
-                            }
-                            }
+                            BackgroundTabContent(
+                                viewModel = viewModel,
+                                postcard = pc,
+                                backgroundPreview = backgroundPreview,
+                                handDrawnPatterns = handDrawnPatterns,
+                                postcardPreviewWidthPx = postcardPreviewSize.width,
+                                enabled = controlsEnabled,
+                                colorPickerEnabled = backgroundColorPickerEnabled,
+                                onOpenHandDrawnPattern = { showHandDrawnPatternDialog = true },
+                                onAskRemoveStashedPattern = { hash -> pendingRemoveStashedHash = hash }
+                            )
                         }
 
                         2 -> {
@@ -5138,309 +4900,52 @@ fun DetailScreen(
                                     }
                                 }
                                 if (stickerSubTabIndex == 0) {
-                                PhotoStickerPickerPanel(
-                                    workspaceMode = true,
-                                    openCreateRequest = workspaceCreateRequest == 0,
-                                    onCreateOpened = { workspaceCreateRequest = -1 },
-                                    workspacePicker = workspacePicker,
+                                PhotoStickerTools(
+                                    viewModel = viewModel,
+                                    postcardId = postcardId,
                                     photoStickers = photoStickers,
                                     selectedStickerId = selectedStickerId,
+                                    placeSession = photoStickerPlaceSession,
+                                    createRequested = workspaceCreateRequest == 0,
+                                    onCreateOpened = { workspaceCreateRequest = -1 },
+                                    workspacePicker = workspacePicker,
                                     backgroundRemovalError = backgroundRemovalError,
-                                    onSelectSticker = { id ->
-                                        viewModel.setSelectedStickerId(id)
-                                    },
-                                    onAddFromGallery = { uri ->
-                                        backgroundRemovalError = null
-                                        viewModel.resetStickerBackgroundRemovalState()
-                                        viewModel.importGalleryPhotoStickerOriginal(
-                                            postcardId,
-                                            uri,
-                                            onImported = ::startPhotoStickerAim
-                                        )
-                                    },
-                                    onAddFromFile = { uri ->
-                                        backgroundRemovalError = null
-                                        viewModel.resetStickerBackgroundRemovalState()
-                                        startPhotoStickerAim(uri)
-                                    },
-                                    onAddFromCamera = { captureFile ->
-                                        backgroundRemovalError = null
-                                        viewModel.resetStickerBackgroundRemovalState()
-                                        viewModel.importCameraPhotoStickerOriginal(
-                                            postcardId,
-                                            captureFile,
-                                            onImported = ::startPhotoStickerAim
-                                        )
-                                    },
-                                    isPlaceAiming = photoStickerPlaceSession.isAiming,
-                                    onPlaceSticker = {
-                                        photoStickerPlaceSession.beginPlace()
-                                    },
-                                    onCancelPlaceAim = {
-                                        photoStickerPlaceSession.cancelAiming()
-                                            .forEach(::discardPhotoStickerAimOriginal)
-                                    },
-                                    placeAimBackgroundState =
-                                        (photoStickerPlaceSession.phase as? PhotoStickerPlacePhase.Aiming)
-                                            ?.let { aim ->
-                                                PhotoStickerAimBackgroundState(
-                                                    isRemoved = aim.isBackgroundRemoved,
-                                                    isRemoving = aim.isRemovingBackground,
-                                                    needsPeel = aim.needsPeel,
-                                                    error = photoStickerAimBackgroundError
-                                                )
-                                            },
-                                    onTogglePlaceAimBackground = {
-                                        togglePhotoStickerAimBackground()
-                                    },
-                                    onStashSticker = { id ->
-                                        viewModel.stashPhotoSticker(id)
-                                    },
-                                    onDeleteSticker = { id ->
-                                        val sticker = photoStickers.find { it.id == id }
-                                        val removedBgUriToDelete = sticker?.removedBgUri
-
-                                        viewModel.recordStickerSnapshotForUndo()
-
-                                        val remaining = photoStickers.filter { it.id != id }
-                                        viewModel.setPhotoStickers(remaining)
-
-                                        removedBgUriToDelete?.let { uri ->
-                                            viewModel.deleteStickerCacheUri(uri)
-                                        }
-                                        sticker?.originalUri?.let { uri ->
-                                            viewModel.deleteStickerOriginalIfUnreferenced(
-                                                uri,
-                                                remaining
-                                            )
-                                        }
-                                        stickerSizes -= id
-                                        if (selectedStickerId == id) {
-                                            viewModel.setSelectedStickerId(
-                                                remaining.lastOrNull()?.id
-                                            )
-                                        }
-                                    },
-                                    onDuplicateSticker = { id ->
-                                        viewModel.duplicateSticker(id)
-                                    },
-                                    onUndoSticker = {
-                                        viewModel.undoStickerChange()
-                                    },
-                                    onRedoSticker = {
-                                        viewModel.redoStickerChange()
-                                    },
-                                    canUndoSticker = canUndoSticker,
-                                    canRedoSticker = canRedoSticker,
+                                    onClearBackgroundRemovalError = { backgroundRemovalError = null },
+                                    aimBackgroundError = photoStickerAimBackgroundError,
                                     isRemovingBackground = isRemovingBackground,
-                                    onSelectEdgeStyle = { style ->
-                                        selectedStickerId?.let { id ->
-                                            viewModel.setPhotoStickerEdgeStyle(
-                                                stickerId = id,
-                                                style = style
-                                            )
-                                        }
-                                    },
-                                    onToggleBackgroundRemoval = {
-                                        selectedSticker?.let { sticker ->
-                                            if (sticker.isBackgroundRemoved) {
-                                                viewModel.recordStickerSnapshotForUndo()
-                                                viewModel.setPhotoStickers(
-                                                    photoStickers.map {
-                                                        if (it.id == sticker.id) {
-                                                            it.copy(
-                                                                displayedUri = it.originalUri,
-                                                                isBackgroundRemoved = false
-                                                            )
-                                                        } else {
-                                                            it
-                                                        }
-                                                    }
-                                                )
-                                                backgroundRemovalError = null
-                                            } else {
-                                                backgroundRemovalError = null
-                                                @Suppress("SpellCheckingInspection")
-                                                val removedBgUri =
-                                                    sticker.removedBgUri
-                                                if (removedBgUri != null) {
-                                                    viewModel.recordStickerSnapshotForUndo()
-                                                    viewModel.setPhotoStickers(
-                                                        photoStickers.map {
-                                                            if (it.id == sticker.id) {
-                                                                it.copy(
-                                                                    displayedUri = removedBgUri,
-                                                                    isBackgroundRemoved = true
-                                                                )
-                                                            } else {
-                                                                it
-                                                            }
-                                                        }
-                                                    )
-                                                } else {
-                                                    viewModel.removeStickerBackground(
-                                                        stickerId = sticker.id,
-                                                        sourceUri = sticker.originalUri
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    },
-                                    canMoveForward = canMoveSelectedStickerForward,
-                                    canMoveBackward = canMoveSelectedStickerBackward,
-                                    onMoveForward = {
-                                        selectedSticker?.let {
-                                            viewModel.moveStickerForward(it.id)
-                                        }
-                                    },
-                                    onMoveBackward = {
-                                        selectedSticker?.let {
-                                            viewModel.moveStickerBackward(it.id)
-                                        }
-                                    },
-                                    enabled = controlsEnabled && !photoStickerPlaceSession.isPlacing,
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                                    enabled = controlsEnabled,
+                                    onStartAim = ::startPhotoStickerAim,
+                                    onToggleAimBackground = { togglePhotoStickerAimBackground() },
+                                    onDiscardAimOriginal = ::discardPhotoStickerAimOriginal,
+                                    onStickerRemoved = { id -> stickerSizes -= id }
                                 )
                                 } else if (stickerSubTabIndex == 1) {
-                                TextStickerPickerPanel(
-                                    workspaceMode = true,
-                                    openCreateRequest = workspaceCreateRequest == 1,
-                                    onCreateOpened = { workspaceCreateRequest = -1 },
-                                    workspacePicker = workspacePicker,
-                                    onStashSticker = viewModel::stashTextSticker,
+                                TextStickerTools(
+                                    viewModel = viewModel,
                                     textStickers = textStickers,
                                     selectedTextStickerId = selectedTextStickerId,
-                                    onSelectTextSticker = { id ->
-                                        viewModel.setSelectedTextStickerId(
-                                            if (selectedTextStickerId == id) {
-                                                null
-                                            } else {
-                                                id
-                                            }
-                                        )
-                                    },
-                                    onAddTextSticker = { text, colorArgb, outlineColorArgb ->
-                                        val newTextSticker = TextStickerItem(
-                                            text = text,
-                                            colorArgb = colorArgb,
-                                            outlineColorArgb = outlineColorArgb
-                                        )
-                                        startWorkspaceTextSticker(newTextSticker)
-                                    },
-                                    isPlaceAiming = textStickerPlaceSession.isAiming,
-                                    onPlaceTextSticker = {
-                                        textStickerPlaceSession.beginPlace(
-                                            textSize = textStickerAimSize,
-                                            postcardSize = postcardPreviewSize
-                                        )
-                                    },
-                                    onCancelPlaceAim = {
-                                        textStickerPlaceSession.cancelAiming()
-                                    },
-                                    onEditTextSticker = { id, text, colorArgb, outlineColorArgb ->
-                                        viewModel.recordTextStickerSnapshotForUndo()
-                                        viewModel.setTextStickers(
-                                            textStickers.map {
-                                                if (it.id == id) {
-                                                    it.copy(
-                                                        text = text,
-                                                        colorArgb = colorArgb,
-                                                        outlineColorArgb = outlineColorArgb
-                                                    )
-                                                } else {
-                                                    it
-                                                }
-                                            }
-                                        )
-                                    },
-                                    onDeleteTextSticker = { id ->
-                                        viewModel.recordTextStickerSnapshotForUndo()
-                                        val remaining = textStickers.filter { it.id != id }
-                                        viewModel.setTextStickers(remaining)
-                                        textStickerSizes -= id
-                                        if (selectedTextStickerId == id) {
-                                            viewModel.setSelectedTextStickerId(null)
-                                        }
-                                    },
-                                    onUndoTextSticker = {
-                                        viewModel.undoTextStickerChange()
-                                    },
-                                    onRedoTextSticker = {
-                                        viewModel.redoTextStickerChange()
-                                    },
-                                    canUndoTextSticker = canUndoTextSticker,
-                                    canRedoTextSticker = canRedoTextSticker,
-                                    enabled = controlsEnabled && !textStickerPlaceSession.isPlacing,
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-                                )
-                                } else {
-                                LabelStickerPickerPanel(
-                                    workspaceMode = true,
-                                    openCreateRequest = workspaceCreateRequest == 2,
+                                    placeSession = textStickerPlaceSession,
+                                    aimTextSize = { textStickerAimSize },
+                                    postcardSize = { postcardPreviewSize },
+                                    createRequested = workspaceCreateRequest == 1,
                                     onCreateOpened = { workspaceCreateRequest = -1 },
                                     workspacePicker = workspacePicker,
-                                    onStashSticker = viewModel::stashLabelSticker,
+                                    enabled = controlsEnabled,
+                                    onStartAim = ::startWorkspaceTextSticker,
+                                    onStickerRemoved = { id -> textStickerSizes -= id }
+                                )
+                                } else {
+                                LabelStickerTools(
+                                    viewModel = viewModel,
                                     labelStickers = labelStickers,
                                     selectedLabelStickerId = selectedLabelStickerId,
-                                    onSelectLabelSticker = { id ->
-                                        viewModel.setSelectedLabelStickerId(
-                                            if (selectedLabelStickerId == id) {
-                                                null
-                                            } else {
-                                                id
-                                            }
-                                        )
-                                    },
-                                    onAddLabelSticker = { text, style, customTapeColorArgb ->
-                                        val newLabelSticker = LabelStickerItem(
-                                            text = text,
-                                            style = style,
-                                            customTapeColorArgb = customTapeColorArgb
-                                        )
-                                        startWorkspaceLabelSticker(newLabelSticker)
-                                    },
-                                    onEditLabelSticker = { id, text, style, customTapeColorArgb ->
-                                        viewModel.recordLabelStickerSnapshotForUndo()
-                                        viewModel.setLabelStickers(
-                                            labelStickers.map {
-                                                if (it.id == id) {
-                                                    it.copy(
-                                                        text = text,
-                                                        style = style,
-                                                        customTapeColorArgb = customTapeColorArgb
-                                                    )
-                                                } else {
-                                                    it
-                                                }
-                                            }
-                                        )
-                                    },
-                                    onDeleteLabelSticker = { id ->
-                                        viewModel.recordLabelStickerSnapshotForUndo()
-                                        val remaining = labelStickers.filter { it.id != id }
-                                        viewModel.setLabelStickers(remaining)
-                                        labelStickerSizes -= id
-                                        if (selectedLabelStickerId == id) {
-                                            viewModel.setSelectedLabelStickerId(null)
-                                        }
-                                    },
-                                    onUndoLabelSticker = {
-                                        viewModel.undoLabelStickerChange()
-                                    },
-                                    onRedoLabelSticker = {
-                                        viewModel.redoLabelStickerChange()
-                                    },
-                                    canUndoLabelSticker = canUndoLabelSticker,
-                                    canRedoLabelSticker = canRedoLabelSticker,
-                                    enabled = controlsEnabled && !labelStickerPlaceSession.isPlacing,
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                                    isPlaceAiming = labelStickerPlaceSession.isAiming,
-                                    onPlaceLabelSticker = {
-                                        labelStickerPlaceSession.beginPlace()
-                                    },
-                                    onCancelPlaceAim = {
-                                        labelStickerPlaceSession.cancelAiming()
-                                    }
+                                    placeSession = labelStickerPlaceSession,
+                                    createRequested = workspaceCreateRequest == 2,
+                                    onCreateOpened = { workspaceCreateRequest = -1 },
+                                    workspacePicker = workspacePicker,
+                                    enabled = controlsEnabled,
+                                    onStartAim = ::startWorkspaceLabelSticker,
+                                    onStickerRemoved = { id -> labelStickerSizes -= id }
                                 )
                                 }
                                 StickerWorkspace(
@@ -5479,280 +4984,50 @@ fun DetailScreen(
                         }
 
                         4 -> {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.TopCenter
-                            ) {
-                                MaskingTapePickerPanel(
-                                    photoMaskingTapes = photoMaskingTapes,
-                                    selectedMaskingTapeId = selectedMaskingTapeId,
-                                    workspace = tapeWorkspace,
-                                    active = customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX && !isBackFace,
-                                    onSelectMaskingTape = { id ->
-                                        viewModel.setSelectedMaskingTapeId(
-                                            if (selectedMaskingTapeId == id) {
-                                                null
-                                            } else {
-                                                id
-                                            }
-                                        )
-                                    },
-                                    // 세 생성 방식 모두 바로 붙이지 않고 조준부터 — 실제 테이프는
-                                    // 손가락이 종이에 닿는 순간 undo 한 건으로 만들어진다.
-                                    postcardId = postcardId,
-                                    onUseDraft = { draft -> startMaskingTapeAim(draft) },
-                                    onDeleteMaskingTape = { id ->
-                                        val tape =
-                                            photoMaskingTapes.find {
-                                                it.id == id
-                                            }
-                                        val photoUriToDelete =
-                                            tape?.photoUri
-
-                                        viewModel.recordMaskingTapeSnapshotForUndo()
-                                        val remaining =
-                                            photoMaskingTapes.filter {
-                                                it.id != id
-                                            }
-                                        viewModel.setPhotoMaskingTapes(remaining)
-
-                                        photoUriToDelete?.let { uri ->
-                                            viewModel.deleteMaskingTapePhotoIfUnreferenced(
-                                                uri,
-                                                remaining
-                                            )
-                                        }
-
-                                        maskingTapeSizes -= id
-                                        if (selectedMaskingTapeId == id) {
-                                            viewModel.setSelectedMaskingTapeId(
-                                                remaining.lastOrNull()?.id
-                                            )
-                                        }
-                                    },
-                                    onDuplicateMaskingTape = { id ->
-                                        viewModel.duplicateMaskingTape(id)
-                                    },
-                                    onEditMaskingTapeProperties = {
-                                        id, edgeStyle, lengthScale, thicknessScale, rotationDegrees ->
-                                        viewModel.recordMaskingTapeSnapshotForUndo()
-                                        viewModel.setPhotoMaskingTapes(
-                                            photoMaskingTapes.map {
-                                                if (it.id == id) {
-                                                    it.copy(
-                                                        edgeStyle = edgeStyle,
-                                                        lengthScale = lengthScale,
-                                                        thicknessScale = thicknessScale,
-                                                        rotationDegrees = rotationDegrees
-                                                    )
-                                                } else {
-                                                    it
-                                                }
-                                            }
-                                        )
-                                    },
-                                    onUndoMaskingTape = {
-                                        viewModel.undoMaskingTapeChange()
-                                    },
-                                    onRedoMaskingTape = {
-                                        viewModel.redoMaskingTapeChange()
-                                    },
-                                    canUndoMaskingTape = canUndoMaskingTape,
-                                    canRedoMaskingTape = canRedoMaskingTape,
-                                    enabled = controlsEnabled && !maskingTapePlaceSession.isPlacing,
-                                    modifier = Modifier.fillMaxWidth(0.92f),
-                                    isPlaceAiming = maskingTapePlaceSession.isAiming,
-                                    placeAimTape =
-                                        (maskingTapePlaceSession.phase as? MaskingTapePlacePhase.Aiming)
-                                            ?.let { it.draft.copy(rotationDegrees = it.rotationDegrees) },
-                                    onEditPlaceAim = { edgeStyle, lengthScale, thicknessScale, rotationDegrees ->
-                                        maskingTapePlaceSession.editAim(
-                                            edgeStyle = edgeStyle,
-                                            lengthScale = lengthScale,
-                                            thicknessScale = thicknessScale,
-                                            rotationDegrees = rotationDegrees,
-                                            postcardSize = postcardPreviewSize
-                                        ) { tape -> maskingTapeSizePx(tape, stickerPlaceDensity) }
-                                    },
-                                    onPlaceMaskingTape = {
-                                        maskingTapePlaceSession.beginPlace()
-                                    },
-                                    onCancelPlaceAim = {
-                                        maskingTapePlaceSession.cancelAiming()
-                                            .forEach(::discardMaskingTapeAimDraft)
-                                    }
-                                )
-                            }
+                            TapeTabContent(
+                                viewModel = viewModel,
+                                postcardId = postcardId,
+                                photoMaskingTapes = photoMaskingTapes,
+                                selectedMaskingTapeId = selectedMaskingTapeId,
+                                workspace = tapeWorkspace,
+                                placeSession = maskingTapePlaceSession,
+                                active = customizationPagerState.currentPage == MASKING_TAPE_TAB_PAGE_INDEX && !isBackFace,
+                                postcardSize = { postcardPreviewSize },
+                                density = stickerPlaceDensity,
+                                enabled = controlsEnabled,
+                                onStartAim = ::startMaskingTapeAim,
+                                onDiscardAimDraft = ::discardMaskingTapeAimDraft,
+                                onTapeRemoved = { id -> maskingTapeSizes -= id }
+                            )
                         }
 
                         5 -> {
-                            val selectedSealForBoundsCheck =
-                                photoSeals.find { it.id == selectedSealId }
-                            val selectedSealOutOfBounds =
-                                selectedSealForBoundsCheck?.offset != null &&
-                                        postcardPreviewSize != IntSize.Zero &&
-                                        sealSizes[selectedSealForBoundsCheck.id]?.let { sealSize ->
-                                            correctSealOffsetForMinimumVisibility(
-                                                offset = selectedSealForBoundsCheck.offset,
-                                                sealSize = sealSize,
-                                                rotationDegrees = selectedSealForBoundsCheck.rotationDegrees,
-                                                postcardSize = postcardPreviewSize,
-                                                minimumVisibleEdgePx = sealMinVisibleEdgePx
-                                            ) != selectedSealForBoundsCheck.offset
-                                        } == true
-
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.TopCenter
-                            ) {
-                                SealPickerPanel(
-                                    photoSeals = photoSeals,
-                                    selectedSealId = selectedSealId,
-                                    isSelectedSealOutOfBounds = selectedSealOutOfBounds,
-                                    onRestoreSealPosition = {
-                                        val target = selectedSealForBoundsCheck
-                                        val targetSize =
-                                            target?.let { sealSizes[it.id] }
-
-                                        if (target != null && targetSize != null) {
-                                            viewModel.recordSealSnapshotForUndo()
-                                            val restoredOffset =
-                                                centeredStickerOffset(
-                                                    postcardSize = postcardPreviewSize,
-                                                    stickerSize = targetSize
-                                                )
-                                            viewModel.setPhotoSeals(
-                                                photoSeals.map {
-                                                    if (it.id == target.id) {
-                                                        it.copy(offset = restoredOffset)
-                                                    } else {
-                                                        it
-                                                    }
-                                                }
-                                            )
-                                        }
-                                    },
-                                    onSelectSeal = { id ->
-                                        viewModel.setSelectedSealId(
-                                            if (selectedSealId == id) {
-                                                null
-                                            } else {
-                                                id
-                                            }
-                                        )
-                                    },
-                                    onHoldSeal = { type, colorArgb ->
-                                        val held = sealStampSession.phase as? SealStampPhase.Aiming
-                                        if (held?.type == type) {
-                                            // 든 채로 잉크색만 바꿈: 잡아 둔 자리·크기·각도는 그대로
-                                            sealStampSession.updateInk(colorArgb)
-                                        } else if (photoSeals.size >= MAX_SEAL_COUNT) {
-                                            Toast.makeText(
-                                                context,
-                                                "도장은 엽서 한 장에 최대 ${MAX_SEAL_COUNT}개까지만 붙일 수 있어.",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        } else if (postcardPreviewSize != IntSize.Zero) {
-                                            // 바로 붙이지 않고 조준부터 — 실제 도장은 손이
-                                            // 종이에 닿는 순간(SealStampHandOverlay onContact)에
-                                            // 기존과 같은 undo 한 건으로 만들어진다.
-                                            viewModel.setSelectedSealId(null)
-                                            sealStampSession.startAiming(
-                                                type = type,
-                                                colorArgb = colorArgb,
-                                                center = Offset(
-                                                    postcardPreviewSize.width / 2f,
-                                                    postcardPreviewSize.height / 2f
-                                                )
-                                            )
-                                        }
-                                    },
-                                    isStampAiming = sealStampSession.isAiming,
-                                    isStamping = sealStampSession.isStamping,
-                                    isStampDragging = sealStampSession.dragContact != null,
-                                    stampDragListener = stampDragListener,
-                                    onStampSeal = {
-                                        sealStampSession.beginStamp()
-                                    },
-                                    onCancelStampAim = {
-                                        sealStampSession.cancelAiming()
-                                    },
-                                    onDeleteSeal = { id ->
-                                        viewModel.recordSealSnapshotForUndo()
-                                        val remaining =
-                                            photoSeals.filter {
-                                                it.id != id
-                                            }
-                                        viewModel.setPhotoSeals(remaining)
-                                        sealSizes -= id
-                                        if (selectedSealId == id) {
-                                            viewModel.setSelectedSealId(
-                                                remaining.lastOrNull()?.id
-                                            )
-                                        }
-                                    },
-                                    onEditSeal = { id, type, colorArgb ->
-                                        viewModel.recordSealSnapshotForUndo()
-                                        viewModel.setPhotoSeals(
-                                            photoSeals.map {
-                                                if (it.id == id) {
-                                                    it.copy(
-                                                        type = type,
-                                                        colorArgb = colorArgb
-                                                    )
-                                                } else {
-                                                    it
-                                                }
-                                            }
-                                        )
-                                    },
-                                    onUndoSeal = {
-                                        viewModel.undoSealChange()
-                                    },
-                                    onRedoSeal = {
-                                        viewModel.redoSealChange()
-                                    },
-                                    canUndoSeal = canUndoSeal,
-                                    canRedoSeal = canRedoSeal,
-                                    enabled = controlsEnabled && !sealStampSession.isStamping,
-                                    modifier = Modifier.fillMaxWidth(0.92f)
-                                )
-                            }
+                            SealTabContent(
+                                viewModel = viewModel,
+                                photoSeals = photoSeals,
+                                selectedSealId = selectedSealId,
+                                sealSizes = sealSizes,
+                                stampSession = sealStampSession,
+                                stampDragListener = stampDragListener,
+                                postcardSize = { postcardPreviewSize },
+                                minimumVisibleEdgePx = sealMinVisibleEdgePx,
+                                enabled = controlsEnabled,
+                                onSealRemoved = { id -> sealSizes -= id }
+                            )
                         }
 
                         6 -> {
-                            Box(
-                                modifier = Modifier.fillMaxWidth(),
-                                contentAlignment = Alignment.TopCenter
-                            ) {
-                                DoodlePanel(
-                                    doodleColorArgb = doodleColorArgb,
-                                    onColorSelected = { doodleColorArgb = it },
-                                    colorSelectionEnabled = doodleTool != DoodleTool.PENCIL,
-                                    pickToolHintVisible = doodleTool == null,
-                                    previewTool = doodleTool,
-                                    postcardWidthPx = postcardPreviewSize.width,
-                                    doodleWidth = doodleWidth,
-                                    onWidthSelected = { doodleWidth = it },
-                                    strokeCount = doodleStrokes.size,
-                                    onClearAll = {
-                                        if (doodleStrokes.isNotEmpty()) {
-                                            viewModel.recordDoodleSnapshotForUndo()
-                                            viewModel.setDoodleStrokes(emptyList())
-                                        }
-                                    },
-                                    onUndo = {
-                                        viewModel.undoDoodleChange()
-                                    },
-                                    onRedo = {
-                                        viewModel.redoDoodleChange()
-                                    },
-                                    canUndo = canUndoDoodle,
-                                    canRedo = canRedoDoodle,
-                                    enabled = controlsEnabled,
-                                    modifier = Modifier.fillMaxWidth(0.92f)
-                                )
-                            }
+                            DoodleTabContent(
+                                viewModel = viewModel,
+                                doodleStrokes = doodleStrokes,
+                                doodleTool = doodleTool,
+                                doodleColorArgb = doodleColorArgb,
+                                onColorSelected = { doodleColorArgb = it },
+                                doodleWidth = doodleWidth,
+                                onWidthSelected = { doodleWidth = it },
+                                postcardWidthPx = postcardPreviewSize.width,
+                                enabled = controlsEnabled
+                            )
                         }
                     }
                 }
