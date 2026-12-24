@@ -100,7 +100,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import com.postcardmemory.ui.gallery.rememberSystemReducedMotion
+import com.postcardmemory.ui.theme.InkDisabled
 import com.postcardmemory.ui.theme.InkPrimary
+import com.postcardmemory.ui.theme.InkSecondary
 import com.postcardmemory.ui.theme.PaperSurface
 import com.postcardmemory.ui.theme.SunsetGold
 import kotlin.math.abs
@@ -1058,10 +1060,10 @@ internal fun FanDeckFreeColorSheet(
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onCancel) {
-                Text("취소", color = InkPrimary, fontWeight = FontWeight.Medium)
+                Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium)
             }
             TextButton(onClick = { onApply(cur) }, enabled = hexValid) {
-                Text("적용", color = if (hexValid) SunsetGold else SunsetGold.copy(alpha = 0.35f), fontWeight = FontWeight.Bold)
+                Text("적용", color = if (hexValid) SunsetGold else InkDisabled, fontWeight = FontWeight.Bold)
             }
         }
     }

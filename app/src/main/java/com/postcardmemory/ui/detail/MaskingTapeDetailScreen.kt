@@ -1,16 +1,20 @@
 package com.postcardmemory.ui.detail
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.key
-import androidx.compose.material3.TextField
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import com.postcardmemory.ui.theme.InkDisabled
+import com.postcardmemory.ui.theme.InkSecondary
+import com.postcardmemory.ui.theme.PaperField
 import com.postcardmemory.utils.*
 import kotlinx.coroutines.*
 
@@ -256,26 +260,28 @@ internal fun MaskingTapePickerPanel(
     }
     if(dialog in listOf("create","done","full","stash-name","rename","delete","placed-list")){
         val kind=dialog
-        AlertDialog(onDismissRequest={dismiss()},shape=RectangleShape,containerColor=PaperSurface,
-            title={Text(when(kind){"create"->"테이프 만들기";"done"->"테이프 완성";"full"->"상자가 가득 찼어";"stash-name"->"테이프 이름 짓기";"rename"->"이름 바꾸기";"delete"->"이 테이프를 상자에서 뺄까?";else->"붙인 테이프"})},
+        AlertDialog(onDismissRequest={dismiss()},shape=RectangleShape,containerColor=PaperSurface,titleContentColor=InkPrimary,textContentColor=InkPrimary,
+            title={Text(when(kind){"create"->"테이프 만들기";"done"->"테이프 완성";"full"->"상자가 가득 찼어";"stash-name"->"테이프 이름 짓기";"rename"->"이름 바꾸기";"delete"->"이 테이프를 상자에서 뺄까?";else->"붙인 테이프"},fontSize=18.sp,fontWeight=FontWeight.SemiBold)},
             text={Column(Modifier.verticalScroll(rememberScrollState())){
                 val preview=if(kind in listOf("delete","rename"))selectedStored?.asTape(context.filesDir) else draft
                 if(preview!=null)MaskingTapeContent(preview,Modifier.size(220.dp,40.dp))
                 when(kind){
-                    "create"->{TextButton(onClick={dialog="custom"},enabled=!workspace.busy){Text("직접 디자인")};TextButton(onClick={dialog=null;workspace.pickingPhoto=true;pickerToken[0]=workspace.generation.toLong();photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))},enabled=!workspace.busy){Text("사진으로 제작")}}
+                    "create"->{TextButton(onClick={dialog="custom"},enabled=!workspace.busy){Text("직접 디자인",color=InkPrimary)};TextButton(onClick={dialog=null;workspace.pickingPhoto=true;pickerToken[0]=workspace.generation.toLong();photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))},enabled=!workspace.busy){Text("사진으로 제작",color=InkPrimary)}}
                     "done","full"->{if(kind=="full")Text("10개까지 담을 수 있어. 이번에만 쓸 수 있어.")
-                        TextButton(onClick={draft?.let(::use)},enabled=!workspace.busy){Text("이번에만 쓰기")}
-                        if(kind=="done")TextButton(onClick={if(snapshot.entries.size>=10)dialog="full" else openName("나만의 테이프","stash-name")},enabled=!workspace.busy && snapshot.writable){Text("상자에 담기")}
+                        TextButton(onClick={draft?.let(::use)},enabled=!workspace.busy){Text("이번에만 쓰기",color=InkPrimary)}
+                        if(kind=="done")TextButton(onClick={if(snapshot.entries.size>=10)dialog="full" else openName("나만의 테이프","stash-name")},enabled=!workspace.busy && snapshot.writable){Text("상자에 담기",color=if(snapshot.writable)InkPrimary else InkDisabled)}
                         // 사진 테이프는 직접 디자인 초안이 없으므로 보이지 않는다.
-                        if(kind=="done" && draft?.style==MaskingTapeStyle.CUSTOM)TextButton(onClick={dialog="custom"},enabled=!workspace.busy){Text("디자인 고치기")}}
-                    "stash-name","rename"->{TextField(value=nameValue,onValueChange={nameValue=it},singleLine=true,shape=RectangleShape,label={Text("테이프 이름")});Text("${TapeNamePolicy.count(nameValue.text)} / 12")}
+                        if(kind=="done" && draft?.style==MaskingTapeStyle.CUSTOM)TextButton(onClick={dialog="custom"},enabled=!workspace.busy){Text("디자인 편집",color=InkPrimary)}}
+                    "stash-name","rename"->{OutlinedTextField(value=nameValue,onValueChange={nameValue=it},singleLine=true,shape=RectangleShape,label={Text("테이프 이름")},modifier=Modifier.padding(top=8.dp),colors=OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor=PaperField,unfocusedContainerColor=PaperField,focusedBorderColor=SunsetGold,unfocusedBorderColor=PaperDivider,
+                        focusedLabelColor=InkSecondary,unfocusedLabelColor=InkSecondary,focusedTextColor=InkPrimary,unfocusedTextColor=InkPrimary,cursorColor=SunsetGold));Text("${TapeNamePolicy.count(nameValue.text)} / 12",color=InkSecondary,fontSize=12.sp)}
                     "delete"->{Text(selectedStored?.name.orEmpty());Text("엽서에 붙인 테이프는 그대로 남아 있어.")}
-                    "placed-list"->photoMaskingTapes.asReversed().forEachIndexed {i,t->TextButton(onClick={if(selectedMaskingTapeId!=t.id)onSelectMaskingTape(t.id);dialog=null}){Text("${i+1}. ${t.style.label}")}}
+                    "placed-list"->photoMaskingTapes.asReversed().forEachIndexed {i,t->TextButton(onClick={if(selectedMaskingTapeId!=t.id)onSelectMaskingTape(t.id);dialog=null}){Text("${i+1}. ${t.style.label}",color=InkPrimary)}}
                 }
                 if(error!=null)Text(error!!,color=GalleryDangerRed)
             }},
-            dismissButton={TextButton(onClick={dismiss()},enabled=!workspace.busy){Text("취소")}},
-            confirmButton={if(kind in listOf("stash-name","rename","delete"))TextButton(enabled=!workspace.busy && (kind=="delete" || (TapeNamePolicy.saved(nameValue.text,namePrevious)!=null)),onClick={
+            dismissButton={TextButton(onClick={dismiss()},enabled=!workspace.busy){Text("취소",color=InkSecondary,fontWeight=FontWeight.Medium)}},
+            confirmButton={if(kind in listOf("stash-name","rename","delete")){val ready=!workspace.busy && (kind=="delete" || (TapeNamePolicy.saved(nameValue.text,namePrevious)!=null));TextButton(enabled=ready,onClick={
                 nameValue=nameValue.copy(composition=null)
                 val name=TapeNamePolicy.saved(nameValue.text,namePrevious)
                 operation {
@@ -294,7 +300,7 @@ internal fun MaskingTapePickerPanel(
                     if(result){snapshot=withContext(Dispatchers.IO){MaskingTapeStashStorage.read(context.filesDir)};if(kind=="delete")workspace.clearSelection();if(kind=="stash-name")abandon() else dialog=null}
                     else error="저장하지 못했어. 입력과 기존 내용은 그대로야."
                 }
-            }){Text(if(kind=="delete")"삭제" else if(kind=="stash-name")"담기" else "저장")}})
+            }){Text(if(kind=="delete")"빼기" else if(kind=="stash-name")"담기" else "저장",color=if(!ready)InkDisabled else if(kind=="delete")GalleryDangerRed else SunsetGold,fontWeight=FontWeight.Bold)}}})
     }
 }
 
@@ -395,7 +401,7 @@ private fun MaskingTapePresetCreateDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     text = "취소",
-                    color = BrutalBlack,
+                    color = InkSecondary,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -461,7 +467,7 @@ private fun MaskingTapeCustomCreateDialog(
         shape = RectangleShape,
         title = {
             Text(
-                text = "커스텀 마스킹테이프 만들기",
+                text = "마스킹테이프 직접 디자인",
                 color = InkPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold
@@ -544,7 +550,7 @@ private fun MaskingTapeCustomCreateDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     text = "취소",
-                    color = BrutalBlack,
+                    color = InkSecondary,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -698,7 +704,7 @@ private fun MaskingTapeEditDialog(
             TextButton(onClick = onDismiss) {
                 Text(
                     text = "취소",
-                    color = BrutalBlack,
+                    color = InkSecondary,
                     fontWeight = FontWeight.Medium
                 )
             }

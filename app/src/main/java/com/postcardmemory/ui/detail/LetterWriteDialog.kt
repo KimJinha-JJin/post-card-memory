@@ -394,7 +394,7 @@ private fun LetterScaleChoice(
                 .drawBehind {
                     if (selected) {
                         drawLine(
-                            InkPrimary,
+                            SunsetGold,
                             Offset(0f, size.height),
                             Offset(size.width, size.height),
                             strokeWidth = 2.dp.toPx()

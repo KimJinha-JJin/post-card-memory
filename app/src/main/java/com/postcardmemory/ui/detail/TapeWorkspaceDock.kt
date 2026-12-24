@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.runtime.Composable
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorActionDivider
+import com.postcardmemory.ui.theme.GalleryDangerRed
 
 @Composable
 internal fun TapeWorkspaceDock(state:TapeWorkspaceInteraction,enabled:Boolean) {
@@ -24,7 +25,7 @@ internal fun TapeWorkspaceDock(state:TapeWorkspaceInteraction,enabled:Boolean) {
                     EditorActionDivider()
                     EditorTextAction(text="이름 바꾸기",onClick={state.command="rename"},enabled=enabled && !state.locked)
                     EditorActionDivider()
-                    EditorTextAction(text="삭제",onClick={state.command="delete"},enabled=enabled && !state.locked)
+                    EditorTextAction(text="빼기",onClick={state.command="delete"},enabled=enabled && !state.locked,contentColor=GalleryDangerRed)
                     EditorActionDivider()
                     EditorTextAction(text="순서 바꾸기",onClick={state.command="arrange"},enabled=enabled && !state.locked)
                 }

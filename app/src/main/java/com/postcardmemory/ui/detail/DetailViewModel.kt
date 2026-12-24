@@ -3645,7 +3645,7 @@ class DetailViewModel @Inject constructor(
             val removed = withContext(Dispatchers.IO) { HandDrawnPatternStashStorage.remove(context.filesDir, hash) }
             refreshHandDrawnStash()
             _handDrawnNotice.value = HandDrawnPatternNotice(
-                if (removed) "보관함에서 지웠어. 엽서에 깐 무늬는 그대로야." else "보관함에서 지우지 못했어."
+                if (removed) "보관함에서 뺐어. 엽서에 깐 무늬는 그대로야." else "보관함에서 빼지 못했어."
             )
         }
     }
@@ -3978,7 +3978,7 @@ class DetailViewModel @Inject constructor(
         val current = currentBackgroundState() ?: return
         commitBackgroundState(
             current.copy(pattern = normalizeBackgroundPattern(backgroundPattern)),
-            "배경 패턴을 저장하지 못했어."
+            "배경 무늬를 저장하지 못했어."
         )
     }
 

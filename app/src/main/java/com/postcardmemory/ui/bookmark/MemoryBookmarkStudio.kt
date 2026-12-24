@@ -55,6 +55,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalView
@@ -92,6 +93,7 @@ import com.postcardmemory.ui.theme.PaperCanvas
 import com.postcardmemory.ui.theme.PaperDivider
 import com.postcardmemory.ui.theme.PaperSurface
 import com.postcardmemory.ui.theme.PaperTray
+import com.postcardmemory.ui.theme.SunsetGold
 
 private val StudioCorner = RoundedCornerShape(2.dp)
 
@@ -301,7 +303,7 @@ private fun BookmarkStudioContent(
                     peeking = false
                     session.editAgain()
                 }
-                StudioFilledButton("다 됐어", Modifier.weight(1f), true, session::close)
+                StudioFilledButton("다 됐어", Modifier.weight(1f), true, onClick = session::close)
             } else {
                 val enabled = state.step == BookmarkStep.EDITING
                 StudioOutlinedButton(
@@ -309,7 +311,7 @@ private fun BookmarkStudioContent(
                     Modifier.weight(1f),
                     enabled
                 ) { peeking = !peeking }
-                StudioFilledButton("이 엽서에 끼우기", Modifier.weight(1f), enabled, session::insert)
+                StudioFilledButton("이 엽서에 끼우기", Modifier.weight(1f), enabled, onClick = session::insert)
             }
         }
     }
@@ -324,7 +326,7 @@ private fun BookmarkStudioContent(
             title = { Text("책갈피만 뺄까?", fontSize = 19.sp, fontWeight = FontWeight.SemiBold) },
             text = { Text("끼워 둔 종이만 사라져. 엽서와 사진, 꾸미기는 그대로 남아 있어.") },
             confirmButton = {
-                StudioFilledButton("빼기", Modifier, true) {
+                StudioFilledButton("빼기", Modifier, true, DangerRed) {
                     showRemoveConfirm = false
                     session.remove()
                 }
@@ -580,12 +582,18 @@ private fun StudioOutlinedButton(text: String, modifier: Modifier, enabled: Bool
 }
 
 @Composable
-private fun StudioFilledButton(text: String, modifier: Modifier, enabled: Boolean, onClick: () -> Unit) {
+private fun StudioFilledButton(
+    text: String,
+    modifier: Modifier,
+    enabled: Boolean,
+    fill: Color = SunsetGold,
+    onClick: () -> Unit
+) {
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = StudioCorner,
-        colors = ButtonDefaults.buttonColors(containerColor = InkSecondary, contentColor = PaperSurface),
+        colors = ButtonDefaults.buttonColors(containerColor = fill, contentColor = PaperSurface),
         modifier = modifier.heightIn(min = 48.dp)
     ) { Text(text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold) }
 }

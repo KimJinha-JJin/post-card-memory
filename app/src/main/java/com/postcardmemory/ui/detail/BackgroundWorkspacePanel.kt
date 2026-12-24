@@ -241,7 +241,7 @@ internal fun BackgroundWorkspacePanel(
         }
         Spacer(modifier = Modifier.height(8.dp))
         EditorPercentSlider(
-            label = "패턴 세기",
+            label = "무늬 세기",
             percent = Math.round(displayDensity * 100f),
             minPercent = 70,
             maxPercent = 150,
@@ -715,7 +715,7 @@ private fun PatternSampleTile(
 }
 
 /**
- * 157일차 I: 손그림 무늬 동작 줄. 보관 무늬를 고른 동안 "보관함에서 지우기"(확인창은 화면이 띄운다),
+ * 157일차 I: 손그림 무늬 동작 줄. 보관 무늬를 고른 동안 "보관함에서 빼기"(확인창은 화면이 띄운다),
  * 저장·보관 안내와 "다시 보관"을 한 줄에 둔다. 아무것도 없으면 이 줄 자체를 만들지 않는다.
  */
 @Composable
@@ -743,7 +743,7 @@ private fun HandDrawnPatternActionRow(
             HandDrawnTextAction("닫기", true, InkPrimary, onDismissNotice)
         }
         if (selectedStashedHash != null) {
-            HandDrawnTextAction("보관함에서 지우기", enabled, GalleryDangerRed) { onRemove(selectedStashedHash) }
+            HandDrawnTextAction("보관함에서 빼기", enabled, GalleryDangerRed) { onRemove(selectedStashedHash) }
         }
     }
 }

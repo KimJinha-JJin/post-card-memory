@@ -24,7 +24,7 @@ import org.junit.Test
  *  - 텍스트 Add/Edit 다이얼로그는 테두리색만 고르고, 글자색은
  *    labelStickerTextColorArgbFor로 자동 계산해 onConfirm에 실어보냄
  *  - 라벨 Add/Create 다이얼로그는 커스텀 색상까지 confirm에 실어보냄
- *  - 라벨의 완료 Action 문구가 "뽑기"가 아니라 "저장"임
+ *  - 라벨의 완료 Action 문구가 "뽑기"가 아니라 만들기는 "추가", 편집은 "저장"임
  */
 class TextLabelStickerPropertyEditStructureTest {
 
@@ -168,11 +168,17 @@ class TextLabelStickerPropertyEditStructureTest {
     }
 
     @Test
-    fun labelStickerCreateDialog_confirmActionIsSaveNotPick() {
+    fun labelStickerCreateDialog_confirmActionIsAddNotPick() {
         assertEquals(
-            "라벨 흐름의 완료 Action(\"저장\") 문구는 생성/수정 다이얼로그 2곳에만 있어야 함",
-            2,
+            "171일차: 새 라벨은 \"추가\", 이미 붙인 라벨 편집만 \"저장\"",
+            1,
             Regex(""""저장",""").findAll(labelStickerText).count()
+        )
+        assertTrue(
+            "라벨 만들기 창의 확인 버튼은 텍스트 스티커와 같은 \"추가\"",
+            labelStickerText.substringAfter("private fun LabelStickerCreateDialog(")
+                .substringBefore("private fun LabelStickerEditDialog(")
+                .contains("text = \"추가\",")
         )
         assertFalse(
             "라벨 생성 확인 버튼에 \"뽑기\" 문구가 더 이상 남아 있으면 안 됨",
@@ -181,25 +187,25 @@ class TextLabelStickerPropertyEditStructureTest {
     }
 
     /**
-     * 53일차 제6단계: 선택된 스티커의 "수정"/"삭제" Action이 세로 2행이
+     * 53일차 제6단계: 선택된 스티커의 "편집"/"삭제" Action이 세로 2행이
      * 아니라 한 Row 안에 나란히 배치되는지 확인한다. 제8단계에서
      * EditorOutlineButton(+weight(1f))이 공용 EditorTextAction/
      * EditorActionDivider로 바뀌었으므로, "같은 Row"라는 사실 자체를
-     * EditorActionDivider 존재로 확인한다. 패널의 "수정" 버튼이 각
-     * 파일에서 가장 먼저 나오는 "text = "수정"," 자리라(Dialog 제목의
-     * "수정"보다 앞선 선언 순서), substringAfter/Before로 그 사이 구간만
+     * EditorActionDivider 존재로 확인한다. 패널의 "편집" 버튼이 각
+     * 파일에서 가장 먼저 나오는 "text = "편집"," 자리라(Dialog 제목의
+     * "편집"보다 앞선 선언 순서), substringAfter/Before로 그 사이 구간만
      * 잘라 검사한다.
      */
     private fun assertActionsShareOneRow(sourceText: String, fileLabel: String) {
         val between = sourceText
-            .substringAfter("text = \"수정\",")
+            .substringAfter("text = \"편집\",")
             .substringBefore("text = \"삭제\",")
         assertTrue(
-            "$fileLabel: 수정과 삭제 사이에 EditorActionDivider가 있어야 함(같은 Row 안 배치)",
+            "$fileLabel: 편집과 삭제 사이에 EditorActionDivider가 있어야 함(같은 Row 안 배치)",
             between.contains("EditorActionDivider()")
         )
         assertFalse(
-            "$fileLabel: 수정과 삭제 사이에 세로 분리용 14dp Spacer가 남아 있으면 안 됨(1행 배치로 대체)",
+            "$fileLabel: 편집과 삭제 사이에 세로 분리용 14dp Spacer가 남아 있으면 안 됨(1행 배치로 대체)",
             between.contains("Spacer(modifier = Modifier.height(14.dp))")
         )
     }

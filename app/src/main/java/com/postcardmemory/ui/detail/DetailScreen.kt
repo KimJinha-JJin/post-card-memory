@@ -3,9 +3,12 @@ package com.postcardmemory.ui.detail
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import com.postcardmemory.ui.theme.InkDisabled
+import com.postcardmemory.ui.theme.PaperDivider
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
@@ -6331,7 +6334,7 @@ fun DetailScreen(
             titleContentColor = InkPrimary,
             textContentColor = InkPrimary,
             shape = RectangleShape,
-            title = { Text(text = "이 무늬를 보관함에서 지울까?", fontWeight = FontWeight.Bold) },
+            title = { Text(text = "이 무늬를 보관함에서 뺄까?", fontSize = 18.sp, fontWeight = FontWeight.SemiBold) },
             text = { Text(text = "엽서에 이미 깐 무늬는 그대로 남아.") },
             confirmButton = {
                 TextButton(
@@ -6340,12 +6343,12 @@ fun DetailScreen(
                         pendingRemoveStashedHash = null
                     }
                 ) {
-                    Text(text = "지우기", color = GalleryDangerRed, fontWeight = FontWeight.Bold)
+                    Text(text = "빼기", color = GalleryDangerRed, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingRemoveStashedHash = null }) {
-                    Text(text = "취소", color = InkPrimary)
+                    Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium)
                 }
             }
         )
@@ -6389,7 +6392,8 @@ fun DetailScreen(
             title = {
                 Text(
                     text = "이 엽서를 삭제할까?",
-                    fontWeight = FontWeight.Bold
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             },
             text = {
@@ -6419,7 +6423,7 @@ fun DetailScreen(
                         showDeleteDialog = false
                     }
                 ) {
-                    Text("취소")
+                    Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium)
                 }
             }
         )
@@ -6447,11 +6451,18 @@ fun DetailScreen(
             }
         )
 
+        // 171일차: 바탕을 지정하지 않으면 Material 기본 연보라가 나온다. 달력 구조는 그대로 두고 종이색만 맞춘다.
+        val datePickerColors = DatePickerDefaults.colors(
+            containerColor = PaperSurface,
+            dividerColor = PaperDivider
+        )
+
         DatePickerDialog(
             onDismissRequest = {
                 showFutureMailDatePicker = false
             },
             shape = RectangleShape,
+            colors = datePickerColors,
             confirmButton = {
                 TextButton(
                     onClick = {
@@ -6465,7 +6476,11 @@ fun DetailScreen(
                     },
                     enabled = datePickerState.selectedDateMillis != null
                 ) {
-                    Text("다음")
+                    Text(
+                        text = "다음",
+                        color = if (datePickerState.selectedDateMillis != null) SunsetGold else InkDisabled,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             dismissButton = {
@@ -6474,12 +6489,13 @@ fun DetailScreen(
                         showFutureMailDatePicker = false
                     }
                 ) {
-                    Text("취소")
+                    Text("취소", color = InkSecondary, fontWeight = FontWeight.Medium)
                 }
             }
         ) {
             DatePicker(
                 state = datePickerState,
+                colors = datePickerColors,
                 title = {
                     Text(
                         text = "이 엽서를 언제 다시 만나고 싶어?",
@@ -6528,7 +6544,8 @@ fun DetailScreen(
                 title = {
                     Text(
                         text = "정말 보낼까?",
-                        fontWeight = FontWeight.Bold
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 },
                 text = {
@@ -6557,7 +6574,7 @@ fun DetailScreen(
                             showFutureMailConfirmDialog = false
                         }
                     ) {
-                        Text("아직 안 보낼래")
+                        Text("아직 안 보낼래", color = InkSecondary, fontWeight = FontWeight.Medium)
                     }
                 }
             )

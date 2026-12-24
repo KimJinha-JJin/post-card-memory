@@ -45,6 +45,7 @@ import com.postcardmemory.ui.fandeck.ColorFanDeckRow
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
 import com.postcardmemory.ui.theme.GraphiteAccent
+import com.postcardmemory.ui.theme.InkDisabled
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.InkSecondary
 import com.postcardmemory.ui.theme.PaperDivider
@@ -129,6 +130,35 @@ fun TextStickerPickerPanel(
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold
             )
+        }
+
+        // 171일차: 선택한 조각의 동작은 사진·텍스트·라벨 모두 윗줄 바로 아래 한 줄에 둔다.
+        // '붙인 조각'·되돌리기와 같은 줄에 넣으면 좁은 폭에서 '삭제'가 화면 밖으로 밀린다.
+        if (selectedTextSticker != null && !isPlaceAiming) {
+            Row(
+                modifier = Modifier.horizontalScroll(rememberScrollState()),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EditorTextAction(
+                    text = "편집",
+                    onClick = { showEditDialog = true },
+                    enabled = enabled
+                )
+
+                EditorActionDivider()
+
+                if (onStashSticker != null) {
+                    EditorTextAction(text = "통에 넣기", onClick = { onStashSticker(selectedTextSticker.id) }, enabled = enabled)
+                    EditorActionDivider()
+                }
+
+                EditorTextAction(
+                    text = "삭제",
+                    onClick = { onDeleteTextSticker(selectedTextSticker.id) },
+                    enabled = enabled,
+                    contentColor = GalleryDangerRed
+                )
+            }
         }
 
         if (!workspaceMode || isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
@@ -217,40 +247,7 @@ fun TextStickerPickerPanel(
 
         }
 
-        if (selectedTextSticker != null) {
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = "선택한 텍스트 스티커",
-                color = BrutalBlack,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                EditorTextAction(
-                    text = "수정",
-                    onClick = { showEditDialog = true },
-                    enabled = enabled
-                )
-
-                EditorActionDivider()
-
-                if (onStashSticker != null) {
-                    EditorTextAction(text = "통에 넣기", onClick = { onStashSticker(selectedTextSticker.id) }, enabled = enabled)
-                    EditorActionDivider()
-                }
-
-                EditorTextAction(
-                    text = "삭제",
-                    onClick = { onDeleteTextSticker(selectedTextSticker.id) },
-                    enabled = enabled,
-                    contentColor = GalleryDangerRed
-                )
-            }
-        } else if (!workspaceMode && textStickers.isNotEmpty()) {
+        if (selectedTextSticker == null && !workspaceMode && textStickers.isNotEmpty()) {
             Spacer(modifier = Modifier.height(10.dp))
 
             EditorQuietHint(
@@ -416,7 +413,7 @@ private fun TextStickerAddDialog(
             ) {
                 Text(
                     text = "추가",
-                    color = if (textDraft.isNotBlank()) SunsetGold else InkSecondary,
+                    color = if (textDraft.isNotBlank()) SunsetGold else InkDisabled,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -463,7 +460,7 @@ private fun TextStickerEditDialog(
         shape = RectangleShape,
         title = {
             Text(
-                text = "수정",
+                text = "텍스트 스티커 편집",
                 color = InkPrimary,
                 fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold
@@ -534,7 +531,7 @@ private fun TextStickerEditDialog(
             ) {
                 Text(
                     text = "저장",
-                    color = if (textDraft.isNotBlank()) SunsetGold else InkSecondary,
+                    color = if (textDraft.isNotBlank()) SunsetGold else InkDisabled,
                     fontWeight = FontWeight.Bold
                 )
             }
