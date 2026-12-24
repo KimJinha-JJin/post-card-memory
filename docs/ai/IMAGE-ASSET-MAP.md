@@ -8,6 +8,20 @@
 **107일차 5차(2026-10-18) 갱신:** 방문 달력 Graphics 잔존을 열기·닫기 5회로 실측했다. 누적 증가가 관찰되지 않아 **A(정상 캐시)로 판정**했다(GPU 내부 유지 원인은 미확인). 아래 첫 절이 현재 판정이며, 9-2절의 "4차 정적 조사 — 잠정" 문단은 역사 기록이다. 코드·자산 변경 없음.
 **108일차(2026-10-19) 갱신:** 연못 연잎 `pond_lily_pad` 1장 추가. 바로 아래 절이 현재 값이다.
 
+## 171일차 — 쓰지 않는 그림 11장을 앱 리소스에서 제거 (2026-12-24)
+
+아래 파일은 이제 `app/src/main/res/drawable-nodpi/`에 없다. 이 문서의 기존 행(크기·좌표·사용처)은 역사 값이다. 되살릴 때는 보관 위치의 파일을 쓰거나 `git show 1d4b031:app/src/main/res/drawable-nodpi/<파일>`로 꺼낸다.
+
+| 파일 | 용량 | 쓰지 않게 된 때 | 원본 보관(동일한 바이트 확인) |
+|---|---:|---|---|
+| `editor_cutout_photo`·`background`·`text`·`sticker`·`tape`·`stamp`·`doodle`.png | 547,626 B | 154일차 `d6137d9`(상단 기능바 교체) | [153일차 목업의 `source-icons/`](mockups/day153-toolbar-layout/source-icons)로 옮김(사본 아님) |
+| `gallery_pick_hand.png` | 1,357,720 B | 132일차 `b023ca1`(흔들기 화면 교체) | Git 이력. 작업 PC의 132일차 로컬 목업에도 같은 파일이 있다 |
+| `inkpad_bench_pad_body`·`ink_shade`·`ink_gloss`.webp | 37,158 B | 164일차 공용 인주통(`inkpad_bench_wide_*`) | `app/src/debug/res/drawable-nodpi/stamp_lab_p1_*.webp`(디버그 전용, 출시 APK 제외) |
+
+- 합계 11장 **1,942,504 B**. Git 저장소 크기는 이력이 남아 있어 줄지 않는다.
+- `editor_label_peek.png`(빠끔이 얼굴)는 현재 화면에서 쓰지 않지만 사용자 결정 전까지 그대로 둔다.
+- 162일차 로컬 목업 `day162-stationery-material/index.html`은 앱 폴더의 오림 아이콘 4장을 직접 가리켜 그 자리가 비어 보인다. 미추적 보호 자료라 고치지 않았다.
+
 ## 171일차 — 스티커 작업대 그림 5장 교체 (2026-12-24, 사용자 D안 확정)
 
 - 같은 파일 이름으로 `sticker_workspace_photo`·`text`·`label`·`cork`·`cork_edge`를 교체했다. 통 3장(`tin_*`)은 무변경. 여덟 장 합계 2,733,100 B → **2,153,867 B**. 이 절이 위 다섯 장의 현재 값이다.

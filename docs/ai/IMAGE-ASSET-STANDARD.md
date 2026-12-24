@@ -101,6 +101,7 @@ No paper collage, layered paper crafts, torn-paper crafts, newly drawn vintage i
 
 ### A. 편집 상위 기능 아이콘 — editor_cutout_*
 
+- **상태:** 154일차부터 앱에서 쓰지 않고, 171일차에 앱 리소스에서 [153일차 목업](mockups/day153-toolbar-layout/source-icons)으로 옮겼다. 아래는 당시 기준이다.
 - **위치·용도:** `ui/detail/EditorBottomTabBar.kt`, DetailScreen의 사진·배경·글귀·스티커·테이프·도장·낙서 탐색.
 - **현재:** 7장 모두 314×314 RGBA / `drawable-nodpi`. `EDITOR_CUTOUT_SAMPLE=1`, alpha>16 bbox 자동 crop, 비율 유지하며 32×24dp 상자에 fit. process 정적 캐시, 단일 기능줄 사용.
 - **권장:** 같은 용도의 신규 자산은 1:1 canvas, 기존 314²를 비교 출발점으로 삼되 3절로 유효 그림 해상도를 확인한다. 중앙의 한 물체, 2절의 실사 인쇄물 오림(캐릭터/활자는 하위 프리셋), 가늘고 불규칙한 종이 단면. 외곽 잘림 없이 배치하고 큰 빈 여백을 만들지 않는다. 여백 비율을 임의의 고정 숫자로 강제하지 않는다.
