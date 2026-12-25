@@ -78,7 +78,7 @@ jobs:
         if: steps.scope.outputs.full != 'false'
         uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: zulu
           java-version: "17"
           check-latest: true
 

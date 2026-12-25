@@ -116,9 +116,15 @@ class StickerStashWiringStructureTest {
         val start = viewModel.indexOf("internal fun importStashedPhotoSticker(")
         val body = viewModel.substring(start, viewModel.indexOf("\n    }\n", start))
         assertTrue(body.contains("PhotoStickerImageStorage.copyToStickerOriginalStorage("))
-        assertTrue(body.contains("copyStickerBackgroundToCache("))
+        assertTrue(body.contains("cutoutMaker.copyToCache("))
         assertFalse(body.contains("StickerStashStorage"))
         assertFalse(body.contains(".delete()"))
+        // 172일차: 복사를 맡은 StickerCutoutMaker도 통의 파일을 지우거나 옮기지 않는다.
+        val maker = source("ui/detail/StickerCutoutMaker.kt")
+        assertTrue(maker.contains("sourceFile.copyTo("))
+        listOf("StickerStashStorage", ".delete()", ".renameTo(", "deleteRecursively").forEach {
+            assertFalse(it, maker.contains(it))
+        }
     }
 
     @Test

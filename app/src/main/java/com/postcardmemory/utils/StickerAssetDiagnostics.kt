@@ -56,8 +56,8 @@ data class StickerAssetScanResult(
  * PhotoStickerItem.serialize(탭 구분: 0 id, 1 원본, 2 표시, 3 누끼, 4 배경제거 여부, ...)와
  * PostcardEditDraft.serialize(머리 줄, 메타 줄, 요소 줄)를 따른다.
  *
- * 120일차: 확정 누끼는 경로뿐 아니라 앱 복원 규칙(DetailViewModel.restorePersistedStickerBackground
- * ·persistStickerBackground)도 따른다 — 배경제거가 켜진 줄의 누끼 URI가 없거나(`~`), file://이
+ * 120일차: 확정 누끼는 경로뿐 아니라 앱 복원 규칙(ConfirmedDecorationFiles.restoreBackground
+ * ·persistBackground)도 따른다 — 배경제거가 켜진 줄의 누끼 URI가 없거나(`~`), file://이
  * 아니거나, 그 파일을 읽을 수 없으면 앱은 `sticker_bgs/<엽서>/<스티커id>.png`를 대신 쓰므로 참조로
  * 친다. 다시 쓰일 길이 남은 파일과 상태·초안을 읽지 못한 엽서의 파일은 [PendingStickerAsset]으로
  * 따로 보고한다. 살아 있는 엽서의 `sticker_originals/<엽서>/` 원본도 같은 기준으로 진단한다.

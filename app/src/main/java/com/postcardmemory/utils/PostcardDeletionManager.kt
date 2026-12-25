@@ -115,7 +115,7 @@ internal fun cleanupPostcardOwnedAssets(
         }
     }
 
-    // 3. 꾸미기 요소별 확정 상태 파일. DetailViewModel의 persist*EditState가
+    // 3. 꾸미기 요소별 확정 상태 파일. ConfirmedDecorationFiles가
     // 요소마다 <디렉터리>/<postcardId>.txt 하나씩 쓰므로, 여기서도 삭제되는
     // 엽서의 id에 해당하는 파일만 지운다(다른 엽서 파일은 건드리지 않음).
     // 저장과 같은 DecorationStateFile 목록을 순회하므로 요소를 새로 추가하면

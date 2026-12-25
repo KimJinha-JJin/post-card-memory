@@ -1,4 +1,16 @@
-# 테스트 보호지도 — 최신 실행 결과는 맨 위 171일차 절
+# 테스트 보호지도 — 최신 실행 결과는 맨 위 172일차 절
+
+## 172일차 추가 — DetailViewModel 책임 분리 1~3차 (2026-12-25)
+
+- 최종 JVM XML **1772/1772**, **206 suites**, 실패·오류·skip 0(직전 1731/203). src/test 1595→1598건, src/testDebug 136→174건, 21→24파일. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
+- 신규 3파일은 모두 Robolectric에서 실제 `DetailViewModel`을 돌린다(DAO만 Fake, 파일은 임시 폴더).
+  - `PhotoAdjustmentViewModelTest`: 사진 조정 9종 각각의 Room 저장 요청과 값, 범위, 같은 값, 연속 입력과 취소, 저장 순간의 최신 값, 실패 복원과 재시도, 실행 취소·다시 실행과 한도, 다른 기록과의 독립, 나가기 전 대기.
+  - `ConfirmedDecorationPersistenceTest`: 장식 6종 저장 → 다시 열기, 손상된 줄, 어느 종류의 준비가 실패해도 기존 확정 파일과 누끼 보존, 누끼 승격·복원·원본 없음, 초안 승격과 캐시 정리, 원래대로.
+  - `StickerCutoutViewModelTest`: ML Kit 분리기만 가짜. 진행·성공·실패·재시도, 화면을 나갈 때의 취소와 분리기 닫기, 결과 PNG와 윤곽, 스티커 복제의 누끼 사본.
+- `knownBehavior_…` 2건은 옳은 동작이 아니라 **현재 동작의 기록**이다(저장 실패 뒤 화면 값, 파일에서 읽은 누끼 윤곽). 결함을 고칠 때 기대값을 바꾼다.
+- 수정(보호 의도 유지): `DecorationEditHistoryWiring`(사진 조정도 공용 기록을 쓰도록 바뀐 규칙 +1), `PendingStyleSaveCoverage`(저장 Job 표도 통째로 기다리는지 +1), `ConfirmSaveTransaction`(파일 담당이 교체·삭제·화면 상태를 모르는지 +1), `StickerStorageLifecycle`·`DraftDeletionGate`·`StickerStashWiring`(새 위치).
+- 보호 밖: 실제 ML Kit이 피사체를 떼는 결과, 사진 읽기 실패(Robolectric이 사진 읽기를 가짜로 바꾼다), 실제 폰의 조작감.
+
 
 ## 171일차 추가 — DetailScreen 2차 책임 분리 (2026-12-24)
 
