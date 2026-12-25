@@ -9,15 +9,15 @@ import org.junit.Test
  * 않은 저장을 기다려 줘야 마지막 조작이 Room에 남는다. 기다리는 대상은 DetailViewModel의
  * `Job?` 필드를 손으로 나열한 목록이라, 새 저장 경로를 만들면서 Job 필드만 선언하고 이
  * 목록에 넣는 것을 잊으면 컴파일도 기존 테스트도 통과한 채 "나가기 직전 조작 유실"이
- * 되살아난다(DetailScreenExitSaveLossTest가 Fake로 재현했던 바로 그 문제).
+ * 되살아난다.
  *
  * 그래서 숫자나 이름 목록을 테스트에 다시 적지 않고, production 소스에서 선언된
  * `Job?` 필드 전체를 뽑아 `awaitPendingStyleSaves()`의 join 목록과 대조한다. 새 Job
  * 필드는 자동으로 검사 대상이 되며, 의도적으로 목록 밖에서 다루는 Job만 아래
  * [handledSeparately]에 이유와 함께 적는다.
  *
- * ViewModel은 JVM에서 만들 수 없어(Robolectric 없음 — StructureTestSource 참고)
- * 행동 테스트 대신 소스 텍스트로 확인한다. Job 없이 바로 launch만 하는 저장
+ * 지금 있는 저장을 실제로 기다리는지는 PendingSaveViewModelTest와 PhotoAdjustmentViewModelTest가 확인한다.
+ * 여기서는 앞으로 새로 생길 Job이 목록에서 빠지는 것을 소스 텍스트로 막는다. Job 없이 바로 launch만 하는 저장
  * ("jobless" 저장)은 필드가 없으니 이 테스트가 잡지 못한다.
  */
 class PendingStyleSaveCoverageStructureTest {

@@ -18,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -288,6 +289,60 @@ class BackgroundEditViewModelTest {
         vm.undoBackgroundChange(); assertBoth(Triple(colorB, "NONE", 1f))
         vm.undoBackgroundChange(); assertBoth(Triple(colorA, "NONE", 1f))
         assertFalse(vm.canUndoBackground.value)
+    }
+
+    /** 앞 저장이 DB까지 끝내고 화면으로 돌아오기 직전에 고른 새 색이 밀려나면 안 된다. */
+    @Test
+    fun saveReturningLate_doesNotPutTheOldColorBack() {
+        vm.commitBackgroundColor(colorB)
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (synchronized(rows) { writes.isEmpty() }) { check(System.nanoTime() < deadline); Thread.sleep(2) } // 메인 스레드는 일부러 돌리지 않는다.
+        vm.commitBackgroundColor(colorC)
+        assertBoth(Triple(colorC, "NONE", 1f))
+        assertEquals(BackgroundUpdateState.Success, vm.backgroundUpdateState.value)
+        vm.undoBackgroundChange(); assertBoth(Triple(colorB, "NONE", 1f))
+    }
+
+    /** 밀려난 저장이 취소가 아니라 실패로 끝나도 오류를 띄우거나 새 색을 되돌리지 않는다. */
+    @Test
+    fun failureOfASupersededSave_showsNoErrorAndKeepsTheNewerColor() {
+        val states = mutableListOf<BackgroundUpdateState>()
+        exit.launch { vm.backgroundUpdateState.collect { states += it } }
+        val gate = CountDownLatch(1)
+        failNextWrite = true
+        holdNextWrite = gate
+        vm.commitBackgroundColor(colorB)
+        assertTrue(heldWriteEntered.await(20, TimeUnit.SECONDS))
+        vm.commitBackgroundColor(colorC)
+        gate.countDown()
+        assertBoth(Triple(colorC, "NONE", 1f))
+        assertTrue("$states", states.none { it is BackgroundUpdateState.Error })
+        assertEquals(1, writes.size)
+    }
+
+    /** 배경 저장은 이미지 경로 칸도 함께 쓴다. 지금 앱에 그 값을 바꾸는 화면은 없지만 옛 엽서에는 남아 있을 수 있다. */
+    @Test
+    fun everyBackgroundSave_keepsTheOldImagePathAndItsFile() {
+        val image = File(filesDir, "postcard_backgrounds/background_old.jpg").apply { parentFile!!.mkdirs(); writeText("옛 배경") }
+        for (path in listOf(image.absolutePath, null)) {
+            synchronized(rows) { rows[1] = rows.getValue(1).copy(backgroundImagePath = path) }
+            load(2); load(1)
+            fun check(label: String) {
+                settle()
+                assertEquals(label, path, synchronized(rows) { rows.getValue(1) }.backgroundImagePath)
+                assertEquals(label, path, vm.postcard.value!!.backgroundImagePath)
+            }
+            vm.commitBackgroundColor(colorB); check("색")
+            vm.updateBackgroundPattern("DOTS"); check("무늬")
+            vm.commitBackgroundPatternDensity(1.3f); check("세기")
+            vm.undoBackgroundChange(); check("되돌리기")
+            vm.redoBackgroundChange(); check("다시하기")
+            failNextWrite = true
+            vm.commitBackgroundColor(colorC); check("실패")
+            assertTrue(vm.backgroundUpdateState.value is BackgroundUpdateState.Error)
+            repeat(3) { vm.undoBackgroundChange(); settle() }
+        }
+        assertEquals("옛 배경", image.readText())
     }
 
     @Test

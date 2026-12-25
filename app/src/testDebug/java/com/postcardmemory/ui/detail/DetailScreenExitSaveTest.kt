@@ -1,0 +1,78 @@
+package com.postcardmemory.ui.detail
+
+import android.app.Application
+import android.os.Looper
+import androidx.compose.ui.geometry.Offset
+import com.postcardmemory.utils.PostcardDraftStorage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.LooperMode
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+
+/**
+ * 172일차 화면 이탈 순서: 실제 DetailScreen의 뒤로가기 두 길(시스템·상단 버튼)이 "저장 대기 → 화면 닫기" 순서를
+ * 지키는지 확인한다. 어떤 저장을 기다리는지는 PendingSaveViewModelTest가 맡는다.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], manifest = Config.NONE, application = Application::class)
+@LooperMode(LooperMode.Mode.PAUSED)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class DetailScreenExitSaveTest : DetailScreenIntegrationHarness() {
+
+    private fun leavesOnlyAfterTheSave(goBack: () -> Unit) {
+        val gate = CountDownLatch(1)
+        val entered = CountDownLatch(1)
+        onDao = {
+            if (it == "updatePostcardBackMessage") {
+                entered.countDown()
+                check(gate.await(20, TimeUnit.SECONDS)) { "붙잡은 저장이 풀리지 않음" }
+            }
+        }
+        screen(80) {
+            try {
+                vm.updateBackMessage("나가기 직전에 쓴 글")
+                await("저장 시작") { entered.count == 0L }
+                goBack()
+                repeat(3) { tick(10) }
+                assertEquals("저장이 끝나기 전에 닫히면 안 된다", 0, navigatedBack)
+                gate.countDown()
+                await("저장 뒤 닫기") { navigatedBack == 1 }
+            } finally {
+                gate.countDown()
+            }
+        }
+    }
+
+    @Test
+    fun systemBack_closesOnlyAfterThePendingSave() =
+        leavesOnlyAfterTheSave { controller.get().onBackPressedDispatcher.onBackPressed() }
+
+    @Test
+    fun backButton_closesOnlyAfterThePendingSave() = leavesOnlyAfterTheSave { click("뒤로") }
+
+    @Test
+    fun goingToBackground_savesThePendingDraft() = screen(82) {
+        val draft = PostcardDraftStorage.draftFile(files, 77)
+        // 시스템 뒤로가기와 달리 화면이 닫히지 않으므로 ON_STOP이 직접 저장해야 한다.
+        vm.setTextStickers(listOf(TextStickerItem(id = "t", text = "글", offset = Offset(1f, 2f))))
+        assertFalse(draft.exists())
+        controller.pause().stop()
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (vm.draftSaveStatus.value !is DraftSaveStatus.Saved) {
+            check(System.nanoTime() < deadline) { "초안 저장 안 됨: ${vm.draftSaveStatus.value}" }
+            // 시계를 멈춘 채 이미 예약된 일만 돌린다 — 900ms 자동저장이 대신 해 주면 이 시험의 뜻이 없다.
+            shadowOf(Looper.getMainLooper()).idle()
+            Thread.sleep(2)
+        }
+        assertEquals(listOf("t"), PostcardDraftStorage.loadDraft(files, 77)!!.textStickers.map { it.id })
+        assertEquals(0, navigatedBack)
+        controller.restart().start().resume()
+    }
+}
