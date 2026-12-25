@@ -3,6 +3,7 @@ package com.postcardmemory.ui.detail
 import android.app.Application
 import android.content.ContextWrapper
 import android.os.Looper
+import androidx.lifecycle.viewModelScope
 import com.postcardmemory.data.Postcard
 import com.postcardmemory.data.PostcardDao
 import com.postcardmemory.data.PostcardRepository
@@ -12,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -98,6 +100,7 @@ class PhotoAdjustmentViewModelTest {
     /** 다음 쓰기 하나를 이 래치가 열릴 때까지 붙잡는다(저장 경합을 결정적으로 재현). */
     @Volatile private var hold: CountDownLatch? = null
     @Volatile private var entered = CountDownLatch(1)
+    @Volatile private var afterWrite: CountDownLatch? = null
     private lateinit var vm: DetailViewModel
     private lateinit var start: Postcard
     private var exit = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
@@ -109,7 +112,7 @@ class PhotoAdjustmentViewModelTest {
         exit = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         start = card
         synchronized(rows) { rows.clear(); rows[1] = start; rows[2] = start.copy(id = 2); calls.clear() }
-        messages.clear(); failNext = false; hold = null; entered = CountDownLatch(1)
+        messages.clear(); failNext = false; hold = null; entered = CountDownLatch(1); afterWrite = null
         val dao = Proxy.newProxyInstance(PostcardDao::class.java.classLoader, arrayOf(PostcardDao::class.java)) { _, m, args ->
             when (m.name) {
                 "getPostcardById" -> synchronized(rows) { rows[args[0] as Long] }
@@ -131,6 +134,10 @@ class PhotoAdjustmentViewModelTest {
                         val value = args.drop(1).filterIsInstance<Float>()
                         rows[id] = kind.write(rows.getValue(id), value)
                         calls += m.name to listOf(id) + value
+                    }
+                    afterWrite?.let { done ->
+                        afterWrite = null
+                        done.countDown()
                     }
                     Unit
                 }
@@ -169,9 +176,28 @@ class PhotoAdjustmentViewModelTest {
     }
 
     private fun ui() = vm.postcard.value
-    private fun room() = synchronized(rows) { rows.getValue(1) }
+    private fun room(id: Long = 1) = synchronized(rows) { rows.getValue(id) }
     private fun written() = synchronized(rows) { calls.toList() }
+    private fun saving() = vm.viewModelScope.coroutineContext.job.children.count { !it.isCompleted }
+    /** 가상 시계를 앞당기지 않고(2초 상한 조기 만료 방지) 메인 루퍼의 준비된 작업만 처리한다. */
+    private fun awaitNoClockAdvance(label: String, condition: () -> Boolean) {
+        val deadline = System.nanoTime() + 20_000_000_000L
+        while (System.nanoTime() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
+            if (condition()) return
+            Thread.sleep(2)
+        }
+        fail("대기 실패: $label")
+    }
+    private fun awaitIdleViewModel() = awaitNoClockAdvance("초기 작업 마무리") { saving() == 0 }
+    private fun settleWithoutClockSkew() {
+        var done = false
+        exit.launch(Dispatchers.Main) { vm.awaitPendingStyleSaves(); done = true }
+        awaitNoClockAdvance("저장 마무리") { done }
+        awaitNoClockAdvance("남은 작업 마무리") { saving() == 0 }
+    }
     private fun holdNext(): CountDownLatch = CountDownLatch(1).also { entered = CountDownLatch(1); hold = it }
+    private fun afterNextWrite(): CountDownLatch = CountDownLatch(1).also { afterWrite = it }
     private fun awaitHeld() = await("쓰기 붙잡힘") { entered.count == 0L }
 
     private fun forEachKind(block: (Kind) -> Unit) = kinds.forEach { kind ->
@@ -443,5 +469,265 @@ class PhotoAdjustmentViewModelTest {
         settle()
         assertNull(ui()); assertTrue(written().isEmpty()); assertTrue(messages.isEmpty())
         assertFalse(vm.canUndoPhotoTransform.value); assertFalse(vm.canRedoPhotoTransform.value)
+    }
+
+    // ---- 사진 조정 저장 경합 재현 및 대조군 ----
+
+    @Test
+    fun previewThenSave_normalControl_updatesScreenAndRoomToAdjustedValue() = forEachKind { kind ->
+        awaitIdleViewModel()
+        val first = kind.samples[0]
+
+        kind.preview(vm, first)
+        assertEquals(kind.write(start, first), ui())
+        assertEquals(start, room())
+        assertTrue(written().isEmpty())
+        assertEquals(0, saving())
+
+        kind.save(vm, first)
+        settleWithoutClockSkew()
+        assertEquals(kind.write(start, first), ui())
+        assertEquals(kind.write(start, first), room())
+        assertEquals(listOf(kind.daoCall to listOf<Any?>(1L) + first), written())
+        assertEquals(0, saving())
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test
+    fun previewDuringInFlightSave_keepsNewerPreviewWhenFirstSaveCompletes() = forEachKind { kind ->
+        awaitIdleViewModel()
+        val first = kind.samples[0]
+        val second = kind.samples[2]
+
+        kind.preview(vm, first)
+        assertEquals(kind.write(start, first), ui())
+        assertEquals(start, room())
+
+        val gate = holdNext()
+        try {
+            kind.save(vm, first)
+            awaitHeld()
+            assertEquals(kind.write(start, first), ui())
+            assertEquals(start, room())
+            assertTrue(written().isEmpty())
+            assertEquals(1, saving())
+
+            // 두 번째 조정은 미리보기만 시작하고 아직 저장하지 않는다.
+            kind.preview(vm, second)
+            assertEquals(kind.write(start, second), ui())
+            assertEquals(start, room())
+            assertTrue(written().isEmpty())
+            assertEquals(1, saving())
+        } finally {
+            gate.countDown()
+        }
+
+        settleWithoutClockSkew()
+        assertEquals(0, saving())
+        assertEquals(listOf(kind.daoCall to listOf<Any?>(1L) + first), written())
+        assertEquals(kind.write(start, first), room())
+        assertTrue(messages.isEmpty())
+        assertEquals("첫 저장 완료가 최신 미리보기 값을 덮어쓰면 안 된다", kind.write(start, second), ui())
+    }
+
+    @Test
+    fun previewWhileFirstSaveIsReturningToMain_keepsNewerPreviewOnScreen() = forEachKind { kind ->
+        awaitIdleViewModel()
+        val first = kind.samples[0]
+        val second = kind.samples[2]
+
+        kind.preview(vm, first)
+        val gate = holdNext()
+        val persisted = afterNextWrite()
+        try {
+            kind.save(vm, first)
+            awaitHeld()
+        } finally {
+            gate.countDown()
+        }
+        // 메인 루퍼를 돌리지 않고 IO 쓰기 완료까지만 기다린다.
+        assertTrue("첫 저장 IO 완료 대기", persisted.await(20, TimeUnit.SECONDS))
+        assertEquals(kind.write(start, first), room())
+        assertEquals(1, saving())
+
+        kind.preview(vm, second)
+        assertEquals(kind.write(start, second), ui())
+        assertEquals(1, saving())
+
+        settleWithoutClockSkew()
+        assertEquals(0, saving())
+        assertEquals(listOf(kind.daoCall to listOf<Any?>(1L) + first), written())
+        assertEquals(kind.write(start, first), room())
+        assertTrue(messages.isEmpty())
+        assertEquals("메인 복귀 시점의 첫 저장 완료가 최신 미리보기를 덮어쓰면 안 된다", kind.write(start, second), ui())
+    }
+
+    @Test
+    fun secondSaveAfterPreviewDuringFirstSave_convergesScreenAndRoomToSecondValue() = forEachKind { kind ->
+        awaitIdleViewModel()
+        val first = kind.samples[0]
+        val second = kind.samples[2]
+
+        kind.preview(vm, first)
+        val gate = holdNext()
+        try {
+            kind.save(vm, first)
+            awaitHeld()
+            kind.preview(vm, second)
+            assertEquals(kind.write(start, second), ui())
+        } finally {
+            gate.countDown()
+        }
+
+        settleWithoutClockSkew()
+        assertEquals(kind.write(start, first), room())
+        assertEquals(listOf(kind.daoCall to listOf<Any?>(1L) + first), written())
+
+        // 두 번째 조정값까지 저장을 확정하면 최종 화면과 저장값이 두 번째 값으로 수렴한다.
+        kind.save(vm, second)
+        settleWithoutClockSkew()
+        assertEquals(0, saving())
+        assertEquals(kind.write(start, second), ui())
+        assertEquals(kind.write(start, second), room())
+        assertEquals(
+            listOf(
+                kind.daoCall to listOf<Any?>(1L) + first,
+                kind.daoCall to listOf<Any?>(1L) + second
+            ),
+            written()
+        )
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test
+    fun previewAfterFirstSaveCompleted_control_keepsNewPreviewOnScreen() = forEachKind { kind ->
+        awaitIdleViewModel()
+        val first = kind.samples[0]
+        val second = kind.samples[2]
+
+        kind.preview(vm, first)
+        kind.save(vm, first)
+        settleWithoutClockSkew()
+        assertEquals(0, saving())
+        assertEquals(kind.write(start, first), ui())
+        assertEquals(kind.write(start, first), room())
+
+        kind.preview(vm, second)
+        settleWithoutClockSkew()
+        assertEquals(0, saving())
+        assertEquals(kind.write(start, second), ui())
+        assertEquals(kind.write(start, first), room())
+        assertEquals(listOf(kind.daoCall to listOf<Any?>(1L) + first), written())
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test
+    fun previewAndImmediateSaveDuringInFlightSave_counterexample_cancelsFirstWriteBack() = forEachKind { kind ->
+        awaitIdleViewModel()
+        val first = kind.samples[0]
+        val second = kind.samples[2]
+
+        kind.preview(vm, first)
+        val firstGate = holdNext()
+        var secondGate: CountDownLatch? = null
+        try {
+            kind.save(vm, first)
+            awaitHeld()
+
+            // 제스처 경로처럼 preview 직후 같은 틱에서 save를 호출하면 첫 저장 Job이 취소된다.
+            kind.preview(vm, second)
+            kind.save(vm, second)
+            repeat(3) { shadowOf(Looper.getMainLooper()).idle() }
+            assertEquals(kind.write(start, second), ui())
+
+            secondGate = holdNext()
+            firstGate.countDown()
+            awaitHeld()
+            repeat(5) { shadowOf(Looper.getMainLooper()).idle() }
+            assertEquals("첫 저장 취소로 인해 중간에도 화면이 첫 값으로 되돌아가지 않는다", kind.write(start, second), ui())
+            assertEquals(kind.write(start, first), room())
+        } finally {
+            firstGate.countDown()
+            secondGate?.countDown()
+        }
+
+        settleWithoutClockSkew()
+        assertEquals(0, saving())
+        assertEquals(kind.write(start, second), ui())
+        assertEquals(kind.write(start, second), room())
+        assertEquals(
+            listOf(
+                kind.daoCall to listOf<Any?>(1L) + first,
+                kind.daoCall to listOf<Any?>(1L) + second
+            ),
+            written()
+        )
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test
+    fun differentAdjustments_changedConcurrently_preserveBothScreenAndRoomValues() {
+        kinds.forEachIndexed { index, kind ->
+            open()
+            awaitIdleViewModel()
+            val other = kinds[(index + 1) % kinds.size]
+            val kindValue = kind.samples[0]
+            val otherValue = other.samples[2]
+
+            kind.preview(vm, kindValue)
+            val gate = holdNext()
+            try {
+                kind.save(vm, kindValue)
+                awaitHeld()
+
+                other.preview(vm, otherValue)
+                other.save(vm, otherValue)
+                repeat(3) { shadowOf(Looper.getMainLooper()).idle() }
+                assertEquals(other.write(kind.write(start, kindValue), otherValue), ui())
+            } finally {
+                gate.countDown()
+            }
+
+            settleWithoutClockSkew()
+            val expected = other.write(kind.write(start, kindValue), otherValue)
+            assertEquals(0, saving())
+            assertEquals(expected, ui())
+            assertEquals(expected, room())
+            assertEquals(
+                listOf(
+                    kind.daoCall to listOf<Any?>(1L) + kindValue,
+                    other.daoCall to listOf<Any?>(1L) + otherValue
+                ),
+                written()
+            )
+            assertTrue(messages.isEmpty())
+        }
+    }
+
+    @Test
+    fun firstPostcardSaveCompletingAfterSwitch_doesNotOverwriteOtherPostcardScreen() = forEachKind { kind ->
+        awaitIdleViewModel()
+        val firstValue = kind.samples[0]
+        val secondPostcard = start.copy(id = 2)
+
+        kind.preview(vm, firstValue)
+        val gate = holdNext()
+        try {
+            kind.save(vm, firstValue)
+            awaitHeld()
+
+            vm.loadPostcard(2)
+            awaitNoClockAdvance("둘째 엽서 로드") { ui()?.id == 2L }
+            assertEquals(secondPostcard, ui())
+        } finally {
+            gate.countDown()
+        }
+
+        settleWithoutClockSkew()
+        assertEquals("이전 엽서의 저장 완료가 현재 열린 다른 엽서의 화면 상태를 바꾸면 안 된다", secondPostcard, ui())
+        assertEquals(kind.write(start, firstValue), room(1))
+        assertEquals(secondPostcard, room(2))
+        assertEquals(listOf(kind.daoCall to listOf<Any?>(1L) + firstValue), written())
+        assertTrue(messages.isEmpty())
     }
 }

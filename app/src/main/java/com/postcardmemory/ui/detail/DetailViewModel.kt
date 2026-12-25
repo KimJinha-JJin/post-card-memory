@@ -2256,28 +2256,18 @@ class DetailViewModel @Inject constructor(
         photoAdjustmentSaveJobs[adjustment] =
             viewModelScope.launch {
                 try {
-                    val written =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latest =
-                                    _postcard.value?.let(adjustment.read)
-                                        ?: return@withLock null
+                    withContext(Dispatchers.IO) {
+                        styleWriteMutex.withLock {
+                            val latest =
+                                _postcard.value?.let(adjustment.read)
+                                    ?: return@withLock
 
-                                adjustment.persist(
-                                    repository,
-                                    currentPostcard.id,
-                                    latest
-                                )
-
+                            adjustment.persist(
+                                repository,
+                                currentPostcard.id,
                                 latest
-                            }
+                            )
                         }
-
-                    if (written != null) {
-                        _postcard.value =
-                            _postcard.value?.let {
-                                adjustment.write(it, written)
-                            }
                     }
                 } catch (exception: CancellationException) {
                     throw exception
