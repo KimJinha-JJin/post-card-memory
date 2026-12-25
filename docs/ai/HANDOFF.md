@@ -1,6 +1,31 @@
-# HANDOFF — 2026-12-25 172일차 피코 · 장기 리팩터링 I: 복제 테스트를 실제 ViewModel 시험으로 교체
+# HANDOFF — 2026-12-25 172일차 제코 · 사진 조정 저장 경합 재현·수정 및 회귀 방지 (업무지시서 006~007)
 
-- **상태:** 수동 표준 모드, 브랜치 `test/day172-real-save-tests`(기준 main `e2167c1`). 구현과 자동 검증까지 했다. commit·PR과, 필수 CI 통과 뒤 병합을 사용자가 승인했다. 최종 SHA·PR·CI 결과는 완료보고에 남긴다.
+- **상태:** 수동 표준 모드, 브랜치 `fix/photo-adjustment-preview-overwrite`(기준 main `20bb714`). 제품 수정, 자동 검증, Debug APK 빌드, ADB 실기기 QA 및 사용자 QA 통과 판정까지 마쳤고 1단계 Git 반영(commit·push·PR·필수 CI 확인)을 진행한다. 최종 PR 번호·SHA·CI·병합 결과는 완료보고에 남긴다.
+- **제품 코드:** `DetailViewModel.kt` 1곳 최소 수정(`+9/-19`줄, 순감 10줄). `savePhotoAdjustment`는 저장 시작 시 이미 `_postcard.value`를 최신 값으로 갱신하므로, IO 완료 뒤 과거 `written` 값을 화면에 무조건 되쓰던 처리와 불필요해진 `written` 반환값을 제거했다. `previewPhotoAdjustment`에서 이전 확정 저장을 임의 취소하는 방식은 쓰지 않았다.
+- **데이터:** Room 20, 초안 v5, 확정 파일 형식·Undo/Redo·`styleWriteMutex` 직렬화·화면 이탈 대기 그대로 유지.
+- **폰(SM-S936N)에 있는 앱:** 이번 007 수정이 들어간 `app-debug.apk`(58,722,563 B, Room 20)를 승인된 `adb install -r`로 덮어 설치했다. 설치 전후 최초 설치 시각(`2026-10-05 14:19:35`), 서명, `files/` 266파일 및 `postcard_database`(WAL/SHM 포함) 해시가 일치했다.
+
+## 이번에 한 일 (업무지시서 006~007)
+
+- **결함 재현(006) 및 수정 전 실패 증거(007):** 실제 `DetailViewModel`·`PostcardRepository`를 실행하는 회귀 테스트 8건(`PhotoAdjustmentViewModelTest` 18→26건)을 추가했다. 수정 전 코드에서 정상 기대값 3건(첫 저장 IO 진행 중 두 번째 미리보기 덮어쓰기, 첫 저장 IO 완료 후 메인 복귀 직전 미리보기 덮어쓰기, 다른 엽서 전환 뒤 첫 저장 완료가 새 엽서 화면을 덮어쓰는 현상)이 모두 예상한 상태 불일치로 실패함을 확인했다.
+- **수정 후 통과 및 9종 반복 검증:** `savePhotoAdjustment` 사후 되쓰기 제거 후 위 3건 포함 26건 전체가 통과했고, 캐시 생략 없이(`--rerun --offline`) 10회 연속 반복 실행(시나리오당 사진 조정 9종 × 10회 = 독립 90회)에서 10/10 통과, 실패·오류·건너뜀 0을 확인했다. 초기 1차 반복 중 기존 `settle()`의 5배속 가상 시계 진행으로 인한 1건 실패를 발견해 신규 8건에 가상 시계 비진행 대기(`settleWithoutClockSkew`)를 적용한 뒤 10/10 안정 통과를 확인했다.
+- **자동 검증:** 전체 JVM **1813건/210 suites**, 실패·오류·건너뜀 0(기준 1805/210 대비 +8, `@Test` 1813건). `PhotoAdjustmentViewModelTest` 26건, `PendingSaveViewModelTest` 16건, `ConfirmedDecorationPersistenceTest` 11건, `PendingStyleSaveCoverageStructureTest` 2건, `DraftDeletionGateTest` 28건 모두 통과. `:app:assembleDebug --offline` 성공(58,722,563 B, 컴파일·패키징 성공).
+- **ADB 실기기 QA(SM-S936N, 시험용 엽서 `2026-12-25`, 사용자 QA 통과 승인):** 우표 크기(`120% → 115%`)·블러(`15% → 45%`)·폴라로이드 크기(`85% → 100%`) 초고속 연속 슬라이더 조작 후 되튐 없음, 사진 이동 제스처 2회, Undo 3회·Redo 2회, 블러(`65%`) 변경 직후 대기 없는 즉시 뒤로가기 후 재진입 시 저장값 유지, 다른 엽서(`2026-12-20`) 읽기 전용 전환 시 값 비간섭, `logcat` 충돌·저장 실패 0건을 확인했다. 기존 `files/` 266파일 중 앱 업데이트 직후 AndroidX가 기록한 `files/profileInstalled`(24 B) 1건만 갱신되었고 사용자 엽서·장식·초안 파일은 무변경이었다.
+- **실기기 미검증 및 이번 작업 미실행 항목:** **두 손가락 핀치 확대(ADB 단일 터치 한계), 사용자의 직접적인 손끝 감각**, 실기기 instrumentation(21건/8파일, 이번 작업 미실행), `lintDebug`(이번 작업 미실행).
+
+## 007 안전성 점검에서 확인한 후속 결함 후보 (이번 범위 외, 미수정)
+
+1. **`styleWriteMutex` 진입 전 다른 엽서 전환 시 엽서 ID 미검사:** `savePhotoAdjustment`가 락을 기다리는 사이 다른 엽서로 전환되면 `_postcard.value`에서 새 엽서의 조정값을 읽어 이전 엽서 ID로 저장할 가능성.
+2. **저장 실패 복원 경로의 엽서 ID 미검사 및 `preview` 뒤 `previous` 캡처:** 실패 `catch` 블록이 현재 열린 엽서 ID를 확인하지 않으며, 미리보기가 화면을 먼저 바꿔 저장 실패 시 원래 저장값으로 돌아가지 않는 기존 문제(`knownBehavior_failureAfterPreview_leavesScreenOnTheUnsavedValue`).
+3. **락 대기 중 미확정 미리보기 값의 DB 기록 및 취소 Job 추적 범위:** `save_writesTheLatestScreenValueAtWriteTime`가 보장하는 현행 최신값 기록 정책과 사용자 확정 의도의 관계, 연속 저장으로 취소된 이전 Job의 종료·추적 범위.
+
+## 다음 작업 (보류 중 — 재개 조건 명시)
+
+- **업무지시서 008 (사진 조정 저장의 데이터 무결성 검증, 시나리오 A~E):** 현재 **일시 보류** 상태다. **재개 조건:** 이번 007의 정식 `main` 병합, 로컬 `main` 동기화, 작업 브랜치 정리가 모두 완료된 뒤 기존 008 조사 범위와 검증 요구사항 그대로 재개한다.
+
+## 같은 날 앞선 작업 — 복제 테스트를 실제 ViewModel 시험으로 교체 (PR #83 병합 완료)
+
+- **상태:** PR #83(브랜치 `test/day172-real-save-tests`, main `20bb714`) 병합 완료. 아래는 당시 마감 기록 원문이다.
 - **제품 코드:** 바꾸지 않았다. 앱 빌드 결과에 영향이 없어 실기기 설치와 QA는 필요 없다. 폰에는 main `e2167c1`과 앱 코드가 같은 빌드가 있다.
 - **데이터:** Room 20, 초안 v5, 확정 파일 형식 그대로다.
 
