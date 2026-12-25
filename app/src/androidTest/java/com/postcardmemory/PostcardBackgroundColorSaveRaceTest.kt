@@ -24,14 +24,10 @@ import org.junit.Test
 
 /**
  * DetailViewModel.commitBackgroundColor의 경합 안전성을 실제 DetailViewModel +
- * 실제 in-memory Room으로 검증한다. `BackgroundColorSaveRaceTest`(JVM replica,
- * `ui.detail` 패키지)가 같은 계열의 시나리오를 FakeViewModel로 이미 재현하고
- * 있고, 이 파일은 그중 "현재 실제 UI 호출자가 있는" 시나리오만 골라 production
- * 코드로 다시 검증한다 — replica는 79일차 분류상 category C(Context/Room/Hilt
- * 바인딩 때문에 JVM에서 직접 호출 불가)로 남아 있고, 이 파일이 그 production
- * 연결 대응이다. `saveBackgroundImagePath`가 겨냥하는 경로 컬럼 경합은 현재
- * 그 값을 쓰는 실제 호출자가 없어(replica 자체 주석 참고) 여기서는 재현하지
- * 않았다 — 존재하지 않는 호출 경로를 꾸며내는 대신 미검증으로 남긴다.
+ * 실제 in-memory Room으로 검증한다. 같은 계열의 시나리오는 JVM의
+ * `BackgroundEditViewModelTest`(실제 ViewModel, DAO만 Fake)가 자동으로 확인하고,
+ * 이 파일은 실제 Room까지 이어지는지를 본다. 이미지 경로 컬럼은 현재 그 값을
+ * 바꾸는 실제 호출자가 없어 경합을 재현하지 않는다.
  *
  * 79일차 후속 감사에서 바로잡은 점: production 배경 저장은
  * 매 호출마다 `backgroundColorSaveJob?.cancel()`로 **이전 저장 Job 자체를

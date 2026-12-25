@@ -41,6 +41,7 @@ import org.junit.rules.TemporaryFolder
 import org.robolectric.Robolectric
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowChoreographer
 import java.io.File
@@ -64,6 +65,9 @@ abstract class DetailScreenIntegrationHarness {
     protected var prepareCard: (Postcard) -> Postcard = { it }
     protected var ready: () -> Boolean = { shows("배경 편집") && enabled("공유") }
     protected val daoCalls = mutableListOf<String>()
+    /** DB 호출마다 먼저 불린다. 여기서 기다리면 그 쓰기가 붙잡힌다. */
+    protected var onDao: (String) -> Unit = {}
+    protected lateinit var controller: ActivityController<ComponentActivity>
     protected var navigatedBack = 0
     protected var step = 0
 
@@ -164,7 +168,7 @@ abstract class DetailScreenIntegrationHarness {
     protected fun screen(start: Int, block: () -> Unit) {
         step = start
         RuntimeEnvironment.setQualifiers("w${width}dp-h${height}dp-mdpi")
-        val controller = Robolectric.buildActivity(ComponentActivity::class.java)
+        controller = Robolectric.buildActivity(ComponentActivity::class.java)
         // 시험용 제목줄이 상단 기능바를 가리지 않게 한다.
         controller.get().setTheme(android.R.style.Theme_Material_Light_NoActionBar)
         controller.setup().visible()
@@ -193,6 +197,7 @@ abstract class DetailScreenIntegrationHarness {
             val card = Postcard(id = 77, imagePath = photo.absolutePath, title = "검증용 엽서", layoutStyle = "POLAROID", capturedAt = 1_700_000_000_000L).let(prepareCard)
             val dao = fake(PostcardDao::class.java) {
                 synchronized(daoCalls) { daoCalls += it }
+                onDao(it)
                 when (it) {
                     "getPostcardById" -> card
                     "getAllPostcards", "getFutureMailPostcards" -> flowOf(listOf(card))

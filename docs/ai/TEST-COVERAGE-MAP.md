@@ -1,4 +1,24 @@
-# 테스트 보호지도 — 최신 실행 결과는 맨 위 172일차 절
+# 테스트 보호지도 — 최신 실행 결과는 맨 위 절
+
+## 172일차 추가 — 복제 테스트를 실제 ViewModel 시험으로 교체 (2026-12-25)
+
+- 최종 JVM XML **1805/1805**, **210 suites**, 실패·오류·skip 0(직전 1812/213). src/test 1602→1573건, 182→177파일, src/testDebug 210→232건, 30→32파일. instrumentation 21건/8파일 유지·미실행(컴파일만). Room 20 유지. 제품 코드 변경 없음.
+- **지운 29건은 제품 코드를 부르지 않았다.** 가짜 ViewModel이나 가짜 저장소에 규칙을 옮겨 적어 검사해서, 제품이 고장 나도 통과한다. 이번에 제품 코드를 10곳 고장 냈을 때 아래 다섯 파일의 28건이 모두 통과하는 것을 확인했다.
+
+| 지운 시험 | 건수 | 지금 지키는 시험 |
+|---|---|---|
+| `StyleSaveRaceTest` | 3 | `PhotoAdjustmentViewModelTest`, `PendingSaveViewModelTest` |
+| `BackgroundColorSaveRaceTest` | 11 | `BackgroundEditViewModelTest`(+3). 배경 이미지 교체 뒤 파일 정리 2건은 앱에 없는 기능이라 대체하지 않았다 |
+| `DetailScreenExitSaveGuaranteeTest` | 8 | `PendingSaveViewModelTest`, `DetailScreenExitSaveTest` |
+| `DetailScreenExitSaveLossTest` | 3 | `PendingSaveViewModelTest.queuedSave_…`, `closingWithoutTheWait_…`. Job을 보관하지 않던 옛 저장 1건은 지금 없는 구조다 |
+| `StickerBackgroundRemovalCancellationTest` | 3 | `StickerCutoutViewModelTest`(172일차) |
+| `ExitSaveTimeoutTest.oldShape_…` | 1 | `PendingSaveViewModelTest.slowDraftSave_…`. 나머지 3건은 실제 함수를 불러 남겼다 |
+
+- 신규 `PendingSaveViewModelTest` 16건(Robolectric 실제 `DetailViewModel`, DAO만 Fake): 레이아웃·수식언·뒷면 편지·추신의 연속 편집, 늦게 돌아온 저장, 실패와 재시도, 나가기 전 대기, 상한 시간, 초안과 완료 저장.
+- 신규 `DetailScreenExitSaveTest` 3건: 실제 화면의 뒤로가기 두 길과 백그라운드 전환.
+- 고장 감지: 저장 대기 목록 누락 2곳, 나가기 순서, 초안을 상한 시간 안에서 저장, 이탈 시 초안 생략, 백그라운드 초안 생략, 배경 이미지 경로 지움, 배경 취소·세대 확인 제거, 뒷면 편지 편집 번호 무시를 모두 잡았다.
+- `knownBehavior_…` 2건 추가(현재 동작의 기록): 수식언 저장이 연달아 실패하면 저장된 적 없는 값이 화면에 남는다. 레이아웃 저장이 겹치면 새로 고른 레이아웃이 옛 값으로 밀려난다.
+- 보호 밖: 실제 Room·디스크 오류, 프로세스 강제 종료, 화면 회전, 손끝 조작감.
 
 ## 172일차 추가 — DetailViewModel 책임 분리 1~3차 (2026-12-25)
 
@@ -541,7 +561,7 @@
 |---|---|---|---|
 | 엽서 편집 데이터 / 초안 | 강함 | 아니오: 데이터·파일 단위 | 화면 이탈·재진입은 별도 항목 |
 | 상세 화면 저장 | 중간 | 예 | 실제 완료 버튼부터 저장·복원까지 공백 |
-| 배경색 / 스타일 저장 경합 | 중간 | 예 | 실제 연결 계측 2건 80~81일차 실행 통과, replica 25개는 여전히 별개 |
+| 배경색 / 스타일 저장 경합 | 강함 | 예 | 172일차부터 실제 ViewModel로 JVM에서 매번 확인. 계측 2건은 80~81일차 실행 통과 |
 | 파일 저장 / 삭제 | 중간 | 예: 전체 삭제 흐름 | 개별 파일 helper·DB 삭제 gate는 강함(81일차 instrumentation), 꾸미기 디렉터리 저장·삭제·진단 일치(91일차), 고아 파일 정리는 진단 전용 |
 | Room database / migration | 중간 | 아니오: 별도 Android 자동검증 필요 | emulator 실제 실행 확인(80일차), CI 자동 실행은 아직 없음 |
 | 뒷면 작성 / 저장 / 렌더링 | 중간 | 예 | 가장 구체적인 UI 계측이 있지만 최신 실행 부족 |
@@ -553,7 +573,7 @@
 | 카메라 / 사진 처리 | 약함 | 예 | Android 실제 처리 연결 부족 |
 | 앱 시작 | 약함 | 예 | 시작 흐름은 주로 구조 검사 |
 | navigation: 화면 이동 | 약함 | 예 | 실제 화면 이동 자동검증 없음 |
-| ViewModel / lifecycle: 화면 상태 수명 | 약함 | 예 | 일부 helper·계측 외에는 replica 중심 |
+| ViewModel / lifecycle: 화면 상태 수명 | 중간 | 예 | 나가기 대기·초안·완료 저장은 실제 ViewModel로 확인(172일차). 회전·프로세스 종료는 미검증 |
 | 실제 Compose interaction: 버튼·터치 | 약함 | 예 | 뒷면 표시 3건(81일차 실제 실행 통과), 도장 조준·찍기는 순수 상태 전이만 보호 |
 
 미확인 등급을 붙인 기능은 없어. **instrumentation 20건/7파일 전부를 2026-10-01 검증 전용 `PostcardMemory_Test` emulator(API 37, 16KB page image)에서 실제 실행해 20/20 통과를 확인했어. 기존 미실행이던 `PhotoStickerEdgeStyleInstrumentedTest` 7건도 명시 실행과 전체 실행에서 통과했어. 이 실행은 로컬이고 GitHub Actions CI에는 포함되지 않아.** 80일차부터 push/PR 시 JVM 테스트·빌드는 GitHub Actions로 자동 실행돼 — 아래 "자동 실행 여부" 참고. 수동 확인 표시는 향후 해당 기능 변경 시 참고하는 지도이며, 오늘 전부 다시 확인하라는 요청은 아니야.
@@ -605,7 +625,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 - **보호 수준:** 강함 — 데이터 변환과 개별 초안 파일 저장 범위.
 - **현재 보호하는 테스트:** `PostcardEditDraftTest`, `PostcardDraftStorageTest`, `ConfirmedEditStateStorageTest`, `DraftRestoreLogicTest`.
 - **실제 production 직접 검증:** 초안 저장 형식 변환, 옛 형식 읽기, 손상된 항목 처리, revision(저장 순서 번호), 실제 임시 파일 저장·덮어쓰기·읽기 실패 시 보존. 98일차부터 도장·낙서(펜·형광펜)·텍스트 스티커·마스킹테이프(프리셋·커스텀)·라벨(프리셋·커스텀)과 선택 id를 함께 가진 초안 하나를 실제 `saveDraftAtomically` → 파일 → `loadDraft`로 왕복해 객체 전체가 같은지 확인해(`PostcardDraftStorageTest`, Fake·replica 없음) — 요소 하나의 줄 순서·필드가 어긋나 뒤 요소가 밀리는 회귀를 잡아(직렬화 순서를 바꾸는 mutation에서 기존 요소별 테스트는 통과하고 이 테스트만 실패함을 확인).
-- **간접 검증:** 화면 이탈 중 초안 flush(대기 중 저장을 즉시 수행)는 별도 replica와 helper 테스트로 일부 확인해.
+- **화면 이탈 초안 저장(172일차):** 대기 중 저장을 즉시 수행하는지, 상한 시간과 화면 닫힘 뒤에도 끝나는지를 `PendingSaveViewModelTest`가 실제 ViewModel로 확인해.
 - **현재 믿어도 되는 것:** 검증한 데이터 형식과 파일 실패 조건에서는 기존 초안을 보존하고 다시 읽는 방어가 있어.
 - **아직 믿으면 안 되는 것:** 화면에서 편집한 모든 상태가 초안에 빠짐없이 전달되는지, 화면 종료·재생성 시 전체 복원이 되는지. 사진 스티커와 사진 마스킹테이프는 JVM에서 `android.net.Uri`를 만들 수 없어 완전 왕복에 넣지 못했어(사진 스티커 한 줄 왕복만 `PhotoStickerEdgeStyleInstrumentedTest`, SAFE·자동 실행 아님).
 - **수동 확인 필요:** 아니오 — 직렬화·파일 실패를 사용자가 재현할 필요는 없어. 화면 재진입 확인은 상세 저장·lifecycle 항목에 포함해.
@@ -617,7 +637,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 - **보호 수준:** 중간.
 - **현재 보호하는 테스트:** `ConfirmSaveLogicTest`, `ConfirmSaveHistoryClearStructureTest`, `ConfirmedEditTransactionTest`·`ConfirmSaveTransactionStructureTest`(121일차), `UpdateMessageSaveMutexStructureTest`, `ExitSaveTimeoutTest`, `PostcardBackSaveTest`.
 - **실제 production 직접 검증:** 완료 판정 함수(91일차부터 `shouldConfirmSaveSucceed`는 기본값 없이 여섯 종 결과를 모두 받아, 결과 하나를 빠뜨리면 컴파일 단계에서 실패해. `ConfirmSaveLogicTest` 12건도 여섯 값을 모두 명시), 저장 대기 시간과 저장 수명을 분리하는 helper. 뒷면 일부는 실제 ViewModel·Repository·Room을 쓰는 계측이 있어.
-- **간접 검증:** 완료 뒤 편집 이력 초기화·글귀 저장 Mutex(저장 순서를 한 줄로 세우는 장치)·오류 안내는 구조 검사. 이탈 저장에는 replica도 있어.
+- **간접 검증:** 완료 뒤 편집 이력 초기화·글귀 저장 Mutex(저장 순서를 한 줄로 세우는 장치)·오류 안내는 구조 검사. 이탈 때 완료 저장을 기다리는지는 `PendingSaveViewModelTest`가 실제로 확인해(172일차).
 - **현재 믿어도 되는 것:** 개별 저장 성공 여부를 합쳐 완료를 판정하는 규칙과 저장 helper의 일부 실패 방어. 121일차부터 여섯 종·확정 누끼는 모두 준비된 뒤 한 번에 교체되고, 준비 실패 시 기존 확정 파일이 하나도 바뀌지 않는 것은 실제 파일로 검증돼(드문 교체 단계 실패·강제 종료 시 일부 교체는 남는 한계).
 - **아직 믿으면 안 되는 것:** 실제 완료 버튼에서 모든 꾸미기 파일 저장과 초안 정리까지 끝나는 전체 과정, 모든 저장 필드의 복원.
 - **수동 확인 필요:** 예 — 향후 변경 빌드에서 대표 꾸미기 저장 후 재진입, 완료/원래대로, 오류 안내 확인. 의도적인 저장 실패는 별도 테스트 환경의 자동검증 대상이야.
@@ -626,15 +646,13 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 
 ### 기능: 배경색 / 스타일 저장 경합
 
-- **보호 수준:** 중간 (계측 2건은 80~81일차 emulator 실행으로 통과 확인됨).
-- **현재 보호하는 테스트:** `BackgroundColorSaveRaceTest` 11개, `StyleSaveRaceTest` 3개, `BackgroundColorSaveJobStructureTest`, `PostcardBackgroundColorSaveRaceTest` 계측 2개.
-- **실제 production 직접 검증:** 실제 ViewModel·Room으로 오래된 배경색 저장 취소와 실패 후 다음 저장을 검사하는 테스트가 존재해. **`PostcardBackgroundColorSaveRaceTest` 2/2는 80~81일차 검증 전용 emulator(API 37)에서 실제로 통과했어.**
-- **간접 검증:** JVM replica는 최신 값 재읽기·취소·실패 복원 규칙을 설명해. 실제 배경색 코드의 이전 Job 취소 여부는 구조 검사도 있어.
-- **현재 믿어도 되는 것:** 경합 설계에 대한 실행 가능한 모형이 있고 production 연결 검사 일부가 작성돼 있어.
-- **아직 믿으면 안 되는 것:** replica 25개를 실제 ViewModel 통과 25개로 해석하는 것. 배경색 replica에는 production과 달리 이전 Job을 취소하지 않는 모형과 현재 UI 호출자가 없는 배경 이미지 교체 가정이 있어.
-- **수동 확인 필요:** 예 — 색을 연속 변경하거나 슬라이더를 조절한 뒤 재진입해 마지막 값 확인. 드문 실패·취소 순서는 수동 확인만으로 보장할 수 없어.
+- **보호 수준:** 강함 (172일차부터 실제 ViewModel이 JVM에서 매번 실행됨. Room 자체는 계측 2건, 80~81일차 emulator 실행 통과).
+- **현재 보호하는 테스트:** `BackgroundEditViewModelTest`(배경), `PhotoAdjustmentViewModelTest`(사진 조정 9종), `PendingSaveViewModelTest`(레이아웃·받는 사람 수식언·뒷면 편지·추신), `LetterSaveViewModelTest`(글귀), `BackgroundColorSaveJobStructureTest`, `PostcardBackgroundColorSaveRaceTest` 계측 2개.
+- **현재 믿어도 되는 것:** 연속 편집에서 마지막 값이 화면과 DB에 남는 것, 늦게 끝나거나 실패한 앞 저장이 새 값을 덮지 않는 것, 실패 뒤 저장된 값 복원과 다음 저장, 옛 배경 이미지 경로 보존.
+- **아직 믿으면 안 되는 것:** `knownBehavior_…`로 기록한 세 동작(사진 조정 실패 뒤 화면 값, 수식언 연속 실패, 겹친 레이아웃 저장)은 옳은 동작이 아니야. 실제 Room의 디스크 오류도 재현하지 않아.
+- **수동 확인 필요:** 저장 코드를 바꿨을 때만 — 색을 연속 변경하거나 슬라이더를 조절한 뒤 재진입해 마지막 값 확인.
 
-근거: [배경색 replica](../../app/src/test/java/com/postcardmemory/ui/detail/BackgroundColorSaveRaceTest.kt), [실제 연결 계측](../../app/src/androidTest/java/com/postcardmemory/PostcardBackgroundColorSaveRaceTest.kt).
+근거: [실제 배경 저장](../../app/src/testDebug/java/com/postcardmemory/ui/detail/BackgroundEditViewModelTest.kt), [실제 저장 경합과 이탈](../../app/src/testDebug/java/com/postcardmemory/ui/detail/PendingSaveViewModelTest.kt), [실제 연결 계측](../../app/src/androidTest/java/com/postcardmemory/PostcardBackgroundColorSaveRaceTest.kt).
 
 ### 기능: 파일 저장 / 삭제
 
@@ -742,7 +760,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 - **보호 수준:** 중간 — 데이터·수치 범위는 강함.
 - **현재 보호하는 테스트:** `LabelStickerItemTest`, `MaskingTapeItemTest`, `TextStickerItemTest`, `PostcardSealItemTest`, `SealInkWearTest` 5건, `SealStampSessionTest` 10건, `PhotoStickerPlaceSessionTest` 20건·`LabelStickerPlaceSessionTest` 10건·`TextStickerPlaceSessionTest` 7건·`MaskingTapePlaceSessionTest` 16건·`PhotoStickerCutoutBoundsTest` 9건(87일차), `PhotoStickerEdgeStyleTest` 29건(85일차), `DoodleStrokeTest`, `DoodleLineSnapTest`, 위치·export 계산 테스트. instrumentation `PhotoStickerEdgeStyleInstrumentedTest` 7건(85일차, 미실행).
 - **실제 production 직접 검증:** 저장 형식·옛 값 호환, 위치/크기, 선 스냅, 지우개 충돌 계산, 테이프 윤곽점 등. 도장은 같은 id의 잉크 결손 결정성·서로 다른 id의 차이·결손값 범위·압력별 결손량과, 조준→찍기 상태 전이·중복 생성 방지·취소·상태 정리·위치/크기/회전 보존·크기 제한·preview/final id 일치·직렬화 round-trip·조준점 clamp를 직접 검사해.
-- **간접 검증:** **생성·편집 toolbar·다이얼로그 배선은 구조 검사 중심**. `SealStampSessionTest`·`PhotoStickerPlaceSessionTest`는 순수 상태 객체를 직접 검사하지만 Compose pointer 입력, 신문지 손·핀셋 손 animation, 진동, 실제 undo 연결, 조준 취소 시 원본 파일 정리까지 실행하지는 않아. ML Kit 배경제거 취소 3건은 처리 모형을 복제해.
+- **간접 검증:** **생성·편집 toolbar·다이얼로그 배선은 구조 검사 중심**. `SealStampSessionTest`·`PhotoStickerPlaceSessionTest`는 순수 상태 객체를 직접 검사하지만 Compose pointer 입력, 신문지 손·핀셋 손 animation, 진동, 실제 undo 연결, 조준 취소 시 원본 파일 정리까지 실행하지는 않아. 배경제거의 성공·실패·취소는 172일차 `StickerCutoutViewModelTest`가 실제 ViewModel로 확인해.
 - **현재 믿어도 되는 것:** 검사한 꾸미기 데이터와 기하 계산의 경계 조건, 한 번의 도장 찍기 상태에서 최종 도장이 중복 생성되지 않고 조준 속성이 저장 가능한 `PostcardSealItem`으로 이어지는 규칙. 85일차 사진 스티커 오림: 스타일 필드가 없거나 알 수 없는 값·깨진 seed는 예외 없이 DEFAULT/미지정으로 읽힘, 같은 seed는 같은 모양, 가위 오림·찢은 종이의 실제 출력은 golden 값으로 고정(바뀌면 기존 스티커 모양 변경), 외곽이 스티커 박스 안에 머물고 사진을 침범하지 않음, 폴라로이드 하단 여백, 찢김의 돌기 억제와 흰 단면 띠 최소 폭, 잡지 망점 강도 상한과 가위 오림과의 구분.
 - **아직 믿으면 안 되는 것:** 실제 터치·pinch·회전, 신문지 손이 목표점에 닿는 화면 결과·animation timing·haptic, 실제 undo 한 건 연결, 사진 URI 영속성, 실제 배경제거 결과. 사진 스티커 오림의 `PhotoStickerItem` 직렬화 왕복·복제 시 style/seed 유지·누끼 중 스타일 보존은 Uri 때문에 JVM에서 만들 수 없어 instrumentation 7건으로 작성했지만 아직 실행하지 않았어. 스타일 변경의 undo/redo는 기존 스냅샷 경로(`recordStickerSnapshotForUndo`)를 그대로 쓰며 전용 자동 테스트는 없고 사용자 실기기 QA로 확인했어.
 - **하단 세부 선택줄(101일차):** 사진·배경·스티커·테이프·낙서 다섯 탭의 `EditorSubcategoryNavBar`는 종이 띠 라벨(`PaperLabelSubcategoryNavRow`)로 그려. 구조 테스트가 다섯 호출부 위치, 단색 채움·둥근 선택 상자 부재, 최소 44dp 터치 영역, 선택 시 월 라벨과 같은 바랜 갈색 필터(102일차, 이전 코랄)·미선택 연회색 필터, 펜 고리 부재를 고정하고, 순수 계산 테스트가 띠가 칸 안·터치 영역보다 낮게 놓이는지와 빠끔 얼굴이 띠 폭 안·선택줄 위 여백 안에서 앞발만 띠 가장자리에 걸치는지, 얼굴이 줄당 하나이고 선택 칸에서 시작하는지, 건너가기 높이가 출발·도착에서 0이고 가운데가 가장 높으며 가는 방향으로 기울었다 똑바로 서는지를 검사해. 실제 그림(색감·찌그러짐·얼굴 크기)과 애니메이션 속도·느낌, 탭 반응은 자동 검증하지 않아 실기기 QA로 확인해.
@@ -752,14 +770,14 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 - **되돌리기 기록(122일차):** 도장·텍스트 스티커·마스킹테이프·라벨 스티커·낙서의 기록 규칙은 `DecorationEditHistoryTest`가 직접 실행해 검사하고, `DecorationKindHistoryBehaviorTest`(replica 중심)와 `DecorationEditHistoryWiringStructureTest`(구조)가 ViewModel 연결을 간접 보호해. 실제 버튼·제스처와 연결된 실행은 자동 검증하지 않아. 사진 스티커 기록과 사진 위치·크기 기록은 이 클래스를 쓰지 않아.
 - **수동 확인 필요:** 예 — 추가·이동·회전·크기·삭제·되돌리기와 재진입/공유 결과.
 
-근거: [되돌리기 기록 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/DecorationEditHistoryTest.kt), [스티커 통 저장 테스트](../../app/src/test/java/com/postcardmemory/utils/StickerStashStorageTest.kt), [스티커 통 화면 연결 구조 테스트](../../app/src/test/java/com/postcardmemory/ui/gallery/StickerStashWiringStructureTest.kt), [상위 기능줄 구조 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/EditorBottomTabBarStructureTest.kt), [하단 세부 선택줄 종이 라벨 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/PaperLabelSubcategoryNavTest.kt), [사진 스티커 오림 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/PhotoStickerEdgeStyleTest.kt), [사진 스티커 오림 instrumentation](../../app/src/androidTest/java/com/postcardmemory/PhotoStickerEdgeStyleInstrumentedTest.kt), [도장 찍기 상태 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/SealStampSessionTest.kt), [스티커 핀셋 붙이기 상태 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/PhotoStickerPlaceSessionTest.kt), [도장 잉크 결정성 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/SealInkWearTest.kt), [낙서 테스트](../../app/src/test/java/com/postcardmemory/utils/DoodleStrokeTest.kt), [배경제거 replica](../../app/src/test/java/com/postcardmemory/ui/detail/StickerBackgroundRemovalCancellationTest.kt).
+근거: [되돌리기 기록 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/DecorationEditHistoryTest.kt), [스티커 통 저장 테스트](../../app/src/test/java/com/postcardmemory/utils/StickerStashStorageTest.kt), [스티커 통 화면 연결 구조 테스트](../../app/src/test/java/com/postcardmemory/ui/gallery/StickerStashWiringStructureTest.kt), [상위 기능줄 구조 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/EditorBottomTabBarStructureTest.kt), [하단 세부 선택줄 종이 라벨 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/PaperLabelSubcategoryNavTest.kt), [사진 스티커 오림 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/PhotoStickerEdgeStyleTest.kt), [사진 스티커 오림 instrumentation](../../app/src/androidTest/java/com/postcardmemory/PhotoStickerEdgeStyleInstrumentedTest.kt), [도장 찍기 상태 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/SealStampSessionTest.kt), [스티커 핀셋 붙이기 상태 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/PhotoStickerPlaceSessionTest.kt), [도장 잉크 결정성 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/SealInkWearTest.kt), [낙서 테스트](../../app/src/test/java/com/postcardmemory/utils/DoodleStrokeTest.kt), [배경제거 테스트](../../app/src/testDebug/java/com/postcardmemory/ui/detail/StickerCutoutViewModelTest.kt).
 
 ### 기능: 카메라 / 사진 처리
 
 - **보호 수준:** 약함.
 - **현재 보호하는 테스트:** `ProvisionalFileTest`가 임시 파일 실패 정리의 일부 공통 규칙을 보호해. 107일차 4차부터 촬영 사진 자르기·스티커 내보내기·API 28 미만 렌더링이 함께 쓰는 EXIF 방향표를 `ExifOrientationTest`(JVM 3건 — 회전·반전 7종, NORMAL·UNDEFINED·잘못된 값은 무변환, 가로세로 뒤바뀜 4종)가, 실제 Bitmap 회전 결과를 `ExifOrientationInstrumentedTest`(SAFE 1건 — 예전 행렬과 픽셀 비교, 실기기 실행 0회)가 고정하고, 사진 스티커·테이프 원본 복사 확장자를 `ImageFileExtensionTest`(JVM 3건)가 고정해. 172일차부터 `CameraViewModelTest`가 촬영 파일을 받은 뒤의 자르기·저장·취소·실패를 실제 ViewModel로 검사해. 셔터와 색 추출의 실제 경로 테스트는 여전히 없어.
 - **실제 production 직접 검증:** 공통 임시 파일 helper 수준.
-- **간접 검증:** 배경제거 취소 replica가 있지만 카메라나 ML Kit 자체 실행은 없어.
+- **간접 검증:** 배경제거 취소는 분리기만 가짜로 바꾼 실제 ViewModel로 확인해. 카메라나 ML Kit 자체 실행은 없어.
 - **현재 믿어도 되는 것:** helper가 검사한 실패 정리 규칙만.
 - **아직 믿으면 안 되는 것:** 촬영부터 crop·Bitmap 압축·DB 등록·URI 복사·EXIF 회전까지 전체 과정.
 - **수동 확인 필요:** 예 — 테스트용 촬영, 회전 사진 crop, 취소, 결과 재진입과 사진 표시 확인.
@@ -781,23 +799,23 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 ### 기능: navigation — 화면 이동
 
 - **보호 수준:** 약함.
-- **현재 보호하는 테스트:** 이탈 저장 replica와 달력 내부 탐색 단계의 순수 함수 검사. 실제 navigation 테스트는 없어.
+- **현재 보호하는 테스트:** `DetailScreenExitSaveTest`(실제 화면의 시스템 뒤로가기·상단 뒤로 버튼이 저장이 끝난 뒤에만 화면을 닫는지)와 달력 내부 탐색 단계의 순수 함수 검사. 실제 NavHost 이동 테스트는 없어.
 - **실제 production 직접 검증:** 내부 탐색 상태 계산 일부만.
-- **간접 검증:** replica에서 scope 취소를 화면 이동에 대응시켜.
+- **간접 검증:** `PendingSaveViewModelTest`가 `ViewModelStore`를 비워 화면이 사라진 상황을 만들어.
 - **현재 믿어도 되는 것:** 검사한 내부 단계 계산.
 - **아직 믿으면 안 되는 것:** 실제 뒤로가기·이동 경로·화면 제거·빠른 연속 입력에서의 저장 순서.
 - **수동 확인 필요:** 예 — 아이콘/시스템 뒤로가기, 갤러리↔상세↔카메라/우체통 이동 확인.
 
-근거: [이탈 모형](../../app/src/test/java/com/postcardmemory/ui/detail/DetailScreenExitSaveGuaranteeTest.kt), [navigation production](../../app/src/main/java/com/postcardmemory/MainActivity.kt).
+근거: [실제 화면 이탈](../../app/src/testDebug/java/com/postcardmemory/ui/detail/DetailScreenExitSaveTest.kt), [navigation production](../../app/src/main/java/com/postcardmemory/MainActivity.kt).
 
 ### 기능: ViewModel / lifecycle — 화면 상태가 살아 있는 시간
 
-- **보호 수준:** 약함.
-- **현재 보호하는 테스트:** 핵심 replica 25개, `ExitSaveTimeoutTest`, `PendingStyleSaveCoverageStructureTest`, 실제 ViewModel 계측 4개.
+- **보호 수준:** 중간.
+- **현재 보호하는 테스트:** `PendingSaveViewModelTest`, `DetailScreenExitSaveTest`, `ExitSaveTimeoutTest`, `PendingStyleSaveCoverageStructureTest`, 실제 ViewModel 계측 4개.
 - **실제 production 직접 검증:** 저장 timeout helper, 배경색·뒷면 일부 ViewModel 저장 시나리오가 계측으로 작성돼 있어. 98일차부터 `DetailViewModel`에 선언된 `Job?` 필드 전체를 소스에서 뽑아 `awaitPendingStyleSaves()`의 join 목록과 대조하는 구조 테스트가 있어 — 새 저장 Job을 목록에 넣지 않으면 실패하고, 의도적 예외(`draftAutosaveJob`: join 대신 cancel + `persistDraftNow()` 즉시 저장)는 이유와 대체 처리 존재까지 함께 확인해. 숫자·이름 목록을 고정하지 않아. Job 필드 없이 바로 launch하는 저장은 잡지 못해.
-- **간접 검증:** Android ViewModel 제거를 가짜 scope 취소로 치환한 모형. 실제 이탈 scope 주입·프로세스 종료는 검사하지 않아.
-- **현재 믿어도 되는 것:** timeout helper가 기다림과 저장을 분리하는 규칙.
-- **아직 믿으면 안 되는 것:** helper 검사를 실제 화면 이탈 전체의 보장으로 보는 것. 이탈 replica의 일부 설명·초안 flush 모형은 현재 production과 차이가 있어.
+- **172일차 실제 검증:** 저장 6종·완료 저장·초안을 기다린 뒤 나가는지, 기다리지 않으면 무엇이 사라지는지, 2초 상한 뒤에도 느린 저장이 끝나는지, 백그라운드로 갈 때 초안을 바로 쓰는지. 프로세스 종료는 검사하지 않아.
+- **현재 믿어도 되는 것:** 위에 적은 이탈 순서와 저장 결과.
+- **아직 믿으면 안 되는 것:** 강제 종료, 화면 회전 중 상태, 실제 기기의 느린 저장소.
 - **수동 확인 필요:** 예 — 편집 후 뒤로가기·회전·백그라운드 복귀·재진입. 강제 종료/저장 실패는 별도 안전한 테스트 환경의 후속 후보야.
 
 근거: [실제 helper 테스트](../../app/src/test/java/com/postcardmemory/ui/detail/ExitSaveTimeoutTest.kt), [현재 이탈 저장](../../app/src/main/java/com/postcardmemory/ui/detail/DetailViewModel.kt).
@@ -817,7 +835,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 
 ## replica와 구조 테스트를 유지해서 읽는 법
 
-핵심 DetailViewModel replica 25건은 삭제 대상이라는 뜻이 아니야. **설계 의도와 경합 규칙을 설명하는 데 가치가 있지만 실제 production 동작의 직접 증거는 아니야.** 배경색 계측 2건은 실제 production 검증 일부 존재로 따로 표시해. 뒷면 저장 계측은 다른 필드의 저장을 검사하므로 슬라이더 replica의 전체 대체가 아니야.
+핵심 DetailViewModel replica 25건은 172일차에 실제 ViewModel 시험으로 바꾸고 지웠어(맨 위 절). 남은 복제 모형은 `DecorationKindHistoryBehaviorTest`(12건)와 `ConfirmedStickerAssetProtectionTest`의 이력 모형이야. **설계 의도를 설명하지만 실제 production 동작의 직접 증거는 아니야.**
 
 구조 테스트 167건도 역할을 나눠 읽어야 해. migration 등록, 공용 component 사용, 의존 관계처럼 형태가 계약이면 유효한 안전망이야. 버튼 반응·화면 갱신·레이어 결과를 대신 검사하면 간접 보호에 머물러. 직접 테스트와 구조 테스트를 묶어 볼 수는 있지만, 테스트 개수를 합쳐 보호가 강해졌다고 판단하지 않아.
 
