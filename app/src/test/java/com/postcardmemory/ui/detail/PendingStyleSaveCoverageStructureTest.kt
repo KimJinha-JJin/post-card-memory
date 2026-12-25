@@ -48,6 +48,13 @@ class PendingStyleSaveCoverageStructureTest {
             .map { it.groupValues[1] }
             .toSet()
 
+    /** 종류별 저장 Job을 담는 표(예: 사진 조정 9종). 표째로 기다려야 하므로 필드와 따로 센다. */
+    private fun declaredJobMaps(): Set<String> =
+        Regex("""(?m)^\s*(?:private\s+|internal\s+)?va[lr]\s+(\w+)\s*=\s*mutableMapOf<[^\n]*,\s*Job>\(\)""")
+            .findAll(viewModelText)
+            .map { it.groupValues[1] }
+            .toSet()
+
     private fun awaitPendingStyleSavesBody(): String {
         val start = viewModelText.indexOf("suspend fun awaitPendingStyleSaves()")
         assertTrue("awaitPendingStyleSaves()를 찾지 못함", start >= 0)
@@ -87,6 +94,22 @@ class PendingStyleSaveCoverageStructureTest {
             }
         }
         error("listOfNotNull( 목록의 끝을 찾지 못함")
+    }
+
+    @Test
+    fun everyJobMap_isJoinedAsAWhole() {
+        val maps = declaredJobMaps()
+        assertTrue("사진 조정 저장 Job 표를 찾지 못함 — 추출이 깨졌거나 구조가 바뀌었다", "photoAdjustmentSaveJobs" in maps)
+
+        val body = awaitPendingStyleSavesBody()
+        val listStart = body.indexOf("listOfNotNull(")
+        val joinedAt = body.indexOf("pendingJobs.joinAll()")
+        maps.forEach { name ->
+            assertTrue(
+                "[$name]에 담긴 저장을 awaitPendingStyleSaves()가 기다리지 않는다",
+                body.indexOf(".plus($name.values)") in (listStart + 1) until joinedAt
+            )
+        }
     }
 
     @Test

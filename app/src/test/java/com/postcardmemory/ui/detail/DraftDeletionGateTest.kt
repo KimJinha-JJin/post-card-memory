@@ -684,7 +684,7 @@ class DraftDeletionGateTest {
         assertFalse("게이트를 우회한 직접 잠금이 있으면 안 됨", body.contains("draftSaveMutex.withLock"))
         assertTrue(
             "누끼 폴더 생성이 게이트 안에 있어야 함",
-            body.indexOf("promoteDraftStickerBackgrounds(") > gateIndex
+            body.indexOf("decorationFiles.promoteDraftStickers(") > gateIndex
         )
         assertTrue(
             "초안 쓰기가 게이트 안에 있어야 함",

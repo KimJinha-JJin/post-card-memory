@@ -5,7 +5,7 @@ import java.io.File
 /**
  * 꾸미기 요소별 확정 상태 파일(`filesDir/<directoryName>/<postcardId>.txt`)의 단일 기준.
  *
- * 저장·복원(DetailViewModel의 persist*EditState / readConfirmed*State), 삭제
+ * 저장·복원(ConfirmedDecorationFiles), 삭제
  * (cleanupPostcardOwnedAssets), 고아 파일 진단(OrphanFileDiagnostics)이 모두 이 목록을
  * 쓴다. 삭제와 진단은 [entries]를 순회하므로, 새 꾸미기 종류를 여기 추가하면 두 경로에
  * 자동으로 포함된다.

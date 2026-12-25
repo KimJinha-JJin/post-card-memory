@@ -107,19 +107,48 @@ class DecorationEditHistoryWiringStructureTest {
         assertInOrder(functionBody("fun redoStickerChange() {"), "stickerRedoStack.removeLastOrNull()", "currentStickerSnapshot(next.kind)", "applyStickerSnapshot(next)", "scheduleDraftAutosave()")
     }
 
-    /** 사진 스티커와 사진 위치·크기 기록은 이번 통합 범위가 아니다. */
+    /** 사진 스티커 기록은 파일 참조 판정이 얽혀 있어 공용 기록으로 옮기지 않는다. */
     @Test
-    fun photoStickerAndPhotoTransformHistories_keepTheirOwnStacks() {
+    fun photoStickerHistory_keepsItsOwnStacks() {
         listOf(
             "private val stickerUndoStack",
-            "private val stickerRedoStack",
-            "private val photoTransformUndoStack",
-            "private val photoTransformRedoStack"
+            "private val stickerRedoStack"
         ).forEach { declaration ->
             assertTrue(declaration, source.contains(declaration))
         }
         assertFalse(source.contains("DecorationEditHistory<StickerSnapshot>"))
-        assertFalse(source.contains("DecorationEditHistory<PhotoTransformSnapshot>"))
+    }
+
+    /**
+     * 172일차 승인으로 122일차 규칙을 바꿨다: 사진 위치·크기·확대·블러도 공용 기록을 쓴다. 장식 기록과
+     * 섞이지 않는 자기 기록 하나여야 하고, 초안 자동저장을 부르면 안 된다(사진 조정은 Room에 바로 쓴다).
+     * 실제 되돌리기 동작은 PhotoAdjustmentViewModelTest가 실행해서 확인한다.
+     */
+    @Test
+    fun photoTransform_usesItsOwnSharedHistory_withoutDraftAutosave() {
+        assertTrue(
+            Regex(
+                """private val photoTransformHistory\s*=\s*DecorationEditHistory<PhotoTransformSnapshot>\(\s*PHOTO_TRANSFORM_HISTORY_LIMIT\s*\)"""
+            ).containsMatchIn(source)
+        )
+        assertFalse(source.contains("photoTransformUndoStack"))
+        assertFalse(source.contains("photoTransformRedoStack"))
+        listOf("undo" to "previous", "redo" to "next").forEach { (action, target) ->
+            val body = functionBody("fun ${action}PhotoTransformChange() {")
+            assertInOrder(
+                body,
+                "currentPhotoTransformSnapshot() ?: return",
+                "photoTransformHistory.$action(current) ?: return",
+                "applyPhotoTransformSnapshot($target)",
+                "updatePhotoTransformHistoryAvailability()"
+            )
+            assertFalse(action, body.contains("scheduleDraftAutosave"))
+        }
+        assertInOrder(
+            functionBody("private fun updatePhotoTransformHistoryAvailability() {"),
+            "_canUndoPhotoTransform.value = photoTransformHistory.canUndo",
+            "_canRedoPhotoTransform.value = photoTransformHistory.canRedo"
+        )
     }
 
     @Test

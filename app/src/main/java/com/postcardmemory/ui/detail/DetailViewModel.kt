@@ -2,17 +2,11 @@ package com.postcardmemory.ui.detail
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.google.android.gms.tasks.Task
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmentation
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmenter
-import com.google.mlkit.vision.segmentation.subject.SubjectSegmenterOptions
 import com.postcardmemory.data.Postcard
 import com.postcardmemory.data.PostcardRepository
 import com.postcardmemory.di.ExitSaveScope
@@ -53,13 +47,9 @@ import com.postcardmemory.utils.serialize as serializeDoodleStroke
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
-import java.io.FileOutputStream
-import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
-import kotlin.coroutines.resume
-import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -73,7 +63,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -319,6 +308,17 @@ class DetailViewModel @Inject constructor(
     @param:ExitSaveScope private val exitSaveScope: CoroutineScope
 ) : ViewModel() {
 
+    /** 장식 확정 파일과 누끼 파일을 읽고 준비하는 담당. 상태는 갖지 않는다(ConfirmedDecorationFiles). */
+    private val decorationFiles =
+        ConfirmedDecorationFiles(
+            filesDir = { context.filesDir },
+            cacheDir = { context.cacheDir }
+        )
+
+    /** 배경 제거·누끼 파일·윤곽 담당. 스티커 상태는 모른다(StickerCutoutMaker). */
+    private val cutoutMaker =
+        StickerCutoutMaker(context)
+
     private val _postcard =
         MutableStateFlow<Postcard?>(null)
 
@@ -426,24 +426,8 @@ class DetailViewModel @Inject constructor(
         _stickerStashMessages.receiveAsFlow()
 
 
-
-    private var stampPhotoScaleSaveJob: Job? = null
-
-    private var polaroidPhotoScaleSaveJob: Job? = null
-
-    private var photoEdgeBlurSaveJob: Job? = null
-
-    private var stampPhotoOffsetSaveJob: Job? = null
-
-    private var polaroidPhotoOffsetSaveJob: Job? = null
-
-    private var tapedFilmPhotoOffsetSaveJob: Job? = null
-
-    private var stampPhotoZoomSaveJob: Job? = null
-
-    private var polaroidPhotoZoomSaveJob: Job? = null
-
-    private var tapedFilmPhotoZoomSaveJob: Job? = null
+    // 사진 조정 종류마다 마지막 저장 하나. 같은 종류의 새 저장이 이전 저장을 취소한다(savePhotoAdjustment).
+    private val photoAdjustmentSaveJobs = mutableMapOf<PhotoAdjustment<*>, Job>()
 
     // 156일차: 배경 세 값(색·무늬·세기)을 함께 쓰는 유일한 배경 저장 Job(launchBackgroundSave).
     private var backgroundColorSaveJob: Job? = null
@@ -614,12 +598,12 @@ class DetailViewModel @Inject constructor(
         clearMaskingTapeHistory()
 
         viewModelScope.launch(Dispatchers.IO) {
-            val confirmedStickers = readConfirmedStickerState(postcardId)
-            val confirmedSeals = readConfirmedSealState(postcardId)
-            val confirmedDoodles = readConfirmedDoodleState(postcardId)
-            val confirmedTextStickers = readConfirmedTextStickerState(postcardId)
-            val confirmedMaskingTapes = readConfirmedMaskingTapeState(postcardId)
-            val confirmedLabelStickers = readConfirmedLabelStickerState(postcardId)
+            val confirmedStickers = decorationFiles.readStickers(postcardId)
+            val confirmedSeals = decorationFiles.read(DecorationStateFile.SEAL, postcardId, ::deserializePostcardSealItem)
+            val confirmedDoodles = decorationFiles.read(DecorationStateFile.DOODLE, postcardId, ::deserializeDoodleStroke)
+            val confirmedTextStickers = decorationFiles.read(DecorationStateFile.TEXT_STICKER, postcardId, ::deserializeTextStickerItem)
+            val confirmedMaskingTapes = decorationFiles.read(DecorationStateFile.MASKING_TAPE, postcardId, ::deserializeMaskingTapeItem)
+            val confirmedLabelStickers = decorationFiles.read(DecorationStateFile.LABEL_STICKER, postcardId, ::deserializeLabelStickerItem)
 
             // 120일차: 화면에 스티커를 올리기 전에 확정 기준선부터 채운다. 그래야 화면에 보인
             // 확정 스티커를 지울 때 정리 판정(isStickerFileStillReferenced)이 늘 그 확정
@@ -821,43 +805,6 @@ class DetailViewModel @Inject constructor(
     }
 
     /**
-     * 초안을 저장하기 전에 배경제거된 스티커의 누끼 파일을 캐시에서
-     * draft_sticker_bgs/<postcardId>/로 승격한다. onCleared()가 화면
-     * 이탈 시 cacheDir/photo_stickers를 정리하므로, 이 승격이 없으면
-     * 완료 버튼을 누르지 않고 나간 초안이 참조하는 누끼 파일이 다음 진입
-     * 전에 사라질 수 있다. 승격에 실패한 스티커가 하나라도 있으면 null을
-     * 반환해 이번 초안 저장 전체를 실패로 처리하고, 이미 저장된 초안은
-     * 손상시키지 않는다.
-     */
-    private fun promoteDraftStickerBackgrounds(
-        postcardId: Long,
-        stickers: List<PhotoStickerItem>
-    ): List<PhotoStickerItem>? {
-        val draftPersistDir =
-            PostcardDraftStorage.draftStickerBackgroundDir(context, postcardId)
-
-        if (
-            !draftPersistDir.exists() &&
-            !draftPersistDir.mkdirs()
-        ) {
-            return null
-        }
-
-        val promoted = mutableListOf<PhotoStickerItem>()
-        for (sticker in stickers) {
-            val persisted =
-                persistStickerBackground(
-                    sticker = sticker,
-                    // undo/redo 스택이 아직 캐시 경로를 참조 중일 수 있으니
-                    // 초안 자동저장에서는 캐시 원본을 지우지 않는다(이 함수는 지우지 않음).
-                    persistDir = draftPersistDir
-                ) ?: return null
-            promoted.add(persisted)
-        }
-        return promoted
-    }
-
-    /**
      * 119일차: 초안 승격으로 화면 상태가 draft_sticker_bgs/ 사본을 가리키게 되면, 그 전의
      * cache/photo_stickers/ 누끼는 화면에서 빠진다. 다만 undo/redo가 아직 가리킬 수 있어
      * 여기서는 기억만 하고, 완료 저장 성공 시 정리 후보로 넘긴다(saveEditsAndClearDraft).
@@ -866,17 +813,9 @@ class DetailViewModel @Inject constructor(
         before: List<PhotoStickerItem>,
         after: List<PhotoStickerItem>
     ) {
-        val stickerCacheDir =
-            File(context.cacheDir, "photo_stickers").canonicalFile
-
-        before.zip(after).forEach { (previous, promoted) ->
-            val source = previous.removedBgUri ?: return@forEach
-            if (source == promoted.removedBgUri) return@forEach
-            val sourceFile = uriToLocalStickerFile(source) ?: return@forEach
-            if (isInsideDirectory(stickerCacheDir, sourceFile.canonicalFile)) {
-                promotedStickerCacheSources.add(source)
-            }
-        }
+        promotedStickerCacheSources.addAll(
+            decorationFiles.releasedCacheSources(before = before, after = after)
+        )
     }
 
     private suspend fun persistDraftNow() {
@@ -920,7 +859,7 @@ class DetailViewModel @Inject constructor(
                 }
 
                 val promoted =
-                    promoteDraftStickerBackgrounds(
+                    decorationFiles.promoteDraftStickers(
                         postcardId = postcardId,
                         stickers = snapshotStickers
                     ) ?: return@writeUnlessClosed false
@@ -1017,18 +956,28 @@ class DetailViewModel @Inject constructor(
             var stagedStickers: StagedStickerSave? = null
             val allStaged =
                 try {
-                    stagedStickers = persistStickerEditState(postcardId, transaction)
+                    stagedStickers = decorationFiles.stageStickers(postcardId, _photoStickers.value, transaction)
                     val stickersSaved = stagedStickers != null
                     val sealsSaved =
-                        stickersSaved && persistSealEditState(postcardId, transaction)
+                        stickersSaved && decorationFiles.stage(
+                            DecorationStateFile.SEAL, postcardId, _photoSeals.value, transaction
+                        ) { it.serialize() }
                     val doodlesSaved =
-                        sealsSaved && persistDoodleEditState(postcardId, transaction)
+                        sealsSaved && decorationFiles.stage(
+                            DecorationStateFile.DOODLE, postcardId, _doodleStrokes.value, transaction
+                        ) { it.serializeDoodleStroke() }
                     val textStickersSaved =
-                        doodlesSaved && persistTextStickerEditState(postcardId, transaction)
+                        doodlesSaved && decorationFiles.stage(
+                            DecorationStateFile.TEXT_STICKER, postcardId, _textStickers.value, transaction
+                        ) { it.serialize() }
                     val maskingTapesSaved =
-                        textStickersSaved && persistMaskingTapeEditState(postcardId, transaction)
+                        textStickersSaved && decorationFiles.stage(
+                            DecorationStateFile.MASKING_TAPE, postcardId, _photoMaskingTapes.value, transaction
+                        ) { it.serialize() }
                     val labelStickersSaved =
-                        maskingTapesSaved && persistLabelStickerEditState(postcardId, transaction)
+                        maskingTapesSaved && decorationFiles.stage(
+                            DecorationStateFile.LABEL_STICKER, postcardId, _labelStickers.value, transaction
+                        ) { it.serialize() }
                     shouldConfirmSaveSucceed(
                         stickersSaved = stickersSaved,
                         sealsSaved = sealsSaved,
@@ -1192,106 +1141,6 @@ class DetailViewModel @Inject constructor(
         _selectedStickerId.value = id
     }
 
-    /**
-     * 121일차: 완료 저장에서 준비까지 끝난 스티커 목록(확정 누끼 경로로 바뀐 상태)과, 교체가
-     * 성공하면 더 이상 화면이 가리키지 않게 될 캐시 누끼. 교체 성공 전에는 화면에도 캐시에도
-     * 반영하지 않는다.
-     */
-    private class StagedStickerSave(
-        val stickers: List<PhotoStickerItem>,
-        val releasedCacheSources: List<Uri>
-    )
-
-    /**
-     * 스티커 확정 상태를 [transaction]에 준비한다. 확정 누끼 복사와 상태 파일은 임시 파일로만
-     * 쓰고, 기존 확정 파일·StateFlow·undo/redo·캐시 누끼는 건드리지 않는다. 준비에 실패하면
-     * null을 반환한다(호출자가 [ConfirmedEditTransaction.discard]).
-     */
-    private fun persistStickerEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): StagedStickerSave? {
-        val stickerCacheDir =
-            File(
-                context.cacheDir,
-                "photo_stickers"
-            ).canonicalFile
-        val persistDir =
-            PostcardAssetDirectory.CONFIRMED_STICKER_BACKGROUNDS
-                .directory(context.filesDir, postcardId)
-        if (
-            !persistDir.exists() &&
-            !persistDir.mkdirs()
-        ) {
-            return null
-        }
-
-        val currentStickers = _photoStickers.value
-        val updatedStickers = mutableListOf<PhotoStickerItem>()
-        for (sticker in currentStickers) {
-            val persisted =
-                persistStickerBackground(
-                    sticker = sticker,
-                    persistDir = persistDir,
-                    transaction = transaction
-                ) ?: return null
-            updatedStickers.add(persisted)
-        }
-
-        val stateFile =
-            DecorationStateFile.PHOTO_STICKER.file(context.filesDir, postcardId)
-        val staged =
-            transaction.stageText(
-                targetFile = stateFile,
-                content = updatedStickers.joinToString("\n") {
-                    it.serialize()
-                }
-            )
-
-        if (!staged) {
-            return null
-        }
-
-        val releasedCacheSources =
-            currentStickers.zip(updatedStickers).mapNotNull { (before, after) ->
-                val source = before.removedBgUri ?: return@mapNotNull null
-                if (source == after.removedBgUri) return@mapNotNull null
-                val sourceFile = uriToLocalStickerFile(source) ?: return@mapNotNull null
-                source.takeIf { isInsideDirectory(stickerCacheDir, sourceFile.canonicalFile) }
-            }
-
-        return StagedStickerSave(
-            stickers = updatedStickers,
-            releasedCacheSources = releasedCacheSources
-        )
-    }
-
-    /** 확정 저장된 스티커 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedStickerState(
-        postcardId: Long
-    ): List<PhotoStickerItem> {
-        val file =
-            DecorationStateFile.PHOTO_STICKER.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        val persistDir =
-            PostcardAssetDirectory.CONFIRMED_STICKER_BACKGROUNDS
-                .directory(context.filesDir, postcardId)
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                val item =
-                    deserializePhotoStickerItem(
-                        line
-                    ) ?: return@mapNotNull null
-                restorePersistedStickerBackground(
-                    sticker = item,
-                    persistDir = persistDir
-                )
-            }
-    }
-
     private val _photoSeals =
         MutableStateFlow(listOf<PostcardSealItem>())
 
@@ -1315,37 +1164,6 @@ class DetailViewModel @Inject constructor(
         id: String?
     ) {
         _selectedSealId.value = id
-    }
-
-    /** 도장 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistSealEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.SEAL.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _photoSeals.value.joinToString("\n") {
-                it.serialize()
-            }
-        )
-    }
-
-    /** 확정 저장된 도장 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedSealState(
-        postcardId: Long
-    ): List<PostcardSealItem> {
-        val file =
-            DecorationStateFile.SEAL.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializePostcardSealItem(line)
-            }
     }
 
     // ---- 텍스트 스티커 상태 ----
@@ -1377,37 +1195,6 @@ class DetailViewModel @Inject constructor(
             _selectedLabelStickerId.value = null
         }
         _selectedTextStickerId.value = id
-    }
-
-    /** 텍스트 스티커 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistTextStickerEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.TEXT_STICKER.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _textStickers.value.joinToString("\n") {
-                it.serialize()
-            }
-        )
-    }
-
-    /** 확정 저장된 텍스트 스티커 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedTextStickerState(
-        postcardId: Long
-    ): List<TextStickerItem> {
-        val file =
-            DecorationStateFile.TEXT_STICKER.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializeTextStickerItem(line)
-            }
     }
 
     // ---- 마스킹테이프 상태 ----
@@ -1481,37 +1268,6 @@ class DetailViewModel @Inject constructor(
         scheduleDraftAutosave()
     }
 
-    /** 마스킹테이프 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistMaskingTapeEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.MASKING_TAPE.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _photoMaskingTapes.value.joinToString("\n") {
-                it.serialize()
-            }
-        )
-    }
-
-    /** 확정 저장된 마스킹테이프 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedMaskingTapeState(
-        postcardId: Long
-    ): List<MaskingTapeItem> {
-        val file =
-            DecorationStateFile.MASKING_TAPE.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializeMaskingTapeItem(line)
-            }
-    }
-
     // ---- 라벨 스티커 상태 ----
 
     private val _labelStickers =
@@ -1543,37 +1299,6 @@ class DetailViewModel @Inject constructor(
         _selectedLabelStickerId.value = id
     }
 
-    /** 라벨 스티커 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistLabelStickerEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.LABEL_STICKER.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _labelStickers.value.joinToString("\n") {
-                it.serialize()
-            }
-        )
-    }
-
-    /** 확정 저장된 라벨 스티커 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedLabelStickerState(
-        postcardId: Long
-    ): List<LabelStickerItem> {
-        val file =
-            DecorationStateFile.LABEL_STICKER.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializeLabelStickerItem(line)
-            }
-    }
-
     // ---- 낙서 상태 ----
 
     private val _doodleStrokes =
@@ -1587,37 +1312,6 @@ class DetailViewModel @Inject constructor(
     ) {
         _doodleStrokes.value = strokes
         scheduleDraftAutosave()
-    }
-
-    /** 낙서 확정 상태를 [transaction]에 준비한다(121일차). 확정 파일은 교체 전까지 그대로다. */
-    private fun persistDoodleEditState(
-        postcardId: Long,
-        transaction: ConfirmedEditTransaction
-    ): Boolean {
-        val stateFile =
-            DecorationStateFile.DOODLE.file(context.filesDir, postcardId)
-
-        return transaction.stageText(
-            targetFile = stateFile,
-            content = _doodleStrokes.value.joinToString("\n") {
-                it.serializeDoodleStroke()
-            }
-        )
-    }
-
-    /** 확정 저장된 낙서 상태만 읽어 반환한다(StateFlow는 건드리지 않음). */
-    private fun readConfirmedDoodleState(
-        postcardId: Long
-    ): List<DoodleStroke> {
-        val file =
-            DecorationStateFile.DOODLE.file(context.filesDir, postcardId)
-        if (!file.exists()) return emptyList()
-
-        return file.readLines()
-            .filter { it.isNotBlank() }
-            .mapNotNull { line ->
-                deserializeDoodleStroke(line)
-            }
     }
 
     private data class SealSnapshot(
@@ -2101,26 +1795,8 @@ class DetailViewModel @Inject constructor(
         scheduleDraftAutosave()
     }
 
-    private data class PhotoTransformSnapshot(
-        val stampPhotoScale: Float,
-        val polaroidPhotoScale: Float,
-        val stampPhotoOffsetX: Float,
-        val stampPhotoOffsetY: Float,
-        val polaroidPhotoOffsetX: Float,
-        val polaroidPhotoOffsetY: Float,
-        val tapedFilmPhotoOffsetX: Float,
-        val tapedFilmPhotoOffsetY: Float,
-        val stampPhotoZoom: Float,
-        val polaroidPhotoZoom: Float,
-        val tapedFilmPhotoZoom: Float,
-        val photoEdgeBlur: Float
-    )
-
-    private val photoTransformUndoStack =
-        ArrayDeque<PhotoTransformSnapshot>()
-
-    private val photoTransformRedoStack =
-        ArrayDeque<PhotoTransformSnapshot>()
+    private val photoTransformHistory =
+        DecorationEditHistory<PhotoTransformSnapshot>(PHOTO_TRANSFORM_HISTORY_LIMIT)
 
     private val _canUndoPhotoTransform =
         MutableStateFlow(false)
@@ -2134,134 +1810,66 @@ class DetailViewModel @Inject constructor(
     val canRedoPhotoTransform: StateFlow<Boolean> =
         _canRedoPhotoTransform
 
-    private fun currentPhotoTransformSnapshot(): PhotoTransformSnapshot? {
-        val current =
-            _postcard.value ?: return null
-
-        return PhotoTransformSnapshot(
-            stampPhotoScale = current.stampPhotoScale,
-            polaroidPhotoScale = current.polaroidPhotoScale,
-            stampPhotoOffsetX = current.stampPhotoOffsetX,
-            stampPhotoOffsetY = current.stampPhotoOffsetY,
-            polaroidPhotoOffsetX = current.polaroidPhotoOffsetX,
-            polaroidPhotoOffsetY = current.polaroidPhotoOffsetY,
-            tapedFilmPhotoOffsetX = current.tapedFilmPhotoOffsetX,
-            tapedFilmPhotoOffsetY = current.tapedFilmPhotoOffsetY,
-            stampPhotoZoom = current.stampPhotoZoom,
-            polaroidPhotoZoom = current.polaroidPhotoZoom,
-            tapedFilmPhotoZoom = current.tapedFilmPhotoZoom,
-            photoEdgeBlur = current.photoEdgeBlur
-        )
-    }
+    private fun currentPhotoTransformSnapshot(): PhotoTransformSnapshot? =
+        _postcard.value?.let(::PhotoTransformSnapshot)
 
     private fun updatePhotoTransformHistoryAvailability() {
-        _canUndoPhotoTransform.value =
-            photoTransformUndoStack.isNotEmpty()
-        _canRedoPhotoTransform.value =
-            photoTransformRedoStack.isNotEmpty()
+        _canUndoPhotoTransform.value = photoTransformHistory.canUndo
+        _canRedoPhotoTransform.value = photoTransformHistory.canRedo
     }
 
     private fun clearPhotoTransformHistory() {
-        photoTransformUndoStack.clear()
-        photoTransformRedoStack.clear()
+        photoTransformHistory.clear()
         updatePhotoTransformHistoryAvailability()
     }
 
     fun recordPhotoTransformSnapshotForUndo() {
-        val snapshot =
+        photoTransformHistory.record(
             currentPhotoTransformSnapshot() ?: return
-
-        photoTransformUndoStack.addLast(snapshot)
-        if (photoTransformUndoStack.size > PHOTO_TRANSFORM_HISTORY_LIMIT) {
-            photoTransformUndoStack.removeFirst()
-        }
-        photoTransformRedoStack.clear()
+        )
         updatePhotoTransformHistoryAvailability()
     }
 
+    /** 지금 엽서와 다른 종류만 되돌려 저장한다. 비교는 적용을 시작하기 전의 엽서로 한 번만 한다. */
     private fun applyPhotoTransformSnapshot(
         snapshot: PhotoTransformSnapshot
     ) {
         val current =
             _postcard.value ?: return
 
-        if (current.stampPhotoScale != snapshot.stampPhotoScale) {
-            saveStampPhotoScale(snapshot.stampPhotoScale)
+        PhotoAdjustments.all.forEach { adjustment ->
+            restorePhotoAdjustment(adjustment, current, snapshot)
         }
-        if (current.polaroidPhotoScale != snapshot.polaroidPhotoScale) {
-            savePolaroidPhotoScale(snapshot.polaroidPhotoScale)
-        }
-        if (
-            current.stampPhotoOffsetX != snapshot.stampPhotoOffsetX ||
-            current.stampPhotoOffsetY != snapshot.stampPhotoOffsetY
-        ) {
-            saveStampPhotoOffset(
-                snapshot.stampPhotoOffsetX,
-                snapshot.stampPhotoOffsetY
-            )
-        }
-        if (
-            current.polaroidPhotoOffsetX != snapshot.polaroidPhotoOffsetX ||
-            current.polaroidPhotoOffsetY != snapshot.polaroidPhotoOffsetY
-        ) {
-            savePolaroidPhotoOffset(
-                snapshot.polaroidPhotoOffsetX,
-                snapshot.polaroidPhotoOffsetY
-            )
-        }
-        if (
-            current.tapedFilmPhotoOffsetX != snapshot.tapedFilmPhotoOffsetX ||
-            current.tapedFilmPhotoOffsetY != snapshot.tapedFilmPhotoOffsetY
-        ) {
-            saveTapedFilmPhotoOffset(
-                snapshot.tapedFilmPhotoOffsetX,
-                snapshot.tapedFilmPhotoOffsetY
-            )
-        }
-        if (current.stampPhotoZoom != snapshot.stampPhotoZoom) {
-            saveStampPhotoZoom(snapshot.stampPhotoZoom)
-        }
-        if (current.polaroidPhotoZoom != snapshot.polaroidPhotoZoom) {
-            savePolaroidPhotoZoom(snapshot.polaroidPhotoZoom)
-        }
-        if (current.tapedFilmPhotoZoom != snapshot.tapedFilmPhotoZoom) {
-            saveTapedFilmPhotoZoom(snapshot.tapedFilmPhotoZoom)
-        }
-        if (current.photoEdgeBlur != snapshot.photoEdgeBlur) {
-            savePhotoEdgeBlur(snapshot.photoEdgeBlur)
+    }
+
+    private fun <T : Any> restorePhotoAdjustment(
+        adjustment: PhotoAdjustment<T>,
+        current: Postcard,
+        snapshot: PhotoTransformSnapshot
+    ) {
+        val target = snapshot.valueOf(adjustment)
+        if (!adjustment.isSame(adjustment.read(current), target)) {
+            savePhotoAdjustment(adjustment, target)
         }
     }
 
     fun undoPhotoTransformChange() {
-        val previous =
-            photoTransformUndoStack.removeLastOrNull() ?: return
         val current =
-            currentPhotoTransformSnapshot()
-
-        if (current != null) {
-            photoTransformRedoStack.addLast(current)
-        }
-
+            currentPhotoTransformSnapshot() ?: return
+        val previous =
+            photoTransformHistory.undo(current) ?: return
         applyPhotoTransformSnapshot(previous)
         updatePhotoTransformHistoryAvailability()
     }
 
     fun redoPhotoTransformChange() {
-        val next =
-            photoTransformRedoStack.removeLastOrNull() ?: return
         val current =
-            currentPhotoTransformSnapshot()
-
-        if (current != null) {
-            photoTransformUndoStack.addLast(current)
-        }
-
+            currentPhotoTransformSnapshot() ?: return
+        val next =
+            photoTransformHistory.redo(current) ?: return
         applyPhotoTransformSnapshot(next)
         updatePhotoTransformHistoryAvailability()
     }
-
-    private var subjectSegmenter: SubjectSegmenter? =
-        null
 
     fun loadPostcard(
         postcardId: Long
@@ -2297,181 +1905,6 @@ class DetailViewModel @Inject constructor(
                 refreshHandDrawnStash()
             }
         }
-    }
-
-    /**
-     * 스티커의 누끼(배경제거) 이미지를 persistDir로 승격한다. 초안 저장
-     * (draft_sticker_bgs/<postcardId>)과 확정 저장(sticker_bgs/<postcardId>)
-     * 양쪽에서 재사용하므로, 원본 위치가 캐시든 다른 영구 디렉터리(예: 초안
-     * 전용 폴더)든 모두 처리할 수 있어야 한다. 승격에 필요한 원본 파일을
-     * 끝내 찾지 못하면 null을 반환해 저장 전체를 실패로 처리하게 한다 —
-     * 이전에는 이 경우 조용히 isBackgroundRemoved=false로 격하시켜 사용자가
-     * 모르는 새 누끼 편집 내용이 사라졌다.
-     *
-     * transaction(121일차): 확정 저장은 [ConfirmedEditTransaction]을 넘겨 누끼를
-     * `<id>.png` 옆 임시 파일로만 준비한다. 같은 id의 기존 확정 누끼는 교체 전까지
-     * 그대로라, 뒤이은 다른 종류의 저장이 실패해도 기존 확정본이 바뀌지 않는다. 초안
-     * 자동저장은 null을 넘겨 초안 전용 폴더에 바로 복사한다.
-     *
-     * 이 함수는 캐시 원본을 지우지 않는다. 확정 저장은 교체가 성공한 뒤 정리 후보로
-     * 넘겨 참조 확인을 거쳐 지우고(saveEditsAndClearDraft), 초안 자동저장은 undo/redo가
-     * 아직 캐시 경로를 가리킬 수 있어 남겨 둔다 — cacheDir는 OS가 회수 가능한 영역이다.
-     */
-    private fun persistStickerBackground(
-        sticker: PhotoStickerItem,
-        persistDir: File,
-        transaction: ConfirmedEditTransaction? = null
-    ): PhotoStickerItem? {
-        if (!sticker.isBackgroundRemoved) {
-            return sticker
-        }
-
-        val removedUri =
-            sticker.removedBgUri
-        val destFile =
-            File(
-                persistDir,
-                "${sticker.id}.png"
-            ).canonicalFile
-
-        if (removedUri == null) {
-            val restoredFile =
-                destFile.takeIf {
-                    it.exists() && it.canRead()
-                }
-            val restoredUri =
-                restoredFile?.let { Uri.fromFile(it) }
-                    ?: return null
-
-            return sticker.copy(
-                displayedUri = restoredUri,
-                removedBgUri = restoredUri,
-                isBackgroundRemoved = true
-            )
-        }
-
-        if (removedUri.scheme != "file") {
-            return sticker.copy(
-                displayedUri = removedUri,
-                removedBgUri = removedUri,
-                isBackgroundRemoved = true
-            )
-        }
-
-        val srcPath =
-            removedUri.path
-                ?: return null
-        val srcFile =
-            File(srcPath).canonicalFile
-
-        // 이미 이 목적지 파일 자체를 가리키고 있다면(같은 postcardId로
-        // 같은 종류의 디렉터리에 재저장하는 경우) 복사가 필요 없다.
-        val finalFile =
-            if (srcFile == destFile) {
-                srcFile.takeIf { it.exists() && it.canRead() }
-                    ?: destFile.takeIf { it.exists() && it.canRead() }
-            } else if (
-                srcFile.exists() &&
-                srcFile.canRead()
-            ) {
-                if (transaction != null) {
-                    // 교체(commit)가 끝나면 destFile이 생긴다. 준비 실패는 저장 실패다.
-                    if (!transaction.stageCopy(srcFile, destFile)) {
-                        return null
-                    }
-                    destFile
-                } else {
-                    val copied =
-                        try {
-                            srcFile.copyTo(
-                                destFile,
-                                overwrite = true
-                            )
-                            true
-                        } catch (_: IOException) {
-                            // 예전에는 잡지 않아 초안 자동저장 코루틴이 앱을 종료시켰다(121일차).
-                            false
-                        }
-                    if (!copied) {
-                        return null
-                    }
-                    if (
-                        destFile.exists() &&
-                        destFile.canRead()
-                    ) {
-                        destFile
-                    } else {
-                        srcFile
-                    }
-                }
-            } else if (
-                destFile.exists() &&
-                destFile.canRead()
-            ) {
-                destFile
-            } else {
-                null
-            }
-
-        val finalUri =
-            finalFile?.let { Uri.fromFile(it) }
-                ?: return null
-
-        return sticker.copy(
-            displayedUri = finalUri,
-            removedBgUri = finalUri,
-            isBackgroundRemoved = true
-        )
-    }
-
-    private fun restorePersistedStickerBackground(
-        sticker: PhotoStickerItem,
-        persistDir: File
-    ): PhotoStickerItem {
-        if (!sticker.isBackgroundRemoved) {
-            return sticker.copy(
-                displayedUri = sticker.originalUri,
-                removedBgUri = null,
-                isBackgroundRemoved = false
-            )
-        }
-
-        val persistedFile =
-            File(
-                persistDir,
-                "${sticker.id}.png"
-            )
-        val removedFile =
-            sticker.removedBgUri
-                ?.takeIf { it.scheme == "file" }
-                ?.path
-                ?.let { File(it) }
-        val validFile =
-            when {
-                removedFile?.exists() == true &&
-                        removedFile.canRead() ->
-                    removedFile
-
-                persistedFile.exists() &&
-                        persistedFile.canRead() ->
-                    persistedFile
-
-                else -> null
-            }
-
-        val validUri =
-            validFile?.let { Uri.fromFile(it) }
-                ?: return sticker.copy(
-                    displayedUri = sticker.originalUri,
-                    removedBgUri = null,
-                    isBackgroundRemoved = false
-                )
-
-        return sticker.copy(
-            displayedUri = validUri,
-            removedBgUri = validUri,
-            isBackgroundRemoved = true
-        )
     }
 
     /**
@@ -2783,683 +2216,141 @@ class DetailViewModel @Inject constructor(
         )
     }
 
-    fun setStampPhotoScalePreview(
-        scale: Float
+    /** 슬라이더나 손가락을 움직이는 동안 화면 값만 바꾼다. Room에는 아무것도 쓰지 않는다. */
+    private fun <T : Any> previewPhotoAdjustment(
+        adjustment: PhotoAdjustment<T>,
+        value: T
     ) {
         val currentPostcard =
             _postcard.value
                 ?: return
 
         _postcard.value =
-            currentPostcard.copy(
-                stampPhotoScale =
-                    scale.coerceIn(0.7f, 1.3f)
+            adjustment.write(
+                currentPostcard,
+                adjustment.normalize(value)
             )
     }
 
-    fun saveStampPhotoScale(
-        scale: Float
+    /**
+     * 사진 조정 9종의 유일한 저장 경로. 화면을 먼저 바꾸고, 같은 종류의 이전 저장을 취소한 뒤,
+     * styleWriteMutex 안에서 그 순간의 화면 값을 다시 읽어 쓴다(이유는 [styleWriteMutex] 참고).
+     * 실패하면 그 사이 더 새 값이 들어오지 않았을 때만 저장 직전 값으로 되돌리고 안내한다.
+     */
+    private fun <T : Any> savePhotoAdjustment(
+        adjustment: PhotoAdjustment<T>,
+        value: T
     ) {
         val currentPostcard =
             _postcard.value
                 ?: return
-        val previousScale =
-            currentPostcard.stampPhotoScale
-        val normalizedScale =
-            scale.coerceIn(0.7f, 1.3f)
+        val previous =
+            adjustment.read(currentPostcard)
+        val normalized =
+            adjustment.normalize(value)
 
         _postcard.value =
-            currentPostcard.copy(
-                stampPhotoScale = normalizedScale
-            )
+            adjustment.write(currentPostcard, normalized)
 
-        stampPhotoScaleSaveJob?.cancel()
-        stampPhotoScaleSaveJob =
-            viewModelScope.launch {
-                try {
-                    val writtenScale =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latestScale =
-                                    _postcard.value?.stampPhotoScale
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardStampPhotoScale(
-                                        id = currentPostcard.id,
-                                        stampPhotoScale =
-                                            latestScale
-                                    )
-                                latestScale
-                            }
-                        }
-
-                    if (writtenScale != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                stampPhotoScale = writtenScale
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (_postcard.value?.stampPhotoScale == normalizedScale) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                stampPhotoScale = previousScale
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "사진 크기를 저장하지 못했어."
-                    )
-                }
-            }
-    }
-
-    fun setPolaroidPhotoScalePreview(
-        scale: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-
-        _postcard.value =
-            currentPostcard.copy(
-                polaroidPhotoScale =
-                    scale.coerceIn(0.75f, 1.05f)
-            )
-    }
-
-    fun savePolaroidPhotoScale(
-        scale: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousScale =
-            currentPostcard.polaroidPhotoScale
-        val normalizedScale =
-            scale.coerceIn(0.75f, 1.05f)
-
-        _postcard.value =
-            currentPostcard.copy(
-                polaroidPhotoScale = normalizedScale
-            )
-
-        polaroidPhotoScaleSaveJob?.cancel()
-        polaroidPhotoScaleSaveJob =
-            viewModelScope.launch {
-                try {
-                    val writtenScale =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latestScale =
-                                    _postcard.value?.polaroidPhotoScale
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardPolaroidPhotoScale(
-                                        id = currentPostcard.id,
-                                        polaroidPhotoScale =
-                                            latestScale
-                                    )
-                                latestScale
-                            }
-                        }
-
-                    if (writtenScale != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                polaroidPhotoScale = writtenScale
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (_postcard.value?.polaroidPhotoScale == normalizedScale) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                polaroidPhotoScale = previousScale
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "사진 크기를 저장하지 못했어."
-                    )
-                }
-            }
-    }
-
-    fun setPhotoEdgeBlurPreview(
-        edgeBlur: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-
-        _postcard.value =
-            currentPostcard.copy(
-                photoEdgeBlur =
-                    edgeBlur.coerceIn(0f, 1f)
-            )
-    }
-
-    fun savePhotoEdgeBlur(
-        edgeBlur: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousEdgeBlur =
-            currentPostcard.photoEdgeBlur
-        val normalizedEdgeBlur =
-            edgeBlur.coerceIn(0f, 1f)
-
-        _postcard.value =
-            currentPostcard.copy(
-                photoEdgeBlur = normalizedEdgeBlur
-            )
-
-        photoEdgeBlurSaveJob?.cancel()
-        photoEdgeBlurSaveJob =
-            viewModelScope.launch {
-                try {
-                    val writtenEdgeBlur =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latestEdgeBlur =
-                                    _postcard.value?.photoEdgeBlur
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardPhotoEdgeBlur(
-                                        id = currentPostcard.id,
-                                        photoEdgeBlur =
-                                            latestEdgeBlur
-                                    )
-                                latestEdgeBlur
-                            }
-                        }
-
-                    if (writtenEdgeBlur != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                photoEdgeBlur = writtenEdgeBlur
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (_postcard.value?.photoEdgeBlur == normalizedEdgeBlur) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                photoEdgeBlur = previousEdgeBlur
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "가장자리 블러를 저장하지 못했어."
-                    )
-                }
-            }
-    }
-
-    fun setStampPhotoOffsetPreview(
-        offsetX: Float,
-        offsetY: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-
-        _postcard.value =
-            currentPostcard.copy(
-                stampPhotoOffsetX = offsetX.coerceIn(-1f, 1f),
-                stampPhotoOffsetY = offsetY.coerceIn(-1f, 1f)
-            )
-    }
-
-    fun saveStampPhotoOffset(
-        offsetX: Float,
-        offsetY: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousOffsetX =
-            currentPostcard.stampPhotoOffsetX
-        val previousOffsetY =
-            currentPostcard.stampPhotoOffsetY
-        val normalizedOffsetX =
-            offsetX.coerceIn(-1f, 1f)
-        val normalizedOffsetY =
-            offsetY.coerceIn(-1f, 1f)
-
-        _postcard.value =
-            currentPostcard.copy(
-                stampPhotoOffsetX = normalizedOffsetX,
-                stampPhotoOffsetY = normalizedOffsetY
-            )
-
-        stampPhotoOffsetSaveJob?.cancel()
-        stampPhotoOffsetSaveJob =
+        photoAdjustmentSaveJobs[adjustment]?.cancel()
+        photoAdjustmentSaveJobs[adjustment] =
             viewModelScope.launch {
                 try {
                     val written =
                         withContext(Dispatchers.IO) {
                             styleWriteMutex.withLock {
                                 val latest =
-                                    _postcard.value
+                                    _postcard.value?.let(adjustment.read)
                                         ?: return@withLock null
-                                repository
-                                    .updatePostcardStampPhotoOffset(
-                                        id = currentPostcard.id,
-                                        stampPhotoOffsetX = latest.stampPhotoOffsetX,
-                                        stampPhotoOffsetY = latest.stampPhotoOffsetY
-                                    )
-                                latest.stampPhotoOffsetX to latest.stampPhotoOffsetY
+
+                                adjustment.persist(
+                                    repository,
+                                    currentPostcard.id,
+                                    latest
+                                )
+
+                                latest
                             }
                         }
 
                     if (written != null) {
                         _postcard.value =
-                            _postcard.value?.copy(
-                                stampPhotoOffsetX = written.first,
-                                stampPhotoOffsetY = written.second
-                            )
+                            _postcard.value?.let {
+                                adjustment.write(it, written)
+                            }
                     }
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (_: Exception) {
+                    val latest = _postcard.value
                     if (
-                        _postcard.value?.stampPhotoOffsetX == normalizedOffsetX &&
-                        _postcard.value?.stampPhotoOffsetY == normalizedOffsetY
+                        latest != null &&
+                        adjustment.isSame(adjustment.read(latest), normalized)
                     ) {
                         _postcard.value =
-                            _postcard.value?.copy(
-                                stampPhotoOffsetX = previousOffsetX,
-                                stampPhotoOffsetY = previousOffsetY
-                            )
+                            adjustment.write(latest, previous)
                     }
+
                     _textScaleSaveErrors.trySend(
-                        "사진 위치를 저장하지 못했어."
+                        adjustment.errorMessage
                     )
                 }
             }
     }
 
-    fun setPolaroidPhotoOffsetPreview(
-        offsetX: Float,
-        offsetY: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
+    fun setStampPhotoScalePreview(scale: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.stampScale, scale)
 
-        _postcard.value =
-            currentPostcard.copy(
-                polaroidPhotoOffsetX = offsetX.coerceIn(-1f, 1f),
-                polaroidPhotoOffsetY = offsetY.coerceIn(-1f, 1f)
-            )
-    }
+    fun saveStampPhotoScale(scale: Float) =
+        savePhotoAdjustment(PhotoAdjustments.stampScale, scale)
 
-    fun savePolaroidPhotoOffset(
-        offsetX: Float,
-        offsetY: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousOffsetX =
-            currentPostcard.polaroidPhotoOffsetX
-        val previousOffsetY =
-            currentPostcard.polaroidPhotoOffsetY
-        val normalizedOffsetX =
-            offsetX.coerceIn(-1f, 1f)
-        val normalizedOffsetY =
-            offsetY.coerceIn(-1f, 1f)
+    fun setPolaroidPhotoScalePreview(scale: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.polaroidScale, scale)
 
-        _postcard.value =
-            currentPostcard.copy(
-                polaroidPhotoOffsetX = normalizedOffsetX,
-                polaroidPhotoOffsetY = normalizedOffsetY
-            )
+    fun savePolaroidPhotoScale(scale: Float) =
+        savePhotoAdjustment(PhotoAdjustments.polaroidScale, scale)
 
-        polaroidPhotoOffsetSaveJob?.cancel()
-        polaroidPhotoOffsetSaveJob =
-            viewModelScope.launch {
-                try {
-                    val written =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latest =
-                                    _postcard.value
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardPolaroidPhotoOffset(
-                                        id = currentPostcard.id,
-                                        polaroidPhotoOffsetX = latest.polaroidPhotoOffsetX,
-                                        polaroidPhotoOffsetY = latest.polaroidPhotoOffsetY
-                                    )
-                                latest.polaroidPhotoOffsetX to latest.polaroidPhotoOffsetY
-                            }
-                        }
+    fun setPhotoEdgeBlurPreview(edgeBlur: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.edgeBlur, edgeBlur)
 
-                    if (written != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                polaroidPhotoOffsetX = written.first,
-                                polaroidPhotoOffsetY = written.second
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (
-                        _postcard.value?.polaroidPhotoOffsetX == normalizedOffsetX &&
-                        _postcard.value?.polaroidPhotoOffsetY == normalizedOffsetY
-                    ) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                polaroidPhotoOffsetX = previousOffsetX,
-                                polaroidPhotoOffsetY = previousOffsetY
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "사진 위치를 저장하지 못했어."
-                    )
-                }
-            }
-    }
+    fun savePhotoEdgeBlur(edgeBlur: Float) =
+        savePhotoAdjustment(PhotoAdjustments.edgeBlur, edgeBlur)
 
-    fun setTapedFilmPhotoOffsetPreview(
-        offsetX: Float,
-        offsetY: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
+    fun setStampPhotoOffsetPreview(offsetX: Float, offsetY: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.stampOffset, PhotoOffsetValue(offsetX, offsetY))
 
-        _postcard.value =
-            currentPostcard.copy(
-                tapedFilmPhotoOffsetX = offsetX.coerceIn(-1f, 1f),
-                tapedFilmPhotoOffsetY = offsetY.coerceIn(-1f, 1f)
-            )
-    }
+    fun saveStampPhotoOffset(offsetX: Float, offsetY: Float) =
+        savePhotoAdjustment(PhotoAdjustments.stampOffset, PhotoOffsetValue(offsetX, offsetY))
 
-    fun saveTapedFilmPhotoOffset(
-        offsetX: Float,
-        offsetY: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousOffsetX =
-            currentPostcard.tapedFilmPhotoOffsetX
-        val previousOffsetY =
-            currentPostcard.tapedFilmPhotoOffsetY
-        val normalizedOffsetX =
-            offsetX.coerceIn(-1f, 1f)
-        val normalizedOffsetY =
-            offsetY.coerceIn(-1f, 1f)
+    fun setPolaroidPhotoOffsetPreview(offsetX: Float, offsetY: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.polaroidOffset, PhotoOffsetValue(offsetX, offsetY))
 
-        _postcard.value =
-            currentPostcard.copy(
-                tapedFilmPhotoOffsetX = normalizedOffsetX,
-                tapedFilmPhotoOffsetY = normalizedOffsetY
-            )
+    fun savePolaroidPhotoOffset(offsetX: Float, offsetY: Float) =
+        savePhotoAdjustment(PhotoAdjustments.polaroidOffset, PhotoOffsetValue(offsetX, offsetY))
 
-        tapedFilmPhotoOffsetSaveJob?.cancel()
-        tapedFilmPhotoOffsetSaveJob =
-            viewModelScope.launch {
-                try {
-                    val written =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latest =
-                                    _postcard.value
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardTapedFilmPhotoOffset(
-                                        id = currentPostcard.id,
-                                        tapedFilmPhotoOffsetX = latest.tapedFilmPhotoOffsetX,
-                                        tapedFilmPhotoOffsetY = latest.tapedFilmPhotoOffsetY
-                                    )
-                                latest.tapedFilmPhotoOffsetX to latest.tapedFilmPhotoOffsetY
-                            }
-                        }
+    fun setTapedFilmPhotoOffsetPreview(offsetX: Float, offsetY: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.tapedFilmOffset, PhotoOffsetValue(offsetX, offsetY))
 
-                    if (written != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                tapedFilmPhotoOffsetX = written.first,
-                                tapedFilmPhotoOffsetY = written.second
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (
-                        _postcard.value?.tapedFilmPhotoOffsetX == normalizedOffsetX &&
-                        _postcard.value?.tapedFilmPhotoOffsetY == normalizedOffsetY
-                    ) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                tapedFilmPhotoOffsetX = previousOffsetX,
-                                tapedFilmPhotoOffsetY = previousOffsetY
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "사진 위치를 저장하지 못했어."
-                    )
-                }
-            }
-    }
+    fun saveTapedFilmPhotoOffset(offsetX: Float, offsetY: Float) =
+        savePhotoAdjustment(PhotoAdjustments.tapedFilmOffset, PhotoOffsetValue(offsetX, offsetY))
 
-    fun setStampPhotoZoomPreview(
-        zoom: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
+    fun setStampPhotoZoomPreview(zoom: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.stampZoom, zoom)
 
-        _postcard.value =
-            currentPostcard.copy(
-                stampPhotoZoom = zoom.coerceIn(1f, 3f)
-            )
-    }
+    fun saveStampPhotoZoom(zoom: Float) =
+        savePhotoAdjustment(PhotoAdjustments.stampZoom, zoom)
 
-    fun saveStampPhotoZoom(
-        zoom: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousZoom =
-            currentPostcard.stampPhotoZoom
-        val normalizedZoom =
-            zoom.coerceIn(1f, 3f)
+    fun setPolaroidPhotoZoomPreview(zoom: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.polaroidZoom, zoom)
 
-        _postcard.value =
-            currentPostcard.copy(
-                stampPhotoZoom = normalizedZoom
-            )
+    fun savePolaroidPhotoZoom(zoom: Float) =
+        savePhotoAdjustment(PhotoAdjustments.polaroidZoom, zoom)
 
-        stampPhotoZoomSaveJob?.cancel()
-        stampPhotoZoomSaveJob =
-            viewModelScope.launch {
-                try {
-                    val writtenZoom =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latestZoom =
-                                    _postcard.value?.stampPhotoZoom
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardStampPhotoZoom(
-                                        id = currentPostcard.id,
-                                        stampPhotoZoom = latestZoom
-                                    )
-                                latestZoom
-                            }
-                        }
+    fun setTapedFilmPhotoZoomPreview(zoom: Float) =
+        previewPhotoAdjustment(PhotoAdjustments.tapedFilmZoom, zoom)
 
-                    if (writtenZoom != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                stampPhotoZoom = writtenZoom
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (_postcard.value?.stampPhotoZoom == normalizedZoom) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                stampPhotoZoom = previousZoom
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "사진 확대 배율을 저장하지 못했어."
-                    )
-                }
-            }
-    }
-
-    fun setPolaroidPhotoZoomPreview(
-        zoom: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-
-        _postcard.value =
-            currentPostcard.copy(
-                polaroidPhotoZoom = zoom.coerceIn(1f, 3f)
-            )
-    }
-
-    fun savePolaroidPhotoZoom(
-        zoom: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousZoom =
-            currentPostcard.polaroidPhotoZoom
-        val normalizedZoom =
-            zoom.coerceIn(1f, 3f)
-
-        _postcard.value =
-            currentPostcard.copy(
-                polaroidPhotoZoom = normalizedZoom
-            )
-
-        polaroidPhotoZoomSaveJob?.cancel()
-        polaroidPhotoZoomSaveJob =
-            viewModelScope.launch {
-                try {
-                    val writtenZoom =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latestZoom =
-                                    _postcard.value?.polaroidPhotoZoom
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardPolaroidPhotoZoom(
-                                        id = currentPostcard.id,
-                                        polaroidPhotoZoom = latestZoom
-                                    )
-                                latestZoom
-                            }
-                        }
-
-                    if (writtenZoom != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                polaroidPhotoZoom = writtenZoom
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (_postcard.value?.polaroidPhotoZoom == normalizedZoom) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                polaroidPhotoZoom = previousZoom
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "사진 확대 배율을 저장하지 못했어."
-                    )
-                }
-            }
-    }
-
-    fun setTapedFilmPhotoZoomPreview(
-        zoom: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-
-        _postcard.value =
-            currentPostcard.copy(
-                tapedFilmPhotoZoom = zoom.coerceIn(1f, 3f)
-            )
-    }
-
-    fun saveTapedFilmPhotoZoom(
-        zoom: Float
-    ) {
-        val currentPostcard =
-            _postcard.value
-                ?: return
-        val previousZoom =
-            currentPostcard.tapedFilmPhotoZoom
-        val normalizedZoom =
-            zoom.coerceIn(1f, 3f)
-
-        _postcard.value =
-            currentPostcard.copy(
-                tapedFilmPhotoZoom = normalizedZoom
-            )
-
-        tapedFilmPhotoZoomSaveJob?.cancel()
-        tapedFilmPhotoZoomSaveJob =
-            viewModelScope.launch {
-                try {
-                    val writtenZoom =
-                        withContext(Dispatchers.IO) {
-                            styleWriteMutex.withLock {
-                                val latestZoom =
-                                    _postcard.value?.tapedFilmPhotoZoom
-                                        ?: return@withLock null
-                                repository
-                                    .updatePostcardTapedFilmPhotoZoom(
-                                        id = currentPostcard.id,
-                                        tapedFilmPhotoZoom = latestZoom
-                                    )
-                                latestZoom
-                            }
-                        }
-
-                    if (writtenZoom != null) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                tapedFilmPhotoZoom = writtenZoom
-                            )
-                    }
-                } catch (exception: CancellationException) {
-                    throw exception
-                } catch (_: Exception) {
-                    if (_postcard.value?.tapedFilmPhotoZoom == normalizedZoom) {
-                        _postcard.value =
-                            _postcard.value?.copy(
-                                tapedFilmPhotoZoom = previousZoom
-                            )
-                    }
-                    _textScaleSaveErrors.trySend(
-                        "사진 확대 배율을 저장하지 못했어."
-                    )
-                }
-            }
-    }
+    fun saveTapedFilmPhotoZoom(zoom: Float) =
+        savePhotoAdjustment(PhotoAdjustments.tapedFilmZoom, zoom)
 
     /** 색 바를 끄는 동안 화면에만 보여 준다. Room·되돌리기 기록·내보내기에는 아무것도 남기지 않는다. */
     fun previewBackgroundColor(
@@ -3935,15 +2826,6 @@ class DetailViewModel @Inject constructor(
     suspend fun awaitPendingStyleSaves() {
         val pendingJobs =
             listOfNotNull(
-                stampPhotoScaleSaveJob,
-                polaroidPhotoScaleSaveJob,
-                photoEdgeBlurSaveJob,
-                stampPhotoOffsetSaveJob,
-                polaroidPhotoOffsetSaveJob,
-                tapedFilmPhotoOffsetSaveJob,
-                stampPhotoZoomSaveJob,
-                polaroidPhotoZoomSaveJob,
-                tapedFilmPhotoZoomSaveJob,
                 postcardDeleteJob,
                 backgroundColorSaveJob,
                 layoutStyleSaveJob,
@@ -3952,7 +2834,9 @@ class DetailViewModel @Inject constructor(
                 backMessageSaveJob,
                 backPostscriptSaveJob,
                 confirmSaveJob
-            ).filter { it.isActive }
+            )
+                .plus(photoAdjustmentSaveJobs.values)
+                .filter { it.isActive }
 
         if (pendingJobs.isNotEmpty()) {
             withTimeoutOrNull(PENDING_STYLE_SAVE_TIMEOUT_MS.milliseconds) {
@@ -4001,36 +2885,7 @@ class DetailViewModel @Inject constructor(
 
         viewModelScope.launch {
             val result =
-                runCatching {
-                    val inputImage =
-                        withContext(Dispatchers.IO) {
-                            InputImage.fromFilePath(
-                                context,
-                                sourceUri
-                            )
-                        }
-
-                    val foregroundBitmap =
-                        getSubjectSegmenter()
-                            .process(inputImage)
-                            .awaitResult()
-                            .foregroundBitmap
-                            ?: throw IllegalStateException(
-                                "\uBC30\uACBD \uC81C\uAC70 \uACB0\uACFC\uB97C \uB9CC\uB4E4\uC9C0 \uBABB\uD588\uC5B4."
-                            )
-
-                    try {
-                        withContext(Dispatchers.IO) {
-                            saveStickerForegroundBitmap(
-                                foregroundBitmap
-                            )
-                        }
-                    } finally {
-                        if (!foregroundBitmap.isRecycled) {
-                            foregroundBitmap.recycle()
-                        }
-                    }
-                }
+                runCatching { cutoutMaker.removeBackground(sourceUri) }
 
             result.fold(
                 onSuccess = { resultUri ->
@@ -4069,46 +2924,11 @@ class DetailViewModel @Inject constructor(
     ) {
         viewModelScope.launch {
             val result =
-                runCatching {
-                    val inputImage =
-                        withContext(Dispatchers.IO) {
-                            InputImage.fromFilePath(
-                                context,
-                                sourceUri
-                            )
-                        }
-
-                    val foregroundBitmap =
-                        getSubjectSegmenter()
-                            .process(inputImage)
-                            .awaitResult()
-                            .foregroundBitmap
-                            ?: throw IllegalStateException(
-                                "배경 제거 결과를 만들지 못했어."
-                            )
-
-                    try {
-                        withContext(Dispatchers.IO) {
-                            val silhouette =
-                                photoStickerCutoutSilhouette(
-                                    width = foregroundBitmap.width,
-                                    height = foregroundBitmap.height
-                                ) { x, y ->
-                                    (foregroundBitmap.getPixel(x, y) ushr 24) >=
-                                            PHOTO_STICKER_CUTOUT_ALPHA_THRESHOLD
-                                }
-                            saveStickerForegroundBitmap(foregroundBitmap) to silhouette
-                        }
-                    } finally {
-                        if (!foregroundBitmap.isRecycled) {
-                            foregroundBitmap.recycle()
-                        }
-                    }
-                }
+                runCatching { cutoutMaker.removeBackgroundWithSilhouette(sourceUri) }
 
             result.fold(
-                onSuccess = { (resultUri, silhouette) ->
-                    onRemoved(resultUri, silhouette)
+                onSuccess = { cutout ->
+                    onRemoved(cutout.uri, cutout.silhouette)
                 },
                 onFailure = { exception ->
                     if (exception is CancellationException) {
@@ -4141,7 +2961,7 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             val silhouette =
                 withContext(Dispatchers.IO) {
-                    runCatching { decodeStickerCutoutSilhouette(cutoutUri) }
+                    runCatching { cutoutMaker.readSilhouette(cutoutUri) }
                         .getOrNull()
                         .orEmpty()
                 }
@@ -4149,59 +2969,10 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    private fun decodeStickerCutoutSilhouette(
-        cutoutUri: Uri
-    ): List<Offset> {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        context.contentResolver.openInputStream(cutoutUri)?.use {
-            BitmapFactory.decodeStream(it, null, bounds)
-        } ?: return emptyList()
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return emptyList()
-
-        var sampleSize = 1
-        while (
-            maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >=
-            STICKER_CUTOUT_SILHOUETTE_DECODE_SIDE
-        ) {
-            sampleSize *= 2
-        }
-        val options =
-            BitmapFactory.Options().apply {
-                inSampleSize = sampleSize
-                inPreferredConfig = Bitmap.Config.ARGB_8888
-            }
-        val bitmap =
-            context.contentResolver.openInputStream(cutoutUri)?.use {
-                BitmapFactory.decodeStream(it, null, options)
-            } ?: return emptyList()
-        return try {
-            photoStickerCutoutSilhouette(
-                width = bitmap.width,
-                height = bitmap.height
-            ) { x, y ->
-                (bitmap.getPixel(x, y) ushr 24) >= PHOTO_STICKER_CUTOUT_ALPHA_THRESHOLD
-            }
-        } finally {
-            bitmap.recycle()
-        }
-    }
-
     fun resetStickerBackgroundRemovalState() {
         _stickerBackgroundRemovalState.value =
             StickerBackgroundRemovalState.Idle
     }
-
-    private fun uriToLocalStickerFile(
-        uri: Uri
-    ): File? =
-        uri
-            .takeIf { cachedUri ->
-                cachedUri.scheme == "file"
-            }
-            ?.path
-            ?.let { path ->
-                File(path)
-            }
 
     private fun deleteStickerCacheFile(
         file: File
@@ -4529,7 +3300,7 @@ class DetailViewModel @Inject constructor(
                     val cutoutFile = stashed.cutoutFile
                         ?: return@withContext Triple(originalUri, null, null)
                     val cutoutUri =
-                        copyStickerBackgroundToCache(
+                        cutoutMaker.copyToCache(
                             sourceUri = Uri.fromFile(cutoutFile),
                             newId = UUID.randomUUID().toString()
                         )
@@ -4542,7 +3313,7 @@ class DetailViewModel @Inject constructor(
                         return@withContext null
                     }
                     val silhouette =
-                        runCatching { decodeStickerCutoutSilhouette(cutoutUri) }.getOrNull()
+                        runCatching { cutoutMaker.readSilhouette(cutoutUri) }.getOrNull()
                     Triple(originalUri, cutoutUri, silhouette)
                 }
 
@@ -4595,7 +3366,7 @@ class DetailViewModel @Inject constructor(
             val duplicate =
                 withContext(Dispatchers.IO) {
                     val copiedUri =
-                        copyStickerBackgroundToCache(
+                        cutoutMaker.copyToCache(
                             sourceUri = sourceUri,
                             newId = newId
                         )
@@ -4641,51 +3412,6 @@ class DetailViewModel @Inject constructor(
         val path = uri.path ?: return false
         val file = File(path)
         return file.exists() && file.canRead()
-    }
-
-    private fun copyStickerBackgroundToCache(
-        sourceUri: Uri,
-        newId: String
-    ): Uri? {
-        val sourcePath =
-            sourceUri.path ?: return null
-        val sourceFile =
-            File(sourcePath)
-
-        if (!sourceFile.exists() || !sourceFile.canRead()) {
-            return null
-        }
-
-        val stickerCacheDir =
-            File(
-                context.cacheDir,
-                "photo_stickers"
-            )
-
-        if (
-            !stickerCacheDir.exists() &&
-            !stickerCacheDir.mkdirs()
-        ) {
-            return null
-        }
-
-        val destFile =
-            File(
-                stickerCacheDir,
-                "duplicated_" +
-                        newId +
-                        "_" +
-                        System.currentTimeMillis() +
-                        ".png"
-            )
-
-        return runCatching {
-            sourceFile.copyTo(
-                destFile,
-                overwrite = true
-            )
-            Uri.fromFile(destFile)
-        }.getOrNull()
     }
 
     fun moveStickerForward(
@@ -5029,108 +3755,6 @@ class DetailViewModel @Inject constructor(
         }
     }
 
-    private fun getSubjectSegmenter():
-            SubjectSegmenter {
-        val currentSegmenter =
-            subjectSegmenter
-
-        if (currentSegmenter != null) {
-            return currentSegmenter
-        }
-
-        val options =
-            SubjectSegmenterOptions.Builder()
-                .enableForegroundBitmap()
-                .build()
-        val newSegmenter =
-            SubjectSegmentation.getClient(
-                options
-            )
-
-        subjectSegmenter =
-            newSegmenter
-
-        return newSegmenter
-    }
-
-    private fun saveStickerForegroundBitmap(
-        bitmap: Bitmap
-    ): Uri {
-        val stickerCacheDir =
-            File(
-                context.cacheDir,
-                "photo_stickers"
-            )
-
-        if (
-            !stickerCacheDir.exists() &&
-            !stickerCacheDir.mkdirs()
-        ) {
-            throw IllegalStateException(
-                "\uC2A4\uD2F0\uCEE4 \uCE90\uC2DC \uD3F4\uB354\uB97C \uB9CC\uB4E4\uC9C0 \uBABB\uD588\uC5B4."
-            )
-        }
-
-        val outputFile =
-            File(
-                stickerCacheDir,
-                "removed_background_" +
-                        System.currentTimeMillis() +
-                        ".png"
-            )
-
-        val outputBitmap =
-            if (
-                bitmap.config ==
-                Bitmap.Config.ARGB_8888
-            ) {
-                bitmap
-            } else {
-                bitmap.copy(
-                    Bitmap.Config.ARGB_8888,
-                    false
-                )
-            }
-
-        FileOutputStream(outputFile).use { stream ->
-            val saved =
-                outputBitmap.compress(
-                    Bitmap.CompressFormat.PNG,
-                    100,
-                    stream
-                )
-
-            if (!saved) {
-                throw IllegalStateException(
-                    "\uC2A4\uD2F0\uCEE4 PNG\uB97C \uC800\uC7A5\uD558\uC9C0 \uBABB\uD588\uC5B4."
-                )
-            }
-        }
-
-        if (outputBitmap != bitmap) {
-            outputBitmap.recycle()
-        }
-
-        return Uri.fromFile(outputFile)
-    }
-
-    private suspend fun <T> Task<T>.awaitResult(): T =
-        suspendCancellableCoroutine { continuation ->
-            addOnSuccessListener { result ->
-                if (continuation.isActive) {
-                    continuation.resume(result)
-                }
-            }
-
-            addOnFailureListener { exception ->
-                if (continuation.isActive) {
-                    continuation.resumeWithException(
-                        exception
-                    )
-                }
-            }
-        }
-
     /**
      * cacheDir/photo_stickers를 여기서 더 이상 정리하지 않는다. 예전에는
      * 화면을 나갈 때(완료 버튼을 안 눌러도) 현재 스티커가 참조하는 캐시
@@ -5143,11 +3767,7 @@ class DetailViewModel @Inject constructor(
      * 여기서 강제로 지우지 않아도 안전하다.
      */
     override fun onCleared() {
-        subjectSegmenter?.close()
-        subjectSegmenter = null
+        cutoutMaker.close()
         super.onCleared()
     }
 }
-
-// 표본점 계산용으로 누끼 그림을 줄여 읽을 때의 긴 변 기준(px).
-private const val STICKER_CUTOUT_SILHOUETTE_DECODE_SIDE = 512
