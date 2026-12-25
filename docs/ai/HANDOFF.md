@@ -152,6 +152,15 @@
 - **미확인:** `docs/ai/privacy-rewrite/PRIVACY-REWRITE-FINAL-PLAN.md`(로컬 미추적)가 145일차 보호 기준 해시와 다르다. 수정일은 2026-12-19이고 이유는 확인하지 못했다. 새 기준으로 등록하지 않는다.
 - **늘 비어 있는 검증:** TalkBack, 큰 글꼴 실기기, 다른 기기, instrumentation 실행.
 
+## 172일차 추가 — CI의 JDK 공급처를 Azul Zulu로 변경 (2026-12-25)
+
+- **상태:** 브랜치 `ci/day172-zulu-jdk`(기준 main `59fd334`). commit·push·PR·CI는 승인 범위, **main 병합은 미승인**. 최종 SHA·PR·CI 결과는 완료보고에 남긴다.
+- **이유:** Adoptium이 보안 사고 조사로 `api.adoptium.net`을 내려 `Set up JDK 17` 단계가 HTTP 403으로 실패했다. PR #80·#81의 필수 체크가 코드와 무관하게 막혔다.
+- **바꾼 것:** `android-ci.yml`의 `distribution: temurin` → `zulu` 한 줄. Java 17·x64·`check-latest`, Gradle 9.9.1과 basic 캐시, 검증 단계와 필수 체크 이름은 그대로다. 앱·테스트·의존성은 바꾸지 않았다.
+- **버전:** 마지막으로 성공한 CI의 Temurin과 같은 `17.0.21.1+2`다(Zulu 17.70.201).
+- **공급망 확인:** Linux x64 배포 파일을 한 번 받아 Azul API의 SHA-256과 Azul 서명 키(`B1998361219BD9C9`)의 전자서명을 대조했다. CI에서는 `setup-java`가 SHA-256을 자동 대조하고, Zulu 전자서명 검증은 지원하지 않는다.
+- **다음:** 병합되면 PR #80·#81에 최신 main을 반영하고 필수 체크를 다시 돌린다. Adoptium 서버에 자동 재시도를 하지 않는다. Temurin으로 되돌릴지는 따로 결정하며 자동으로 원복하지 않는다.
+
 ## 지난 기록
 
 - [138일차~171일차 HANDOFF 원문](archive/HANDOFF-before-day171-cleanup-2026-12-24.md): 이관하며 문서 링크의 경로만 새 위치에 맞게 고쳤고 본문은 그대로다. 안의 승인·대기 문구는 당시 기록이며 현재 승인이 아니다.
