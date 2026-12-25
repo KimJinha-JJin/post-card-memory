@@ -81,6 +81,7 @@ import com.postcardmemory.ui.theme.PaperDivider
 import com.postcardmemory.ui.theme.PaperSurface
 import com.postcardmemory.ui.theme.SunsetGold
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -637,13 +638,13 @@ fun StampCard(
                         coroutineScope {
                             val gestureScope = this
 
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTapGestures(
                                     onTap = { onClick() }
                                 )
                             }
 
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectDragGesturesAfterLongPress(
                                     onDragStart = {
                                         launchJob?.cancel()

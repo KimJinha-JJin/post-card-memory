@@ -241,12 +241,12 @@ fun labelStickerWidthPx(
 
 /**
  * 탭으로 필드를 구분하는 기존 sticker/seal/텍스트 스티커 직렬화 관례를
- * 그대로 따른다. text에는 개행과 탭을 허용하지 않는다(입력 UI에서 막는다).
+ * 그대로 따른다. text에는 개행을 허용하지 않고 탭은 공백으로 받는다([acceptStickerText]).
  */
 fun LabelStickerItem.serialize(): String =
     listOf(
         id,
-        text,
+        text.singleLineForStorage(),
         style.name,
         offset?.x?.toString() ?: "~",
         offset?.y?.toString() ?: "~",

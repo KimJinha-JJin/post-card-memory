@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import com.postcardmemory.ui.components.TEXT_STICKER_BASE_FONT_SIZE_SP
 import com.postcardmemory.ui.components.TextStickerContent
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -194,12 +195,12 @@ internal fun TextStickerAimLayer(
                 if (interactive) {
                     Modifier.pointerInput(Unit) {
                         coroutineScope {
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTapGestures(
                                     onTap = { position -> currentOnMoveAim(position) }
                                 )
                             }
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTransformGestures { _, pan, zoom, rotationChange ->
                                     currentOnMoveAim(currentCenter + pan)
                                     currentOnTransformAim(zoom, rotationChange)

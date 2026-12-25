@@ -360,12 +360,7 @@ private fun TextStickerAddDialog(
                 OutlinedTextField(
                     value = textDraft,
                     onValueChange = { newValue ->
-                        if (
-                            newValue.length <= TEXT_STICKER_MAX_LENGTH &&
-                            !newValue.contains('\n')
-                        ) {
-                            textDraft = newValue
-                        }
+                        acceptStickerText(newValue, TEXT_STICKER_MAX_LENGTH)?.let { textDraft = it }
                     },
                     placeholder = {
                         Text("( ˶ˆᗜˆ˵ )")
@@ -478,12 +473,7 @@ private fun TextStickerEditDialog(
                 OutlinedTextField(
                     value = textDraft,
                     onValueChange = { newValue ->
-                        if (
-                            newValue.length <= TEXT_STICKER_MAX_LENGTH &&
-                            !newValue.contains('\n')
-                        ) {
-                            textDraft = newValue
-                        }
+                        acceptStickerText(newValue, TEXT_STICKER_MAX_LENGTH)?.let { textDraft = it }
                     },
                     placeholder = {
                         Text("( ˶ˆᗜˆ˵ )")

@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.components.LABEL_STICKER_BASE_FONT_SIZE_SP
 import com.postcardmemory.ui.components.LabelStickerContent
 import com.postcardmemory.utils.LabelStickerRenderer
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -202,12 +203,12 @@ internal fun LabelStickerAimLayer(
                 if (interactive) {
                     Modifier.pointerInput(Unit) {
                         coroutineScope {
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTapGestures(
                                     onTap = { position -> currentOnMoveAim(position) }
                                 )
                             }
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTransformGestures { _, pan, _, rotationChange ->
                                     currentOnMoveAim(currentCenter + pan)
                                     currentOnRotateAim(rotationChange)

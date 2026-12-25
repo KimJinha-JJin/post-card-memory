@@ -1,6 +1,5 @@
 package com.postcardmemory.ui.fandeck
 
-import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cbrt
 import kotlin.math.cos
@@ -134,5 +133,3 @@ fun fanDeckLuminance(argb: Long): Float {
     val c = argb.toInt()
     return (0.299f * ((c ushr 16) and 0xFF) + 0.587f * ((c ushr 8) and 0xFF) + 0.114f * (c and 0xFF)) / 255f
 }
-
-internal fun Float.nearlyEquals(other: Float, eps: Float = 1e-4f) = abs(this - other) <= eps

@@ -44,6 +44,7 @@ import coil.compose.AsyncImage
 import com.postcardmemory.R
 import com.postcardmemory.ui.theme.GraphiteAccent
 import java.util.UUID
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -561,12 +562,12 @@ internal fun PhotoStickerAimLayer(
                 if (interactive) {
                     Modifier.pointerInput(Unit) {
                         coroutineScope {
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTapGestures(
                                     onTap = { position -> currentOnMoveAim(position - currentVisibleShift) }
                                 )
                             }
-                            launch {
+                            launch(start = CoroutineStart.UNDISPATCHED) {
                                 detectTransformGestures { _, pan, zoom, rotationChange ->
                                     currentOnMoveAim(currentCenter + pan)
                                     currentOnTransformAim(zoom, rotationChange)

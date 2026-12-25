@@ -19,6 +19,14 @@
 - 수정(건수·보호 의도 동일): `DetailScreen.kt`를 읽던 구조 시험들이 `readEditorScreenSource()`로 나뉜 파일까지 함께 읽는다. 부정 검사와 호출 횟수 검사가 코드 이동으로 헐거워지지 않게 하려는 것이다. `DoodleStationeryWiring`·`EditorBottomTabBar`·`EditorSubcategoryNavBar`·`StickerStashWiring`·`BackgroundColorPickerEnabled` 구조 시험은 새 연결값도 함께 확인한다.
 - 보호 밖: 실제 폰의 손끝 조작감·진동·애니메이션 매끄러움, 큰 글꼴, TalkBack.
 
+## 172일차 추가 — 첫 터치·글자 저장·실제 ViewModel 시험 (2026-12-25, `fix/day172-independent-maintenance`)
+
+- 최종 JVM XML **1771/1771**, **210 suites**, 실패·오류·skip 0(기준 main 1731/203). src/test 1595→1599건, 181→182파일. src/testDebug 136→172건, 21→27파일(공통 틀 `ScreenViewModelHarness`는 시험이 없는 도우미라 따로 센다). instrumentation 21건/8파일 무변경·미실행(컴파일만).
+- 신규 `FirstTouchIntegrationTest` 8건·`FirstTouchLayerTest` 7건: 실제 화면에 터치를 보내 엽서 사진·붙은 장식 4종·조준층 5종·연못 엽서·놀이 무대 카드의 **첫** 누르기와 끌기, 이어진 터치, 취소 뒤 터치, 뒤쪽 사진이 함께 움직이지 않는지, 끌기 하나가 실행 취소 하나인지 본다. 수정 전 코드에서 11곳 모두 실패하는 것을 확인했다.
+- 신규 `StickerTextSeparatorTest` 4건·`StickerTextSaveViewModelTest` 2건: 탭·`\r`가 섞인 글자·라벨의 완료 저장·임시 저장 뒤 다시 열기, 보통 문구의 저장 내용이 바이트까지 예전과 같은지, 옛 파일 읽기.
+- 신규 `GalleryViewModelTest` 6건·`CameraViewModelTest` 9건·`FutureMailboxViewModelTest` 4건: 실제 ViewModel에 DB 대역만 끼운다. 목록 갱신·책갈피·여러 장 삭제의 부분 실패, 자르기·저장·취소·실패와 임시 파일 정리, 도착 묶음 개봉·거절·연타. 제품 코드를 일부러 고장 낸 변이에서 실패하는 것을 확인했다.
+- 보호 밖: 실제 카메라 장치와 셔터, Room 자체, 갤러리 검색·정렬 화면(순수 함수는 기존 시험), 손끝 느낌과 진동.
+
 ## 171일차 추가 — DetailScreen 1차 책임 분리 (2026-12-24)
 
 - 최종 JVM XML **1723/1723**, **202 suites**, 실패·오류·skip 0(직전 대비 +6). src/test 1595건/181파일 유지, src/testDebug 122→128건, 19→20파일. instrumentation 21건/8파일 무변경·미실행(컴파일만). Room 20 유지.
@@ -749,7 +757,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 ### 기능: 카메라 / 사진 처리
 
 - **보호 수준:** 약함.
-- **현재 보호하는 테스트:** `ProvisionalFileTest`가 임시 파일 실패 정리의 일부 공통 규칙을 보호해. 107일차 4차부터 촬영 사진 자르기·스티커 내보내기·API 28 미만 렌더링이 함께 쓰는 EXIF 방향표를 `ExifOrientationTest`(JVM 3건 — 회전·반전 7종, NORMAL·UNDEFINED·잘못된 값은 무변환, 가로세로 뒤바뀜 4종)가, 실제 Bitmap 회전 결과를 `ExifOrientationInstrumentedTest`(SAFE 1건 — 예전 행렬과 픽셀 비교, 실기기 실행 0회)가 고정하고, 사진 스티커·테이프 원본 복사 확장자를 `ImageFileExtensionTest`(JVM 3건)가 고정해. 촬영·crop·색 추출의 실제 경로 테스트는 여전히 없어.
+- **현재 보호하는 테스트:** `ProvisionalFileTest`가 임시 파일 실패 정리의 일부 공통 규칙을 보호해. 107일차 4차부터 촬영 사진 자르기·스티커 내보내기·API 28 미만 렌더링이 함께 쓰는 EXIF 방향표를 `ExifOrientationTest`(JVM 3건 — 회전·반전 7종, NORMAL·UNDEFINED·잘못된 값은 무변환, 가로세로 뒤바뀜 4종)가, 실제 Bitmap 회전 결과를 `ExifOrientationInstrumentedTest`(SAFE 1건 — 예전 행렬과 픽셀 비교, 실기기 실행 0회)가 고정하고, 사진 스티커·테이프 원본 복사 확장자를 `ImageFileExtensionTest`(JVM 3건)가 고정해. 172일차부터 `CameraViewModelTest`가 촬영 파일을 받은 뒤의 자르기·저장·취소·실패를 실제 ViewModel로 검사해. 셔터와 색 추출의 실제 경로 테스트는 여전히 없어.
 - **실제 production 직접 검증:** 공통 임시 파일 helper 수준.
 - **간접 검증:** 배경제거 취소 replica가 있지만 카메라나 ML Kit 자체 실행은 없어.
 - **현재 믿어도 되는 것:** helper가 검사한 실패 정리 규칙만.

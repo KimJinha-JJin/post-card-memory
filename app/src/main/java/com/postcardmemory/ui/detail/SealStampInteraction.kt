@@ -50,6 +50,7 @@ import com.postcardmemory.ui.detail.inkpad.rememberHeldStampArt
 import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.utils.SealInkWearRenderer
 import java.util.UUID
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -290,7 +291,7 @@ internal fun SealStampAimLayer(
             .fillMaxSize()
             .pointerInput(Unit) {
                 coroutineScope {
-                    launch {
+                    launch(start = CoroutineStart.UNDISPATCHED) {
                         detectTapGestures(
                             onTap = { position ->
                                 currentOnMoveAim(
@@ -299,7 +300,7 @@ internal fun SealStampAimLayer(
                             }
                         )
                     }
-                    launch {
+                    launch(start = CoroutineStart.UNDISPATCHED) {
                         detectTransformGestures { _, pan, zoom, rotationChange ->
                             currentOnMoveAim(
                                 clampStampCenter(currentCenter + pan, currentPostcardSize)
