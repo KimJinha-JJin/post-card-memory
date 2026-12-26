@@ -1,4 +1,13 @@
-# HANDOFF — 2026-12-26 173일차 추가 작업 피코 · Android Lint 오류 정상화와 CI 편입
+# HANDOFF — 2026-12-26 173일차 추가 작업 패코 · CI 캐시 정비
+
+- **현재 기록 시점** — #85와 #86이 병합된 main `7f9e05b`에서 `fix/day173-ci-cache` 작업. 게이트 A~D 일괄 승인, 실기기 설치 생략. 아래 피코의 병합 대기 문구는 당시 기록이야. 이번 PR 번호와 병합 SHA, 실제 캐시 저장 여부는 최종 보고와 Actions에서 확인해.
+- **#86 마감** — [PR 1차](https://github.com/KimJinha-JJin/post-card-memory/actions/runs/51892905550/attempts/1)는 Maven Central에서 Robolectric `nativeruntime-dist-compat-1.0.20.jar`를 받던 중 HTTP 429로 실패했어. [2차](https://github.com/KimJinha-JJin/post-card-memory/actions/runs/51892905550/attempts/2)는 10분 30초, [main](https://github.com/KimJinha-JJin/post-card-memory/actions/runs/51895221642)은 9분 45초에 전체 검증을 통과했어. 두 XML 모두 오류 0·경고 133·힌트 19건이야. 로컬 0·123·19건과 경고 10건 차이의 원인은 미확인이야.
+- **원인** — PR의 `.scan-history`에 루트 빌드·설정 스크립트가 중복돼 라이브러리 키가 main `1b60544e…`에서 PR `61b0372e…`로 달라졌어. 두 시도 모두 라이브러리 복원에 실패했어. main은 12월 20일의 동일 키를 복원하고 저장을 건너뛰어 새 Lint 다운로드를 추가할 수 없었어. 기존 캐시의 개별 Lint 파일은 미확인이야.
+- **변경** — 검사 사본을 제외한 빌드 입력과 환경으로 `pcm-v1` 키를 한 번 계산해. PR은 복원만 하고 main은 전체 검증과 Lint 보고서 검사·업로드 성공 뒤 새 키를 저장해. verified-merge는 main의 동일 키를 확인해야 해. 조회 실패 시 전체 검증하고 docs-only 조건은 유지해. 복원 액션이 실패해도 검사 순서를 이어가며 실패 상태를 보존해.
+- **로컬 검증** — YAML·Bash 구문, 모의 범위 판정 18건(기존 13건에 해당하는 시나리오 재구성 포함), 실행 조건 8건, Lint 상태 5종, 입력 6개 변경과 PR 사본 제외, 민감정보 회귀 50건, diff 검사 통과. 보호 자료 320개 해시 일치, 백업 `c1c4fce`. 앱·테스트 코드 변경 없음. 실기기 QA·instrumentation 불필요. GitHub 검증은 이 기록 이후 진행해.
+- **다음 정상 제품 PR** — main 저장 로그와 PR 요청·복원 키 전체가 정확히 일치하는지, 라이브러리가 실제 복원됐는지 확인해. Lint 도구 재사용, 외부 다운로드 감소, 단계별·전체 시간 변화도 비교해. 로그로 확인할 수 없는 항목은 미검증으로 남겨. 확인용 PR이나 성공한 CI 재실행은 하지 않아.
+
+## 173일차 선행 기록 피코 · Android Lint 오류 정상화와 CI 편입
 
 - **상태:** 수동 표준 모드, 브랜치 `fix/day173-lint-quality`(기준 main `0b06a57`). 게이트 A(오류 5건, A안), 게이트 B(실기기 설치 생략), CI 편입 설계, 게이트 C(Git 1단계)까지 승인받았다. PR 번호·SHA·실제 CI 결과는 완료보고에 남긴다. 게이트 D 승인 전에는 main 병합과 브랜치 정리를 하지 않는다.
 - **앱 동작:** 바뀐 것이 없다. Room schema **20**, 편집 초안 **v5**, 저장·공유·내보내기 형식 무변경.
