@@ -77,23 +77,16 @@ class PostcardFlipFoldTest {
         val source = detailScreenText
         assertEquals(2, Regex("drawCornerFoldFlap\\(\\s*revealProgress =").findAll(source).count())
         assertTrue(
-            source.contains(
-                "if (isBackFace) {\n" +
-                    "                                        // 앞면이 넘어가는 중: 날개에 보이는 건 뒷면 종이.\n" +
-                    "                                        drawCornerFoldFlap(\n" +
-                    "                                            revealProgress = legProgress,\n" +
-                    "                                            flapPaperColor = PaperSurface,"
-            )
+            Regex(
+                """if \(isBackFace\) \{\s*// 앞면이 넘어가는 중: 날개에 보이는 건 뒷면 종이\.\s*drawCornerFoldFlap\(\s*revealProgress = legProgress,\s*flapPaperColor = PaperSurface,"""
+            ).containsMatchIn(source)
         )
         assertTrue(
-            source.contains(
-                "if (!isBackFace) {\n" +
-                    "                                        // 뒷면이 넘어가는 중: 날개에 보이는 건 앞면 종이색.\n" +
-                    "                                        drawCornerFoldFlap(\n" +
-                    "                                            revealProgress = legProgress,\n" +
-                    "                                            flapPaperColor = Color(pc.backgroundColorArgb),"
-            )
+            Regex(
+                """if \(!isBackFace\) \{\s*// 뒷면이 넘어가는 중: 날개에 보이는 건 앞면 종이색\.\s*drawCornerFoldFlap\(\s*revealProgress = legProgress,\s*flapPaperColor = Color\(frontBackgroundColorArgb\),"""
+            ).containsMatchIn(source)
         )
+        assertTrue(source.contains("frontBackgroundColorArgb = pc.backgroundColorArgb,"))
         // 비트맵 캡처 없이 live 콘텐츠를 반사 replay한다.
         val flapBody = source.substringAfter("private fun ContentDrawScope.drawCornerFoldFlap(")
             .substringBefore("\n}\n")

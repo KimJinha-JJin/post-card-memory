@@ -56,14 +56,16 @@ class LabelStickerLayerOrderStructureTest {
 
     @Test
     fun previewDrawsLabelStickersAfterDoodles() {
-        val doodleIndex = detailScreenText.indexOf("drawDoodleStrokes(")
-        val labelIndex = detailScreenText.indexOf("labelStickers.forEach {")
+        val doodleLayerCall = detailScreenText.indexOf("DoodleCanvasLayer(")
+        val labelRender = detailScreenText.indexOf("labelStickers.forEach {")
+            .takeIf { it >= 0 && detailScreenText.indexOf("PlacedLabelStickersLayer(") < 0 }
+            ?: detailScreenText.indexOf("PlacedLabelStickersLayer(")
 
-        assertTrue("낙서 렌더 호출을 찾지 못했다", doodleIndex >= 0)
-        assertTrue("라벨 렌더 루프를 찾지 못했다", labelIndex >= 0)
+        assertTrue("낙서 레이어 호출을 찾지 못했다", doodleLayerCall >= 0)
+        assertTrue("라벨 렌더 위치를 찾지 못했다", labelRender >= 0)
         assertTrue(
             "미리보기에서 라벨이 낙서보다 먼저 그려지면 낙서가 라벨을 덮는다",
-            doodleIndex < labelIndex
+            doodleLayerCall < labelRender
         )
     }
 

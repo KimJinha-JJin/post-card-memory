@@ -1,5 +1,31 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 173일차 — DetailScreen·DetailViewModel 추가 책임 분리 및 테스트 보호 체계 개선 (2026-12-26, 제코)
+
+- 최종 `@Test` 집계: 총 JVM **1,816건**(직전 1,813건 대비 순증 **+3건** = 신규 +27건, 복제·데모 정리 -24건).
+  - `src/test`: 1,573→**1,549건**, 177개 테스트 파일 + 1개 도우미(`StructureTestSource.kt`) = 178파일.
+  - `src/testDebug`: 240→**267건**, 37개 테스트 파일 + 2개 도우미 = 39파일.
+  - `src/androidTest`: **21건/8파일** 무변경·**미실행**(컴파일 `:app:assembleDebugAndroidTest --offline`만 확인).
+  - Room schema **20**, 편집 초안 **v5** 유지.
+- 실행 결과(로컬):
+  - 전체 JVM XML(리팩터링 직후): **1,816/1,816 통과, 215 suites**, 실패·오류·건너뜀 0.
+  - `lintDebug` 신규 경고 1건 보정(`PostcardFlipCanvasFrame.kt`의 `frontBoxModifier` → `modifier: Modifier = Modifier`) 뒤 영향받는 4개 스위트(23/23 통과)와 Debug·AndroidTest APK 컴파일을 재확인했다. 전체 `lintDebug` 재실행은 미실시이며, 최종 PR head 전체 JVM·빌드 검증은 GitHub Actions CI(`build-and-test`)에서 재확인한다.
+- **신규 실제 제품 코드 기반 회귀 테스트 5파일, +27건(`src/testDebug`, 리팩터링 전 원본 `ea00173`에서 선통과 확인 후 분리 진행):**
+  - `ui/detail/DecorationUndoRedoViewModelTest` 7건(실제 `DetailViewModel` + Fake DAO): 사진·글자·라벨 스티커, 마스킹테이프, 도장, 낙서 Undo/Redo, 종류별 독립 이력·상한·재진입 및 확정 저장 후 초기화.
+  - `ui/detail/ConfirmedStickerAssetViewModelTest` 6건(실제 `DetailViewModel` + 임시 디렉터리): 확정 사진 스티커 원본/누끼 보호, 삭제·복원·재사용 시 참조 자산 보존, 초안 전환 시 미참조 파일 안전 경계.
+  - `ui/detail/DetailViewModelDeletionRaceTest` 4건(실제 `DetailViewModel` + Fake DAO): 엽서 삭제 시 `DB 삭제 성공 → 파일 정리` 순서, DB 삭제 실패 시 사용자 파일 0건 삭제, 초안·저장 진행 중 삭제 경합 보호.
+  - `ui/detail/DetailViewModelAssetOperationsTest` 6건(실제 `DetailViewModel` + `HandDrawnPatternStore`·`StickerStashOperations`·`PhotoStickerAssetOperations`): 손그림 무늬 저장·보관함 추가/제거, 사진·글자·라벨 스티커 통 담기/꺼내기/제거, 사진 스티커 사본·자산 준비 실패 시 상태 보존.
+  - `ui/detail/DetailScreenCanvasGestureRegressionTest` 4건(Robolectric 실제 `DetailScreen`·`CanvasGeometry`·`PlacedDecorationLayers`·`DoodleCanvasLayer`): 캔버스 좌표 변환 왕복·경계 클램프, 붙인 장식 첫 터치 선택·이동·Undo, 낙서 획 추가·지우개·Undo/Redo, 앞뒤 뒤집기 전환.
+- **잔존 복제·데모 테스트 4파일 정리(-24건, 대체 테스트 유효성 확인 후 정리):**
+  - 참고: 173일차 업무지시서에 언급된 옛 4파일/25건은 이미 172일차 PR #83(`f09ff15`)에서 교체 완료되어 있었고, 이번에는 남아 있던 복제·데모 테스트 4파일을 정비했다.
+  - `ui/detail/DecorationKindHistoryBehaviorTest`: 15→**3건**(-12, 가짜 ViewModel 복제 이력 모델 제거, 순수 계약 3건 유지; 실제 ViewModel 경로는 `DecorationUndoRedoViewModelTest`로 대체).
+  - `ui/detail/ConfirmedStickerAssetProtectionTest`: 11→**5건**(-6, 로컬 스티커 이력 시뮬레이션 제거, 파일 참조 규칙 5건 유지; 실제 경로는 `ConfirmedStickerAssetViewModelTest`로 대체).
+  - `ui/detail/DraftDeletionGateTest`: 28→**24건**(-4, 구 스코프 복제 데모 4건 제거, 게이트·계약 24건 유지; 실제 삭제 경합은 `DetailViewModelDeletionRaceTest`로 대체).
+  - `utils/ConfirmedEditTransactionTest`: 16→**14건**(-2, 미호출 로컬 트랜잭션 시뮬레이션 2건 제거, 실제 트랜잭션·롤백 14건 유지).
+- **구조 테스트 경계 동기화 5파일(건수·보호 의도 유지):**
+  - `StructureTestSource.kt`(`EDITOR_SCREEN_PARTS`에 신규 6파일 추가), `PostcardFlipFoldTest.kt`, `LabelStickerLayerOrderStructureTest.kt`, `HandDrawnPatternPreviewWiringStructureTest.kt`, `StickerStashWiringStructureTest.kt`.
+- **보호 밖(자동 검증 한계):** 두 손가락 핀치·회전·햅틱·모서리 접힘 애니메이션·들림 손맛(173일차 실기기 `SM-S936N` 사용자 감각 QA 9/9 통과로 별도 확인), 실기기 instrumentation 21건/8파일(미실행), TalkBack, 큰 글꼴 실기기, `PostcardFlipCanvasFrame` 2줄 보정 뒤 전체 `lintDebug` 재실행.
+
 ## 172일차 추가 — 사진 조정 저장 경합 수정과 회귀 시험 (2026-12-25, 제코 · 업무지시서 006~007)
 
 - 최종 JVM XML **1813/1813**, **210 suites**, 실패·오류·skip 0(직전 1805/210 대비 +8). `src/test` 1573건/177파일(도우미 포함 178파일) 무변경, `src/testDebug` 232→240건, 32파일(도우미 포함 34파일) 유지. instrumentation 21건/8파일 무변경·미실행. Room 20·초안 v5 유지.
