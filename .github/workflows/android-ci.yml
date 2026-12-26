@@ -70,6 +70,8 @@ jobs:
           REF_NAME: ${{ github.ref_name }}
           BEFORE_SHA: ${{ github.event.before }}
           WORKFLOW_PATH: .github/workflows/android-ci.yml
+          # 검사 전용 checkout은 빌드 입력에서 제외한다. 저장 형식이 바뀌면 v1을 올린다.
+          GRADLE_CACHE_KEY: pcm-v1-${{ runner.os }}-${{ runner.arch }}-zulu17-gradle9.9.1-${{ hashFiles('**/*.gradle*', '**/gradle.properties', '**/gradle-wrapper.properties', 'gradle/*.versions.toml', '**/versions.properties', 'buildSrc/**/Versions.kt', 'buildSrc/**/Dependencies.kt', '!.scan-history/**') }}
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/ci-verification-scope.sh
 
@@ -96,25 +98,39 @@ jobs:
         uses: gradle/actions/setup-gradle@v6.4.0
         with:
           gradle-version: "9.9.1"
-          cache-provider: basic
+          cache-provider: external
 
+      - name: Restore Gradle dependencies
+        id: dependencies
+        if: steps.scope.outputs.full != 'false' && steps.scope.outputs.cache_key != ''
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.scope.outputs.cache_key }}
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+
+      # 복원 액션 자체가 실패해도 검사를 실행한다. 실패 상태는 보존하고 캐시 저장은 막는다.
       - name: Run JVM unit tests
-        if: steps.scope.outputs.full != 'false'
+        id: jvm
+        if: "!cancelled() && steps.scope.outputs.full != 'false' && (success() || steps.dependencies.outcome == 'failure')"
         run: gradle testDebugUnitTest --console=plain
 
       - name: Assemble debug APK
-        if: steps.scope.outputs.full != 'false'
+        id: apk
+        if: "!cancelled() && steps.jvm.outcome == 'success'"
         run: gradle assembleDebug --console=plain
 
       - name: Compile instrumentation tests (assembleDebugAndroidTest)
-        if: steps.scope.outputs.full != 'false'
+        id: instrumentation
+        if: "!cancelled() && steps.apk.outcome == 'success'"
         run: gradle assembleDebugAndroidTest --console=plain
 
       # 오류가 있으면 실패해 병합을 막고, 경고·힌트는 막지 않는다(AGP 기본 abortOnError).
       # 이름을 바꾸면 ci-verification-scope.sh의 verified-merge 확인 목록도 함께 바꾼다.
       - name: Run Android Lint
         id: lint
-        if: steps.scope.outputs.full != 'false'
+        if: "!cancelled() && steps.instrumentation.outcome == 'success'"
         run: gradle :app:lintDebug --console=plain
 
       # 보고서는 공개 저장소에서 누구나 받을 수 있다. 올리기 전에 저장소의 민감정보 검사로 확인하고,
@@ -158,3 +174,16 @@ jobs:
             app/build/reports/lint-results-debug.xml
           if-no-files-found: error
           retention-days: 14
+
+      - name: Save Gradle dependencies
+        if: >-
+          success() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+          steps.scope.outputs.full == 'true' && steps.dependencies.outcome == 'success' &&
+          steps.dependencies.outputs.cache-hit != 'true' && steps.lint.outcome == 'success' &&
+          steps.lint_report.outputs.ready == 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          key: ${{ steps.scope.outputs.cache_key }}
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper

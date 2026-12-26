@@ -14,18 +14,23 @@
 #   WORKFLOW_PATH   이 워크플로 파일 경로(.github/workflows/android-ci.yml)
 #   TARGET_SHA      판정할 commit(기본 HEAD, 로컬 시나리오 검증용)
 #   GH_TOKEN        gh api 인증(CI에서는 github.token, 읽기 권한만 필요)
+#   GRADLE_CACHE_KEY  워크플로에서 계산한 복원·저장 공통 키
 set -uo pipefail
 
 target="${TARGET_SHA:-HEAD}"
 full=true
 mode=full
 notes=()
+cache_key=${GRADLE_CACHE_KEY:-}
+if [[ ! $cache_key =~ ^[A-Za-z0-9._-]+-[0-9a-f]{64}$ ]]; then
+  cache_key=''
+fi
 
 note() { notes+=("$1"); echo "[scope] $1"; }
 
 emit() {
   if [ -n "${GITHUB_OUTPUT:-}" ]; then
-    { echo "full=$full"; echo "mode=$mode"; } >> "$GITHUB_OUTPUT"
+    { echo "full=$full"; echo "mode=$mode"; echo "cache_key=$cache_key"; } >> "$GITHUB_OUTPUT"
   fi
   if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
     {
@@ -112,9 +117,14 @@ is_verified_merge() {
   note "검증된 PR CI run $run (job $check_id)"
 
   # PR CI는 캐시를 읽기만 한다. main 캐시가 없으면 전체 빌드로 다시 채운다.
-  [ "$(gh api "repos/$REPO/actions/caches?ref=refs/heads/$DEFAULT_BRANCH&key=setup-java-Linux-x64-gradle-" \
-        --jq '.total_count' 2>/dev/null)" -ge 1 ] 2>/dev/null \
-    || { note "main Gradle 캐시가 없거나 확인 실패 — 전체 빌드로 캐시 저장"; return 1; }
+  # API의 key 검색은 접두사도 허용하므로 응답에서 키와 브랜치를 다시 대조한다.
+  local match
+  if [ -z "$cache_key" ] || ! match=$(gh api "repos/$REPO/actions/caches?ref=refs/heads/$DEFAULT_BRANCH&key=$cache_key" \
+      --jq "any(.actions_caches[]; .ref == \"refs/heads/$DEFAULT_BRANCH\" and .key == \"$cache_key\")" 2>/dev/null) \
+      || [ "$match" != true ]; then
+    note "일치하는 main Gradle 캐시가 없거나 확인 실패 — 전체 빌드로 캐시 갱신"
+    return 1
+  fi
 
   return 0
 }
