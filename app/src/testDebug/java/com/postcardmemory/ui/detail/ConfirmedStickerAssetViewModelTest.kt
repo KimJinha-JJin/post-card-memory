@@ -390,4 +390,250 @@ class ConfirmedStickerAssetViewModelTest {
         await("테이프 미참조 파일 삭제") { !photoFile.exists() }
         assertFalse(photoFile.exists())
     }
+
+    @Test
+    fun confirmedMaskingTapePhoto_survivesHistoryOverflow_andDeletesAfterNextConfirmSave() {
+        val vm = open()
+        val photoFile = tapePhotoFile("confirmed_t1")
+        val photoUri = Uri.fromFile(photoFile)
+        vm.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "t1",
+                style = MaskingTapeStyle.PHOTO,
+                photoUri = photoUri,
+                offset = Offset(20f, 30f)
+            )
+        )
+        save(vm, ConfirmSaveState.Saved)
+        assertTrue(photoFile.exists())
+
+        // 확정 테이프 삭제 후 완료 저장 없이 51회 편집해 undo 스택에서 밀어낸다.
+        vm.recordMaskingTapeSnapshotForUndo()
+        vm.setPhotoMaskingTapes(emptyList())
+        vm.deleteMaskingTapePhotoIfUnreferenced(photoUri, emptyList())
+        repeat(MASKING_TAPE_HISTORY_LIMIT + 1) { index ->
+            vm.recordMaskingTapeSnapshotForUndo()
+            vm.setPhotoMaskingTapes(
+                listOf(
+                    MaskingTapeItem(
+                        id = "preset",
+                        style = MaskingTapeStyle.LAVENDER_DOT,
+                        offset = Offset(index.toFloat(), 0f)
+                    )
+                )
+            )
+        }
+        settleIo()
+        assertTrue(
+            "미확정 상태에서 이력이 밀려나도 확정 기준선이 마스킹테이프 사진 파일을 보호해야 한다",
+            photoFile.exists()
+        )
+
+        // 완료 저장이 성공해 확정 기준선이 옮겨진 뒤에만 파일이 정리된다.
+        save(vm, ConfirmSaveState.Saved)
+        await("확정 저장 후 탈락 마스킹테이프 사진 정리") { !photoFile.exists() }
+        assertFalse(photoFile.exists())
+    }
+
+    @Test
+    fun confirmedMaskingTapePhoto_survivesSaveFailure_andRevertToConfirmedState() {
+        val vm = open()
+        val origY = stickerOriginalFile("y_for_tape_fail")
+        val photoFile = tapePhotoFile("confirmed_fail")
+        val photoUri = Uri.fromFile(photoFile)
+        vm.setPhotoStickers(
+            listOf(
+                PhotoStickerItem(
+                    id = "y",
+                    originalUri = Uri.fromFile(origY),
+                    displayedUri = Uri.fromFile(origY)
+                )
+            )
+        )
+        vm.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "t1",
+                style = MaskingTapeStyle.PHOTO,
+                photoUri = photoUri,
+                offset = Offset(10f, 20f)
+            )
+        )
+        save(vm, ConfirmSaveState.Saved)
+
+        // 확정 테이프 삭제 + 이력 오버플로 후 완료 저장 실패를 유도한다.
+        vm.recordMaskingTapeSnapshotForUndo()
+        vm.setPhotoMaskingTapes(emptyList())
+        vm.deleteMaskingTapePhotoIfUnreferenced(photoUri, emptyList())
+        repeat(MASKING_TAPE_HISTORY_LIMIT + 1) { index ->
+            vm.recordMaskingTapeSnapshotForUndo()
+            vm.setPhotoMaskingTapes(
+                listOf(
+                    MaskingTapeItem(
+                        id = "other",
+                        style = MaskingTapeStyle.MINT_CHECK,
+                        offset = Offset(index.toFloat(), 1f)
+                    )
+                )
+            )
+        }
+        val missingCutout = Uri.fromFile(File(cache, "photo_stickers/missing_tape_fail.png"))
+        vm.setPhotoStickers(
+            listOf(
+                PhotoStickerItem(
+                    id = "y",
+                    originalUri = Uri.fromFile(origY),
+                    displayedUri = missingCutout,
+                    removedBgUri = missingCutout,
+                    isBackgroundRemoved = true
+                )
+            )
+        )
+        save(vm, ConfirmSaveState.Failed)
+        settleIo()
+
+        assertTrue("저장 실패 시 확정 마스킹테이프 사진 보존", photoFile.exists())
+
+        // 원래대로 복원 시 확정 테이프와 사진 파일이 모두 온전해야 한다.
+        vm.revertToConfirmedState()
+        settleIo()
+        assertEquals(listOf("t1"), vm.photoMaskingTapes.value.map { it.id })
+        assertTrue("원래대로 복원 후에도 확정 마스킹테이프 사진 보존", photoFile.exists())
+    }
+
+    @Test
+    fun reopenedWithDraftRemovingConfirmedMaskingTape_protectsFileUntilConfirmedSave_thenDeletesOrphan() {
+        val first = open()
+        val photoFile = tapePhotoFile("reopen_t1")
+        val photoUri = Uri.fromFile(photoFile)
+        first.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "t1",
+                style = MaskingTapeStyle.PHOTO,
+                photoUri = photoUri,
+                offset = Offset(12f, 18f)
+            )
+        )
+        save(first, ConfirmSaveState.Saved)
+
+        // 완료 저장 없이 삭제 후 초안만 저장하고 이탈
+        first.recordMaskingTapeSnapshotForUndo()
+        first.setPhotoMaskingTapes(emptyList())
+        first.deleteMaskingTapePhotoIfUnreferenced(photoUri, emptyList())
+        first.flushDraftNow()
+        await("초안 저장") { PostcardDraftStorage.loadDraft(context, 1) != null }
+
+        // 재진입: 초안(t1 없음)이 복원되고 이력이 비어 있어도 확정 기준선이 파일을 보호해야 한다.
+        val reopened = open()
+        assertTrue(reopened.photoMaskingTapes.value.isEmpty())
+        reopened.deleteMaskingTapePhotoIfUnreferenced(photoUri, emptyList())
+        var exitDone = false
+        exit.launch {
+            reopened.awaitPendingStyleSaves()
+            exitDone = true
+        }
+        await("이탈 정리 대기") { exitDone }
+        settleIo()
+        assertTrue("초안 재진입 이탈 정리에서도 확정 마스킹테이프 사진 보존", photoFile.exists())
+
+        // 재진입 세션에서 완료 저장하면 탈락한 이전 확정 파일이 고아로 남지 않고 정리된다.
+        save(reopened, ConfirmSaveState.Saved)
+        await("재진입 완료 저장 후 탈락 마스킹테이프 사진 정리") { !photoFile.exists() }
+        assertFalse(photoFile.exists())
+    }
+
+    @Test
+    fun revertToConfirmedState_cleansUpUnconfirmedMaskingTapePhoto_whileProtectingConfirmedPhoto() {
+        val vm = open()
+        val confirmedFile = tapePhotoFile("keep_confirmed")
+        val confirmedUri = Uri.fromFile(confirmedFile)
+        vm.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "t1",
+                style = MaskingTapeStyle.PHOTO,
+                photoUri = confirmedUri,
+                offset = Offset(10f, 10f)
+            )
+        )
+        save(vm, ConfirmSaveState.Saved)
+
+        val draftOnlyFile = tapePhotoFile("discard_unconfirmed")
+        val draftOnlyUri = Uri.fromFile(draftOnlyFile)
+        vm.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "t2",
+                style = MaskingTapeStyle.PHOTO,
+                photoUri = draftOnlyUri,
+                offset = Offset(40f, 50f)
+            )
+        )
+        vm.flushDraftNow()
+        await("미확정 초안 저장") { PostcardDraftStorage.loadDraft(context, 1) != null }
+
+        vm.revertToConfirmedState()
+        await("원래대로 복원 후 미확정 사진 파일 정리") {
+            PostcardDraftStorage.loadDraft(context, 1) == null && !draftOnlyFile.exists()
+        }
+        settleIo()
+
+        assertTrue("확정 사진 파일은 보존", confirmedFile.exists())
+        assertFalse("폐기된 미확정 사진 파일은 고아로 남지 않고 정리", draftOnlyFile.exists())
+    }
+
+    @Test
+    fun undoThenNewEditDroppingRedo_cleansUpUnconfirmedTapePhoto_whileProtectingConfirmedAndSharedPhoto() {
+        val vm = open()
+        val confirmedFile = tapePhotoFile("shared_confirmed")
+        val confirmedUri = Uri.fromFile(confirmedFile)
+        vm.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "t1",
+                style = MaskingTapeStyle.PHOTO,
+                photoUri = confirmedUri,
+                offset = Offset(10f, 10f)
+            )
+        )
+        save(vm, ConfirmSaveState.Saved)
+
+        // 1) 확정 테이프를 복제한 뒤 Undo → 새 편집으로 Redo 소멸: 원본이 공유 참조하므로 파일 생존
+        vm.duplicateMaskingTape("t1")
+        vm.undoMaskingTapeChange()
+        assertTrue(vm.canRedoMaskingTape.value)
+        vm.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "preset-1",
+                style = MaskingTapeStyle.MINT_CHECK,
+                offset = Offset(30f, 30f)
+            )
+        )
+        settleIo()
+        assertTrue("공유·확정 참조 중인 파일은 Redo 소멸 후에도 보존", confirmedFile.exists())
+
+        // 2) 미확정 새 사진 테이프를 붙였다가 Undo(Redo에만 남음) → 새 편집으로 Redo 소멸 시 고아 정리
+        val unconfirmedFile = tapePhotoFile("dropped_redo_t2")
+        val unconfirmedUri = Uri.fromFile(unconfirmedFile)
+        vm.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "t2",
+                style = MaskingTapeStyle.PHOTO,
+                photoUri = unconfirmedUri,
+                offset = Offset(60f, 60f)
+            )
+        )
+        vm.undoMaskingTapeChange()
+        assertTrue(vm.canRedoMaskingTape.value)
+        assertTrue("Redo 스택이 참조 중이라 아직 파일 보존", unconfirmedFile.exists())
+
+        vm.addPlacedMaskingTape(
+            MaskingTapeItem(
+                id = "preset-2",
+                style = MaskingTapeStyle.LAVENDER_DOT,
+                offset = Offset(80f, 80f)
+            )
+        )
+        await("Redo 소멸로 미참조된 미확정 사진 파일 정리") { !unconfirmedFile.exists() }
+        settleIo()
+
+        assertFalse("Redo 소멸 후 미참조 미확정 사진 파일 정리", unconfirmedFile.exists())
+        assertTrue("확정 사진 파일은 계속 보존", confirmedFile.exists())
+    }
 }

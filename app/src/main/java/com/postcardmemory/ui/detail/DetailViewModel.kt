@@ -605,10 +605,10 @@ class DetailViewModel @Inject constructor(
             val confirmedMaskingTapes = decorationFiles.read(DecorationStateFile.MASKING_TAPE, postcardId, ::deserializeMaskingTapeItem)
             val confirmedLabelStickers = decorationFiles.read(DecorationStateFile.LABEL_STICKER, postcardId, ::deserializeLabelStickerItem)
 
-            // 120일차: 화면에 스티커를 올리기 전에 확정 기준선부터 채운다. 그래야 화면에 보인
-            // 확정 스티커를 지울 때 정리 판정(isStickerFileStillReferenced)이 늘 그 확정
-            // 상태를 함께 본다.
+            // 120일차: 화면에 스티커·마스킹테이프를 올리기 전에 확정 기준선부터 채운다.
+            // 그래야 화면에 보인 확정 장식을 지울 때 정리 판정이 늘 그 확정 상태를 함께 본다.
             confirmedStickersBaseline = confirmedStickers
+            confirmedMaskingTapesBaseline = confirmedMaskingTapes
 
             withContext(Dispatchers.Main) {
                 _photoStickers.value = confirmedStickers
@@ -627,7 +627,6 @@ class DetailViewModel @Inject constructor(
             confirmedSealsBaseline = confirmedSeals
             confirmedDoodlesBaseline = confirmedDoodles
             confirmedTextStickersBaseline = confirmedTextStickers
-            confirmedMaskingTapesBaseline = confirmedMaskingTapes
             confirmedLabelStickersBaseline = confirmedLabelStickers
 
             val existingDraft =
@@ -678,6 +677,12 @@ class DetailViewModel @Inject constructor(
         // 확정 상태로 되돌리고 초안을 지우므로 디스크에 반영되지 않은 편집은 없다.
         draftPersistedGeneration.set(draftEditGeneration.get())
 
+        val discardedTapePhotoUris =
+            (
+                _photoMaskingTapes.value +
+                    maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
+                ).mapNotNull { it.photoUri }
+
         _photoStickers.value = confirmedStickersBaseline
         _selectedStickerId.value = null
         _photoSeals.value = confirmedSealsBaseline
@@ -695,6 +700,12 @@ class DetailViewModel @Inject constructor(
         clearDoodleHistory()
         clearMaskingTapeHistory()
 
+        // 초안 삭제가 끝난 뒤 폐기된 미확정 테이프 사진만 정리하도록 후보에 올린다.
+        // 확정 기준선이 여전히 참조하는 URI는 isMaskingTapePhotoStillReferenced가 보호한다.
+        maskingTapePhotoCleanupCandidates.addAll(
+            discardedTapePhotoUris.filterNot(::isMaskingTapePhotoStillReferenced)
+        )
+
         viewModelScope.launch(Dispatchers.IO) {
             draftSaveMutex.withLock {
                 latestPersistedDraftRevision =
@@ -703,6 +714,7 @@ class DetailViewModel @Inject constructor(
             }
 
             withContext(Dispatchers.Main) {
+                sweepMaskingTapePhotoCleanupCandidates()
                 _draftSaveStatus.value = DraftSaveStatus.Idle
             }
         }
@@ -981,6 +993,9 @@ class DetailViewModel @Inject constructor(
                         _photoStickers.value = committedStickers
                     }
 
+                    val previousConfirmedTapePhotoUris =
+                        confirmedMaskingTapesBaseline.mapNotNull { it.photoUri }
+
                     // 119일차: 방금 저장한 상태가 새 확정 상태다. "원래대로"가 이보다 오래된
                     // 상태(그 사이 정리된 누끼를 가리킬 수 있음)로 돌아가지 않게 기준선을 옮긴다.
                     confirmedStickersBaseline = _photoStickers.value
@@ -990,6 +1005,12 @@ class DetailViewModel @Inject constructor(
                     confirmedMaskingTapesBaseline = _photoMaskingTapes.value
                     confirmedLabelStickersBaseline = _labelStickers.value
                     draftPersistedGeneration.accumulateAndGet(confirmEditGeneration, ::maxOf)
+
+                    // 초안 삭제·확정 교체가 끝난 뒤 이번 저장에서 탈락한 이전 확정 테이프 사진을
+                    // 정리 후보에 올린다(새 확정 상태·이력에서 여전히 참조 중인 파일은 보호된다).
+                    maskingTapePhotoCleanupCandidates.addAll(
+                        previousConfirmedTapePhotoUris.filterNot(::isMaskingTapePhotoStillReferenced)
+                    )
 
                     // 초안 폴더로 옮겨 적은 캐시 누끼를 정리 후보로 넘긴다. 바로 아래 스티커
                     // 이력 정리의 sweep이 지금 상태·undo/redo 어디에서도 참조하지 않을 때만 지운다.
@@ -1374,15 +1395,15 @@ class DetailViewModel @Inject constructor(
 
     private fun isMaskingTapePhotoStillReferenced(
         uri: Uri
-    ): Boolean {
-        val allReachableTapes =
-            _photoMaskingTapes.value +
-                    maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
-
-        return allReachableTapes.any {
-            it.photoUri == uri
-        }
-    }
+    ): Boolean =
+        isStickerFileReferenced(
+            uri = uri,
+            currentStickers = _photoMaskingTapes.value,
+            confirmedBaseline = confirmedMaskingTapesBaseline,
+            historyStickers =
+                maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes },
+            fileUrisOf = { listOf(it.photoUri) }
+        )
 
     private fun sweepMaskingTapePhotoCleanupCandidates() {
         val stillPending =
@@ -1417,7 +1438,8 @@ class DetailViewModel @Inject constructor(
                         .deleteIfUnreferenced(
                             context = context,
                             deletedUri = uri,
-                            remainingTapes = _photoMaskingTapes.value
+                            remainingTapes =
+                                _photoMaskingTapes.value + confirmedMaskingTapesBaseline
                         )
                 }
             }
@@ -1441,8 +1463,9 @@ class DetailViewModel @Inject constructor(
         val reachableTapes =
             (
                 remainingTapes +
-                        maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
-                ).distinctBy { it.id }
+                    confirmedMaskingTapesBaseline +
+                    maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
+                ).distinctBy { it.id to it.photoUri }
 
         viewModelScope.launch(Dispatchers.IO) {
             MaskingTapePhotoStorage
@@ -1461,7 +1484,23 @@ class DetailViewModel @Inject constructor(
     }
 
     fun recordMaskingTapeSnapshotForUndo() {
-        if (maskingTapeHistory.record(currentMaskingTapeSnapshot())) {
+        val hadRedo = maskingTapeHistory.canRedo
+        val previousRetainedPhotoUris =
+            if (hadRedo) {
+                maskingTapeHistory.retainedSnapshots()
+                    .flatMap { it.maskingTapes }
+                    .mapNotNull { it.photoUri }
+            } else {
+                emptyList()
+            }
+        val droppedOldest =
+            maskingTapeHistory.record(currentMaskingTapeSnapshot())
+        if (hadRedo) {
+            maskingTapePhotoCleanupCandidates.addAll(
+                previousRetainedPhotoUris.filterNot(::isMaskingTapePhotoStillReferenced)
+            )
+        }
+        if (droppedOldest || hadRedo) {
             sweepMaskingTapePhotoCleanupCandidates()
         }
         updateMaskingTapeHistoryAvailability()
