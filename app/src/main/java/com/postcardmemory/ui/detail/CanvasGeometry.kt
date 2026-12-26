@@ -12,12 +12,98 @@ import com.postcardmemory.utils.sanitizedDoodlePoint
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal enum class StickerEditMode {
     Move,
     Scale,
     Rotate
+}
+
+internal data class PhotoStickerScaleHandleAnchor(
+    val startScale: Float,
+    val startCenter: Offset,
+    val startTouch: Offset,
+    val startDistance: Float
+)
+
+/**
+ * 사진 스티커 크기 조절 핸들(비회전 외곽 Box의 우하단 자식)의 드래그 시작 기준점을
+ * 캔버스 좌표계로 계산한다. 회전·반전은 형제 이미지의 graphicsLayer에만 걸리므로
+ * 핸들과 스티커 외곽 Box는 항상 비회전 캔버스 축을 공유한다.
+ */
+internal fun beginPhotoStickerScaleHandleGesture(
+    stickerOffset: Offset?,
+    stickerScale: Float,
+    baseStickerPx: Float,
+    postcardSize: IntSize,
+    handleTouchPx: Float,
+    startTouchInHandle: Offset
+): PhotoStickerScaleHandleAnchor? {
+    if (postcardSize == IntSize.Zero || baseStickerPx <= 0f) {
+        return null
+    }
+    val startSidePx = baseStickerPx * stickerScale
+    val startSize =
+        IntSize(
+            startSidePx.roundToInt(),
+            startSidePx.roundToInt()
+        )
+    val startOffset =
+        stickerOffset
+            ?: centeredStickerOffset(
+                postcardSize = postcardSize,
+                stickerSize = startSize
+            )
+    val startCenter =
+        startOffset +
+            Offset(
+                x = startSidePx / 2f,
+                y = startSidePx / 2f
+            )
+    val handleTopLeft =
+        Offset(
+            x = (startSidePx - handleTouchPx).coerceAtLeast(0f),
+            y = (startSidePx - handleTouchPx).coerceAtLeast(0f)
+        )
+    val startTouch =
+        startOffset +
+            handleTopLeft +
+            startTouchInHandle
+    val startDistance =
+        (startTouch - startCenter)
+            .getDistance()
+            .coerceAtLeast(1f)
+    return PhotoStickerScaleHandleAnchor(
+        startScale = stickerScale,
+        startCenter = startCenter,
+        startTouch = startTouch,
+        startDistance = startDistance
+    )
+}
+
+internal fun computePhotoStickerScaleHandleDrag(
+    anchor: PhotoStickerScaleHandleAnchor,
+    accumulatedDrag: Offset,
+    baseStickerPx: Float
+): Pair<Float, Offset> {
+    val currentTouch = anchor.startTouch + accumulatedDrag
+    val currentDistance =
+        (currentTouch - anchor.startCenter)
+            .getDistance()
+            .coerceAtLeast(1f)
+    val newScale =
+        (anchor.startScale * currentDistance / anchor.startDistance)
+            .coerceIn(0.5f, 2.5f)
+    val newSidePx = baseStickerPx * newScale
+    val newOffset =
+        anchor.startCenter -
+            Offset(
+                x = newSidePx / 2f,
+                y = newSidePx / 2f
+            )
+    return newScale to newOffset
 }
 
 internal fun clampStickerOffset(

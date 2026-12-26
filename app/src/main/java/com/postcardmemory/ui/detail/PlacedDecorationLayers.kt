@@ -31,6 +31,8 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -836,29 +838,28 @@ private fun BoxScope.PhotoStickerScaleHandle(
     onRecordUndo: () -> Unit,
     onUpdateStickers: (List<PhotoStickerItem>) -> Unit
 ) {
+    val handleCoordinatesRef = remember { java.util.concurrent.atomic.AtomicReference<LayoutCoordinates?>(null) }
+
     Box(
         modifier = Modifier
             .align(Alignment.BottomEnd)
             .size(stickerScaleHandleTouchSize)
+            .onGloballyPositioned { handleCoordinatesRef.set(it) }
             .then(
-                if (isStickerTab) {
+                if (latestControlsEnabled() && isStickerTab) {
                     Modifier.pointerInput(
                         stickerId,
                         postcardPreviewSize,
                         stickerScaleHandleTouchPx
                     ) {
-                        var scaleGestureActive = false
-                        var gestureStartScale = 1f
-                        var gestureStartCenter = Offset.Zero
-                        var gestureStartTouch = Offset.Zero
-                        var gestureStartDistance = 1f
+                        var scaleGestureAnchor: PhotoStickerScaleHandleAnchor? = null
+                        var gestureStartRootTouch: Offset? = null
                         var accumulatedDrag = Offset.Zero
 
                         detectDragGestures(
                             onDragStart = { startTouch ->
-                                scaleGestureActive = latestControlsEnabled()
                                 val currentSticker =
-                                    if (scaleGestureActive) {
+                                    if (latestControlsEnabled()) {
                                         latestPhotoStickers().find {
                                             it.id == stickerId
                                         }
@@ -866,72 +867,52 @@ private fun BoxScope.PhotoStickerScaleHandle(
                                         null
                                     }
 
-                                if (currentSticker == null) {
-                                    scaleGestureActive = false
+                                val anchor =
+                                    currentSticker?.let { sticker ->
+                                        beginPhotoStickerScaleHandleGesture(
+                                            stickerOffset = sticker.offset,
+                                            stickerScale = sticker.scale,
+                                            baseStickerPx = baseStickerPx,
+                                            postcardSize = postcardPreviewSize,
+                                            handleTouchPx = stickerScaleHandleTouchPx,
+                                            startTouchInHandle = startTouch
+                                        )
+                                    }
+
+                                if (anchor == null) {
+                                    scaleGestureAnchor = null
+                                    gestureStartRootTouch = null
                                 } else {
                                     onSelectSticker(stickerId)
                                     onRecordUndo()
-
-                                    gestureStartScale =
-                                        currentSticker.scale
-                                    val startSidePx =
-                                        baseStickerPx *
-                                            gestureStartScale
-                                    val startSize =
-                                        IntSize(
-                                            startSidePx.roundToInt(),
-                                            startSidePx.roundToInt()
-                                        )
-                                    val startOffset =
-                                        currentSticker.offset
-                                            ?: centeredStickerOffset(
-                                                postcardSize = postcardPreviewSize,
-                                                stickerSize = startSize
-                                            )
-                                    gestureStartCenter =
-                                        startOffset +
-                                            Offset(
-                                                x = startSidePx / 2f,
-                                                y = startSidePx / 2f
-                                            )
-
-                                    val handleTopLeft =
-                                        Offset(
-                                            x = (
-                                                startSidePx -
-                                                    stickerScaleHandleTouchPx
-                                                ).coerceAtLeast(0f),
-                                            y = (
-                                                startSidePx -
-                                                    stickerScaleHandleTouchPx
-                                                ).coerceAtLeast(0f)
-                                        )
-                                    gestureStartTouch =
-                                        handleTopLeft + startTouch
-                                    gestureStartDistance =
-                                        (gestureStartTouch - gestureStartCenter)
-                                            .getDistance()
-                                            .coerceAtLeast(1f)
+                                    scaleGestureAnchor = anchor
+                                    gestureStartRootTouch =
+                                        handleCoordinatesRef.get()
+                                            ?.takeIf { it.isAttached }
+                                            ?.localToRoot(startTouch)
                                     accumulatedDrag = Offset.Zero
                                 }
                             },
                             onDrag = { change, dragAmount ->
-                                if (scaleGestureActive) {
+                                val anchor = scaleGestureAnchor
+                                if (anchor != null) {
                                     change.consume()
-                                    accumulatedDrag += dragAmount
+                                    val startRoot = gestureStartRootTouch
+                                    val coords = handleCoordinatesRef.get()?.takeIf { it.isAttached }
+                                    val dragDelta =
+                                        if (startRoot != null && coords != null) {
+                                            coords.localToRoot(change.position) - startRoot
+                                        } else {
+                                            accumulatedDrag += dragAmount
+                                            accumulatedDrag
+                                        }
 
-                                    val currentTouch =
-                                        gestureStartTouch + accumulatedDrag
-                                    val currentDistance =
-                                        (currentTouch - gestureStartCenter)
-                                            .getDistance()
-                                            .coerceAtLeast(1f)
-                                    val newScale =
-                                        (
-                                            gestureStartScale *
-                                                currentDistance /
-                                                gestureStartDistance
-                                            ).coerceIn(0.5f, 2.5f)
+                                    val (newScale, newOffset) =
+                                        computePhotoStickerScaleHandleDrag(
+                                            anchor = anchor,
+                                            accumulatedDrag = dragDelta,
+                                            baseStickerPx = baseStickerPx
+                                        )
                                     val newSidePx =
                                         baseStickerPx * newScale
                                     val newSize =
@@ -939,12 +920,6 @@ private fun BoxScope.PhotoStickerScaleHandle(
                                             newSidePx.roundToInt(),
                                             newSidePx.roundToInt()
                                         )
-                                    val newOffset =
-                                        gestureStartCenter -
-                                            Offset(
-                                                x = newSidePx / 2f,
-                                                y = newSidePx / 2f
-                                            )
 
                                     onUpdateStickers(
                                         latestPhotoStickers().map {
@@ -965,8 +940,14 @@ private fun BoxScope.PhotoStickerScaleHandle(
                                     )
                                 }
                             },
-                            onDragEnd = { scaleGestureActive = false },
-                            onDragCancel = { scaleGestureActive = false }
+                            onDragEnd = {
+                                scaleGestureAnchor = null
+                                gestureStartRootTouch = null
+                            },
+                            onDragCancel = {
+                                scaleGestureAnchor = null
+                                gestureStartRootTouch = null
+                            }
                         )
                     }
                 } else {
