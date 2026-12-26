@@ -12,6 +12,7 @@ import com.postcardmemory.utils.TextLabelStickerStashStorage
 import com.postcardmemory.utils.imageFileExtensionForMimeType
 import com.postcardmemory.utils.isDecodableStashImage
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 
 internal class StashWriteOutcome(
     val saved: Boolean,
@@ -103,6 +104,8 @@ internal class StickerStashOperations(
                     postcardId = postcardId,
                     sourceFile = stashed.originalFile
                 )
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (_: Exception) {
                 null
             } ?: return null

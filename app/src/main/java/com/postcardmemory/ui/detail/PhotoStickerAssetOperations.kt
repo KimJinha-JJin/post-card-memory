@@ -6,6 +6,7 @@ import android.util.Log
 import androidx.compose.ui.geometry.Offset
 import com.postcardmemory.utils.PhotoStickerImageStorage
 import java.io.File
+import kotlinx.coroutines.CancellationException
 
 private const val ASSET_OPS_TAG = "DetailViewModel"
 
@@ -72,6 +73,8 @@ internal class PhotoStickerAssetOperations(
                 postcardId = postcardId,
                 sourceFile = captureFile
             )
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (_: Exception) {
             null
         } finally {
@@ -90,6 +93,8 @@ internal class PhotoStickerAssetOperations(
                 postcardId = postcardId,
                 sourceUri = sourceUri
             )
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (_: Exception) {
             null
         }

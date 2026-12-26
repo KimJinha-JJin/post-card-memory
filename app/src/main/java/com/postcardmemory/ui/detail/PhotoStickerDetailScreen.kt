@@ -197,6 +197,9 @@ fun PhotoStickerPickerPanel(
             cameraCapture.launch(captureUri)
         }.onFailure {
             pendingCameraCapturePath = null
+            if (captureFile.exists()) {
+                captureFile.delete()
+            }
 
             Toast.makeText(
                 context,

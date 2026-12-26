@@ -42,15 +42,19 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -2695,6 +2699,8 @@ class DetailViewModel @Inject constructor(
                             colors
                         )
                     }
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: Exception) {
                 _photoColorExtractionState.value =
                     PhotoColorExtractionState.Error(
@@ -2985,6 +2991,44 @@ class DetailViewModel @Inject constructor(
         }
     }
 
+    private fun currentReachablePhotoStickers(): List<PhotoStickerItem> =
+        (
+            _photoStickers.value +
+                confirmedStickersBaseline +
+                stickerUndoStack.flatMap { it.stickers } +
+                stickerRedoStack.flatMap { it.stickers }
+            ).distinctBy { it.id to it.originalUri }
+
+    /**
+     * 사진 스티커 가져오기 IO가 조준/편집 상태로 소유권이 넘어가기 전에 취소됐을 때
+     * 방금 복사한 엽서 소유 원본·임시 캐시 누끼만 기존 안전 삭제 경로로 정리한다.
+     * 이미 현재·확정 기준선·Undo/Redo 중 어디서든 참조 중인 파일은 삭제하지 않는다.
+     */
+    private suspend fun cleanupUnattachedStickerImport(
+        originalUri: Uri?,
+        cutoutUri: Uri?
+    ) {
+        val reachable = currentReachablePhotoStickers()
+        val unreferencedOriginal =
+            originalUri?.takeUnless(::isStickerFileStillReferenced)
+        val unreferencedCutout =
+            cutoutUri?.takeUnless(::isStickerFileStillReferenced)
+
+        withContext(NonCancellable + Dispatchers.IO) {
+            if (unreferencedOriginal != null) {
+                PhotoStickerImageStorage.deleteOriginalIfUnreferenced(
+                    context = context,
+                    deletedUri = unreferencedOriginal,
+                    remainingStickers = reachable
+                )
+            }
+            if (unreferencedCutout != null) {
+                uriToLocalStickerFile(unreferencedCutout)
+                    ?.let(::deleteStickerCacheFile)
+            }
+        }
+    }
+
     /**
      * 87일차: 촬영한 스티커 원본을 앱 저장소로 복사만 하고, 스티커는 만들지 않는다.
      * 복사가 끝나면 [onImported]로 원본 URI를 넘겨 조준(핀셋 붙이기)을 시작한다 —
@@ -2995,18 +3039,44 @@ class DetailViewModel @Inject constructor(
         captureFile: File,
         onImported: (Uri) -> Unit
     ) {
-        viewModelScope.launch {
-            val originalUri =
-                withContext(Dispatchers.IO) {
-                    stickerAssetOps.copyCameraOriginal(postcardId, captureFile)
-                }
+        if (!viewModelScope.isActive) {
+            if (captureFile.exists()) {
+                captureFile.delete()
+            }
+            return
+        }
 
-            if (originalUri != null) {
-                onImported(originalUri)
-            } else {
-                _textScaleSaveErrors.trySend(
-                    "스티커 사진을 저장하지 못했어."
-                )
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var copiedOriginalUri: Uri? = null
+            var handedOff = false
+            try {
+                val originalUri =
+                    withContext(Dispatchers.IO) {
+                        stickerAssetOps.copyCameraOriginal(postcardId, captureFile)
+                            .also { copiedOriginalUri = it }
+                    }
+
+                currentCoroutineContext().ensureActive()
+
+                if (originalUri != null) {
+                    handedOff = true
+                    onImported(originalUri)
+                } else {
+                    _textScaleSaveErrors.trySend(
+                        "스티커 사진을 저장하지 못했어."
+                    )
+                }
+            } finally {
+                if (!handedOff && copiedOriginalUri != null) {
+                    cleanupUnattachedStickerImport(copiedOriginalUri, null)
+                }
+                if (captureFile.exists()) {
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        if (captureFile.exists()) {
+                            captureFile.delete()
+                        }
+                    }
+                }
             }
         }
     }
@@ -3025,18 +3095,34 @@ class DetailViewModel @Inject constructor(
         sourceUri: Uri,
         onImported: (Uri) -> Unit
     ) {
-        viewModelScope.launch {
-            val originalUri =
-                withContext(Dispatchers.IO) {
-                    stickerAssetOps.copyGalleryOriginal(postcardId, sourceUri)
-                }
+        if (!viewModelScope.isActive) {
+            return
+        }
 
-            if (originalUri != null) {
-                onImported(originalUri)
-            } else {
-                _textScaleSaveErrors.trySend(
-                    "스티커 사진을 저장하지 못했어."
-                )
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var copiedOriginalUri: Uri? = null
+            var handedOff = false
+            try {
+                val originalUri =
+                    withContext(Dispatchers.IO) {
+                        stickerAssetOps.copyGalleryOriginal(postcardId, sourceUri)
+                            .also { copiedOriginalUri = it }
+                    }
+
+                currentCoroutineContext().ensureActive()
+
+                if (originalUri != null) {
+                    handedOff = true
+                    onImported(originalUri)
+                } else {
+                    _textScaleSaveErrors.trySend(
+                        "스티커 사진을 저장하지 못했어."
+                    )
+                }
+            } finally {
+                if (!handedOff && copiedOriginalUri != null) {
+                    cleanupUnattachedStickerImport(copiedOriginalUri, null)
+                }
             }
         }
     }
@@ -3151,22 +3237,42 @@ class DetailViewModel @Inject constructor(
         stashed: StashedPhotoSticker,
         onImported: (originalUri: Uri, cutoutUri: Uri?, cutoutSilhouette: List<Offset>?) -> Unit
     ) {
-        viewModelScope.launch {
-            val imported =
-                withContext(Dispatchers.IO) {
-                    stickerStashOps.importStashedPhoto(
-                        postcardId = postcardId,
-                        stashed = stashed,
-                        remainingStickers = _photoStickers.value
+        if (!viewModelScope.isActive) {
+            return
+        }
+
+        val reachableAtStart = currentReachablePhotoStickers()
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var copiedImported: ImportedStashedPhoto? = null
+            var handedOff = false
+            try {
+                val imported =
+                    withContext(Dispatchers.IO) {
+                        stickerStashOps.importStashedPhoto(
+                            postcardId = postcardId,
+                            stashed = stashed,
+                            remainingStickers = reachableAtStart
+                        ).also { copiedImported = it }
+                    }
+
+                currentCoroutineContext().ensureActive()
+
+                if (imported != null) {
+                    handedOff = true
+                    onImported(imported.originalUri, imported.cutoutUri, imported.cutoutSilhouette)
+                } else {
+                    _stickerStashMessages.trySend(
+                        "스티커 통에서 꺼내지 못했어."
                     )
                 }
-
-            if (imported != null) {
-                onImported(imported.originalUri, imported.cutoutUri, imported.cutoutSilhouette)
-            } else {
-                _stickerStashMessages.trySend(
-                    "스티커 통에서 꺼내지 못했어."
-                )
+            } finally {
+                val unattached = copiedImported
+                if (!handedOff && unattached != null) {
+                    cleanupUnattachedStickerImport(
+                        originalUri = unattached.originalUri,
+                        cutoutUri = unattached.cutoutUri
+                    )
+                }
             }
         }
     }
