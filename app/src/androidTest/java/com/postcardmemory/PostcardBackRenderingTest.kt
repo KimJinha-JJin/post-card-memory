@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -82,21 +81,18 @@ class PostcardBackRenderingTest {
             for (scale in listOf(320f / 360f, 2048f / 360f)) {
                 CompositionLocalProvider(LocalDensity provides Density(scale, 1f)) {
                     val measurer = rememberTextMeasurer()
-                    remember(measurer) {
-                        for ((text, height, maximum, ratio) in listOf(
-                            FitCase("오늘의 나에게 남기는 따뜻한 편지. ".repeat(30).take(500), 140, 15f, 22f / 15f),
-                            FitCase("한마디 더 남겨 봐. ".repeat(8).take(60), 44, 13f, 17f / 13f)
-                        )) {
-                            val widthPx = (312 * scale).toInt()
-                            val heightPx = (height * scale).toInt()
-                            val size = fittingBackTextSize(measurer, text, widthPx, heightPx, maximum, ratio)
-                            val layout = measurer.measure(AnnotatedString(text),
-                                style = TextStyle(fontSize = size.sp, lineHeight = (size * ratio).sp),
-                                constraints = Constraints(maxWidth = widthPx))
-                            assertTrue(layout.size.height <= heightPx)
-                            assertFalse(layout.didOverflowWidth)
-                        }
-                        true
+                    for ((text, height, maximum, ratio) in listOf(
+                        FitCase("오늘의 나에게 남기는 따뜻한 편지. ".repeat(30).take(500), 140, 15f, 22f / 15f),
+                        FitCase("한마디 더 남겨 봐. ".repeat(8).take(60), 44, 13f, 17f / 13f)
+                    )) {
+                        val widthPx = (312 * scale).toInt()
+                        val heightPx = (height * scale).toInt()
+                        val size = fittingBackTextSize(measurer, text, widthPx, heightPx, maximum, ratio)
+                        val layout = measurer.measure(AnnotatedString(text),
+                            style = TextStyle(fontSize = size.sp, lineHeight = (size * ratio).sp),
+                            constraints = Constraints(maxWidth = widthPx))
+                        assertTrue(layout.size.height <= heightPx)
+                        assertFalse(layout.didOverflowWidth)
                     }
                 }
             }
