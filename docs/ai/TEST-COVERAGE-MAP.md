@@ -1,5 +1,29 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 173일차 추가 — 잠재적 결함 4종 안정성 개선 (2026-12-26, 제코)
+
+- 최종 `@Test` 집계: 총 JVM **1,839건**(기준 1,816건 대비 **+23건 추가, 삭제 0건, 구조 단언 1건 갱신**).
+  - `src/test`: 1,549→**1,554건**, 178개 테스트 파일 + 1개 도우미(`StructureTestSource.kt`) = 179파일.
+  - `src/testDebug`: 267→**285건**, 38개 테스트 파일 + 2개 도우미 = 40파일.
+  - `src/androidTest`: **21건/8파일** 무변경·**미실행**(`:app:assembleDebugAndroidTest --offline` 컴파일만 확인).
+  - Room schema **20**, 편집 초안 **v5** 유지.
+- 실행 결과(로컬):
+  - 전체 JVM XML: **1,839/1,839 통과, 217 suites**, 실패·오류·건너뜀 0.
+  - `:app:lintDebug --offline`: 오류 **0건** · 경고 **123건** · 힌트 **19건**(합계 142건, 신규 지적 0건).
+  - `:app:assembleDebug --offline` 및 `:app:assembleDebugAndroidTest --offline` 성공.
+- **작업 A 회귀·구조 보호 (+6건, 수정 전 ViewModel 5/5 실패 Red → 수정 후 통과 Green):**
+  - `ui/detail/ConfirmedStickerAssetViewModelTest` (6→**11건**, `src/testDebug`, 실제 `DetailViewModel` + 임시 폴더): 확정 마스킹테이프 사진의 51회 이력 오버플로 보호 및 다음 완료 저장 정리, 저장 실패·원래대로 복원 시 보호, 초안 재진입 이탈 sweep 보호 및 재진입 완료 저장 시 탈락 파일 정리, 원래대로 복원 시 미확정 파일 정리 및 확정 파일 보호, Undo→새 편집 Redo 소멸 시 미확정 파일 정리 및 확정·공유 파일 보호.
+  - `ui/detail/ConfirmedStickerAssetProtectionTest` (5→**6건**, `src/test`): `isMaskingTapePhotoStillReferenced`·`deleteMaskingTapePhotoIfUnreferenced`·`awaitMaskingTapePhotoCleanupSweep` 기준선 포함 및 로드·저장 순서 구조 가드 추가.
+  - `ui/detail/DecorationEditHistoryWiringStructureTest` (건수 동일, `src/test`): `recordMaskingTapeSnapshotForUndo`가 상한 밀려남 또는 Redo 소멸일 때만 sweep하도록 구조 단언 갱신.
+- **작업 B 회귀 보호 (+5건, 수정 전 5/5 실패 Red → 수정 후 통과 Green):**
+  - `ui/detail/DetailViewModelAssetOperationsTest` (6→**11건**, `src/testDebug`, 실제 `DetailViewModel` + Robolectric PAUSED Looper + 임시 폴더): `extractBackgroundColorsFromPhoto` 취소 시 `Error` 비오염, 카메라 가져오기 IO 전·복사 완료 후 Main 복귀 직전·반영 이후 취소 6단계 소유권 경계 및 임시 캡처 파일 정리, 갤러리·스티커 통 가져오기 Main 복귀 직전 취소 시 미부착 사본·캐시 누끼 회수 및 사용자·통·기존 참조 파일 보존, `copyCameraOriginal`·`copyGalleryOriginal`·`importStashedPhoto` 직접 `CancellationException` 재전파.
+- **작업 C 회귀 보호 (+4건, 수정 전 핵심 3건 실패 Red → 수정 후 4/4 통과 Green):**
+  - `ui/detail/DetailScreenCanvasGestureRegressionTest` (4→**8건**, `src/testDebug`, Robolectric 실제 `DetailScreen`): `controlsEnabled=false`(저장 중)에서 장식 5종·낙서 입력 차단 및 종료 후 재개, 앞↔뒤 뒤집기 애니메이션 중 앞면 스티커 조작 차단, 글자·라벨 스티커 2손가락 회전/확대 시 위치(`offset`) 팬 억제 및 라벨 고정 크기 유지, 도장 가장자리 밖 드래그 강제 취소 시 최소 가시 영역 보정.
+- **작업 D 회귀·단위 보호 (+8건, 수정 전 Composable 드래그 3/4 실패 Red → 수정 후 8/8 통과 Green):**
+  - 신규 `ui/detail/PhotoStickerScaleHandleRegressionTest` (**4건**, `src/testDebug`, Robolectric 실제 `PlacedPhotoStickersLayer`): 중앙 배치 바깥 드래그 이론 배율(`88/68`) 일치 및 중심 유지, 특이점 좌표 비폭발, 회전 45°·좌우 반전 스티커 연속 확대·축소 중심 무드리프트, `IntSize.Zero` 무시.
+  - 신규 `ui/detail/PhotoStickerScaleHandleMathTest` (**4건**, `src/test`): `beginPhotoStickerScaleHandleGesture`·`computePhotoStickerScaleHandleDrag` 순수 계산 검증(중앙 배치, 특이점, 0.5..2.5 클램프·연속 조절, 0 크기 가드).
+- **보호 밖(자동 검증 한계):** 실기기 감각 QA 4/4 통과(`SM-S936N`)로 손끝 조작감을 별도 확인했고, 실기기 instrumentation 21건 실행, TalkBack, 큰 글꼴 실기기, 실제 카메라 앱 촬영 중단·취소, 비활성 `StickerEditMode.Scale`/`Rotate` UI 실기기 조작은 미검증 상태로 유지한다.
+
 ## 173일차 추가 — Android Lint 오류 정상화와 CI 편입 (2026-12-26, 피코)
 
 - 테스트 수·파일 수·보호 범위 무변경: JVM **1,816건/215 suites** 전부 통과(로컬), instrumentation 21건/8파일 미실행(컴파일만).

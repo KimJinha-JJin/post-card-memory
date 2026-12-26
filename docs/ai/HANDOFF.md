@@ -1,4 +1,61 @@
-# HANDOFF — 2026-12-26 173일차 추가 작업 패코 · CI 캐시 정비
+# HANDOFF — 2026-12-26 173일차 추가 작업 제코 · 잠재적 결함 4종 정밀 조사 및 안정성 개선
+
+- **상태:** 수동 표준 모드, 브랜치 `fix/day173-editor-stability`(기준 main `c1357a4`, PR #85·#86·#87 병합 완료). 게이트 A(A-확장 + Redo 소멸 정리, B-표준 + 6단계 취소 정리, C-권장, D-수정)·게이트 B(실기기 설치·선행 검증·사용자 감각 QA 4/4 통과)·게이트 C(문서 갱신·4개 독립 커밋·push·PR·CI 캐시 재사용 검증) 승인 완료. 최종 PR 번호·SHA·CI 결과·신규 캐시 적중 여부는 완료보고에 남기며, 게이트 D 승인 전 main 병합과 브랜치 정리는 실행하지 않는다.
+- **데이터·형식·보호 자료:** Room schema **20**, 편집 초안 **v5**, 확정 파일·공유·내보내기 형식 무변경. 기존 사용자 데이터 삭제·초기화·일괄 변환 없음. 미추적 보호 자료 **320개** 무변경(최종 수정 시각 2026-12-22 21:56:19 이전, `.kotlin/errors` 3건 포함 변경 0건; 표준 V1 Ordinal/소문자 해시 `97e53710f843d007c99e598dc189d7f11b6721655dc51b47e04d57a5728adec9`, STOP 0 PowerShell/대문자 해시 `223f950afc4e82f48991fcde2c34a1ae95d72225b47d754038693087087dc376`로 산출 방식 차이 해소). 백업 브랜치 `backup/current-working-app-2026-07-02`(`c1c4fce`) 보존.
+
+## 이번에 수정한 내용 (작업 A~D 독립 4커밋)
+
+- **작업 A — 마스킹테이프 사진 참조 보호 및 고아 파일 방지 (`DetailViewModel.kt`):**
+  - `loadStickerSealStateAndAutoRestoreDraft`에서 `confirmedMaskingTapesBaseline` 대입을 Main 상태 노출 전으로 이동.
+  - `isMaskingTapePhotoStillReferenced`, `awaitMaskingTapePhotoCleanupSweep`, `deleteMaskingTapePhotoIfUnreferenced` 3곳에 `confirmedMaskingTapesBaseline` 참조 보호 추가(`isStickerFileReferenced` 재사용, `.distinctBy { it.id to it.photoUri }`).
+  - `saveEditsAndClearDraft` 성공 시 기준선 교체 직전 탈락한 이전 확정 URI 정리, `revertToConfirmedState`에서 `draftSaveMutex` 초안 삭제 완료 후 폐기된 미확정 URI 정리, `recordMaskingTapeSnapshotForUndo`에서 Redo 소멸 시 미참조 미확정 URI 정리(기존 `DecorationEditHistory` 구조 유지).
+- **작업 B — `CancellationException` 처리 및 6단계 취소 자원 정리 (`DetailViewModel.kt`, `PhotoStickerAssetOperations.kt`, `StickerStashOperations.kt`, `PhotoStickerDetailScreen.kt`):**
+  - `extractBackgroundColorsFromPhoto`에 `CancellationException` 재전파 추가(취소 시 `Error("Job was cancelled")` 오염 제거).
+  - `copyCameraOriginal`, `copyGalleryOriginal`, `importStashedPhoto` 3곳 방어적 `CancellationException` 재전파 추가.
+  - 호출자 3곳(`importCameraPhotoStickerOriginal`, `importGalleryPhotoStickerOriginal`, `importStashedPhotoSticker`)에 `isActive` 선검사·`CoroutineStart.UNDISPATCHED`·소유권 이전 플래그(`handedOff`)·`ensureActive()`·`finally` 안전 정리(`cleanupUnattachedStickerImport`, `NonCancellable + Dispatchers.IO`, `deleteOriginalIfUnreferenced`·`deleteStickerCacheFile` 경유) 적용으로 IO 시작 전~반영 직전 취소 시 미부착 사본·캐시·임시 캡처 파일 정리 및 반영 후·참조 중 파일 보호.
+  - `PhotoStickerDetailScreen.launchStickerCameraCapture` `onFailure` 시 임시 `captureFile` 정리 추가.
+- **작업 C — 장식 5종 및 낙서 입력 보호 (`PlacedDecorationLayers.kt`, `DetailScreen.kt`):**
+  - 붙인 장식 5종(사진·글자·라벨 스티커, 마스킹테이프 `TapePlacedSelectionLayer`, 도장)과 `DoodleCanvasLayer` 입력 가드에 `controlsEnabled` 연결(저장·공유·내보내기·삭제·배경제거·800ms 앞뒤 뒤집기 중 입력 차단 및 진행 중 제스처 즉시 취소).
+  - 글자·라벨 스티커 2손가락 팬(`pan`) 억제 및 글자·라벨·테이프 `postcardPreviewSize == IntSize.Zero` 가드 추가.
+  - `PlacedSealsLayer`에 `!sealStampSession.isAiming && !sealStampSession.isStamping` 자체 가드 및 `awaitPointerEventScope` `try/finally` 최소 가시 영역 보정 추가.
+  - 의도적 UX 차이 6종(라벨 고정 크기, 테이프 분리 입력층·1손가락·순환 선택, 스티커 3종 통합 탭·집중, 라벨의 낙서 위 z-order, 도장 확장 히트·자유 이동 후 보정·들림 없음, 스티커 탭 이탈 시 선택 해제) 모두 보존.
+- **작업 D — 사진 스티커 크기 조절 핸들 좌표계 수정 (`CanvasGeometry.kt`, `PlacedDecorationLayers.kt`):**
+  - `beginPhotoStickerScaleHandleGesture`·`computePhotoStickerScaleHandleDrag` 순수 계산 함수로 분리해 `startOffset +` 누락과 `IntSize.Zero` 가드 누락 해결.
+  - 실제 Composable 드래그 검증 중 발견한 2차 원인(핸들 이동으로 인한 로컬 `dragAmount` 상쇄)도 `onGloballyPositioned` + `LayoutCoordinates.localToRoot` 기준 변위로 함께 보정. 비활성 `StickerEditMode.Scale`/`Rotate` UI는 활성화하지 않음.
+
+## 검증 결과 (독립 상태 구분)
+
+- **로컬 자동 검증 (실행 · 통과):**
+  - 전체 JVM 단위 테스트(`:app:testDebugUnitTest --offline`): **1,839/1,839 통과, 217 suites**, 실패·오류·건너뜀 0(기준 1,816 대비 **+23건 추가, 삭제 0건, 구조 단언 1건 갱신**; 작업 A~D 신규 회귀 테스트 모두 수정 전 실패 Red → 수정 후 통과 Green 입증). 상세는 [테스트 보호지도](TEST-COVERAGE-MAP.md) 맨 위 절 참고.
+  - Debug APK 빌드(`:app:assembleDebug --offline`): `app-debug.apk` **58,759,918 B**, SHA-256 `DAA892AF087B1EDAB88BC26876E59E25A702D781E1BE8D691509A0226D5380AF`.
+  - Instrumentation APK 컴파일(`:app:assembleDebugAndroidTest --offline`): `src/androidTest` **21건/8파일** 컴파일 성공(**실기기 미실행**).
+  - Android Lint(`:app:lintDebug --offline`): 오류 **0건** · 경고 **123건** · 힌트 **19건**(합계 142건, 신규 경고·힌트 0건).
+  - 민감정보 검사 통과, `git diff --check` 종료 0, 보호 자료 320개 전후 해시 일치.
+- **실기기 설치 및 데이터 무결성 (`SM-S936N`, 실행 · 통과):**
+  - 승인된 `adb install -r` 1회 성공(`Performing Streamed Install / Success`).
+  - 설치 전후 서명 `[afe08f30]`, `versionCode=1`/`versionName=1.0`, `firstInstallTime=2026-10-05 14:19:35` 유지(`lastUpdateTime=2026-12-26 15:40:32`).
+  - 설치 전후 `postcard_database`(`87fb3edb...`), `-shm`(`0c6fa92b...`), `-wal`(`4f33ef63...`) 3파일 해시 및 `files/` 262파일 결합 SHA-256(`062a3350...`) 바이트 일치.
+  - ADB 선행 검증 전후 시험용 엽서 ID 60 외 기존 사용자 엽서 파일 결합 SHA-256(`2de85bcb...`) 일치.
+- **ADB 실기기 선행 검증 (`SM-S936N`, 시험용 엽서 `2026-12-25` ID 60 전용, 실행 · 통과):**
+  - 갤러리 기존 엽서 목록(2026년 12월 8장 등) 정상 표시, 스티커·테이프·도장·낙서 탭 전환 정상.
+  - 작업 B: 배경 `사진에서 색 추출` 실행 80ms 뒤 뒤로가기·재진입 시 취소 오류 문구 미발생.
+  - 작업 C: 낙서 `형광펜` 선택 후 `뒷면으로 뒤집기` 100ms 시점 앞면 드래그 차단(`0개` 유지) → 앞면 복귀 후 정상 드래그 `1개` 입력.
+  - 저장·재실행: `꾸미기 완료 저장`(`doodle_states/60.txt` `327 B`) → `am force-stop` 강제 종료·재실행·재진입 시 `1개` 보존 → `전체 지우기` + 저장으로 `0개(0 B)` 원복.
+  - `logcat` 앱 크래시·`DetailViewModel` 오류 0건.
+- **사용자 감각 QA (`SM-S936N`, 실행 · 4/4 통과):** 기존 엽서 사진·장식 표시 / 글자·라벨 2손가락 조작 / 마스킹테이프 및 기존 장식 손맛 / 뒤집기·저장 중 입력 차단 및 조작 재개 모두 정상, 특이사항 없음.
+- **GitHub Actions CI & 신규 캐시 검증:** 이 문서 작성 시점에는 미실행. PR 생성 후 필수 `build-and-test` 결과와 패코 PR #87 신규 캐시 실제 재사용 내역을 완료보고에 별도 기록한다.
+
+## 상태별 분류 및 후속 후보
+
+- **수정 완료:** 마스킹테이프 확정 기준선 보호·로드 순서·완료 저장/원래대로/Redo 소멸 고아 방지, 배경 색 추출 `CancellationException` 삼킴, 스티커 가져오기 3곳 방어적 재전파·6단계 취소 자원 정리·카메라 실행 실패 임시 파일 정리, 장식 5종·낙서 `controlsEnabled` 차단, 글자·라벨 2손가락 팬 억제, 글자·라벨·테이프 `IntSize.Zero` 가드, 도장 조준/찍기 중 차단·취소 시 최소 가시 보정, 사진 스티커 크기 핸들 `startOffset`·`IntSize.Zero`·`LayoutCoordinates.localToRoot` 보정.
+- **정상 동작으로 확인:** 장식 5종 간 의도적 UX 차이 6종(라벨 고정 크기, 테이프 분리 입력층·1손가락·순환 선택, 스티커 3종 통합 탭, 라벨 z-order, 도장 확장 히트·자유 이동 후 보정·들림 없음, 스티커 탭 이탈 시 선택 해제).
+- **제품 정책 판단 필요 (미변경):** C-4 스티커·도장 탭에서 빈 공간 드래그 시 배경 사진 이동/확대 허용 여부(`PostcardPhotoGesture.kt`), 비활성 `StickerEditMode.Scale`/`Rotate` 및 핸들 2종의 향후 제거 또는 재연결 여부.
+- **추가 연구 필요:** 기존 엽서에 이미 누적됐을 수 있는 폴더 내부 고아 파일의 읽기 전용 진단 범위 확장(`OrphanFileDiagnostics`), 업무지시서 008(사진 조정 저장 데이터 무결성 시나리오 A~E).
+- **실제 환경 미검증:** 실기기 instrumentation 21건 실행(컴파일만 확인), TalkBack, 큰 글꼴 실기기, 실제 카메라 앱 촬영 중단·취소, 비활성 `StickerEditMode.Scale`/`Rotate` UI 실기기 조작.
+
+---
+
+# 앞선 작업 — 2026-12-26 173일차 추가 작업 패코 · CI 캐시 정비
 
 - **현재 기록 시점** — #85와 #86이 병합된 main `7f9e05b`에서 `fix/day173-ci-cache` 작업. 게이트 A~D 일괄 승인, 실기기 설치 생략. 아래 피코의 병합 대기 문구는 당시 기록이야. 이번 PR 번호와 병합 SHA, 실제 캐시 저장 여부는 최종 보고와 Actions에서 확인해.
 - **#86 마감** — [PR 1차](https://github.com/KimJinha-JJin/post-card-memory/actions/runs/51892905550/attempts/1)는 Maven Central에서 Robolectric `nativeruntime-dist-compat-1.0.20.jar`를 받던 중 HTTP 429로 실패했어. [2차](https://github.com/KimJinha-JJin/post-card-memory/actions/runs/51892905550/attempts/2)는 10분 30초, [main](https://github.com/KimJinha-JJin/post-card-memory/actions/runs/51895221642)은 9분 45초에 전체 검증을 통과했어. 두 XML 모두 오류 0·경고 133·힌트 19건이야. 로컬 0·123·19건과 경고 10건 차이의 원인은 미확인이야.
