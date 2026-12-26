@@ -310,6 +310,7 @@ internal fun BoxScope.PlacedPhotoStickersLayer(
                     }
                     .then(
                         if (
+                            controlsEnabled &&
                             isStickerTab &&
                             !stickerWorkspaceBusy &&
                             (focusedPlacedStickerId == null || focusedPlacedStickerId == sticker.id)
@@ -682,7 +683,7 @@ private fun BoxScope.PhotoStickerRotateHandle(
             .offset(y = (-22).dp)
             .size(stickerScaleHandleTouchSize)
             .then(
-                if (isStickerTab) {
+                if (latestControlsEnabled() && isStickerTab) {
                     Modifier.pointerInput(
                         stickerId,
                         postcardPreviewSize,
@@ -998,6 +999,7 @@ internal fun BoxScope.PlacedSealsLayer(
     postcardPreviewSize: IntSize,
     capturedAtMillis: Long,
     isSealTab: Boolean,
+    controlsEnabled: Boolean,
     sealStampSession: SealStampSession,
     dieLineCache: DieLineCache,
     onSealSizeChanged: (String, IntSize) -> Unit,
@@ -1008,6 +1010,7 @@ internal fun BoxScope.PlacedSealsLayer(
     val latestPhotoSeals by rememberUpdatedState(photoSeals)
     val latestSelectedSealId by rememberUpdatedState(selectedSealId)
     val latestSealSizes by rememberUpdatedState(sealSizes)
+    val latestOnUpdateSeals by rememberUpdatedState(onUpdateSeals)
 
     photoSeals.forEach { seal ->
         val isSealSelected =
@@ -1065,13 +1068,55 @@ internal fun BoxScope.PlacedSealsLayer(
                     alpha = sealMarkAlpha
                 }
                 .then(
-                    if (isSealTab) {
+                    if (
+                        controlsEnabled &&
+                        isSealTab &&
+                        !sealStampSession.isAiming &&
+                        !sealStampSession.isStamping
+                    ) {
                         Modifier.pointerInput(
                             seal.id,
                             postcardPreviewSize
                         ) {
                             var sealGestureSnapshotPending = true
                             var activeSealPointerCount = 0
+
+                            fun correctSealVisibilityIfNeeded() {
+                                val currentSeal =
+                                    latestPhotoSeals.find {
+                                        it.id == seal.id
+                                    }
+                                val currentSealSize =
+                                    latestSealSizes[seal.id]
+
+                                if (
+                                    currentSeal?.offset != null &&
+                                    currentSealSize != null &&
+                                    postcardPreviewSize != IntSize.Zero
+                                ) {
+                                    val correctedOffset =
+                                        correctSealOffsetForMinimumVisibility(
+                                            offset = currentSeal.offset,
+                                            sealSize = currentSealSize,
+                                            rotationDegrees = currentSeal.rotationDegrees,
+                                            postcardSize = postcardPreviewSize,
+                                            minimumVisibleEdgePx =
+                                                SEAL_MIN_VISIBLE_EDGE.toPx()
+                                        )
+
+                                    if (correctedOffset != currentSeal.offset) {
+                                        latestOnUpdateSeals(
+                                            latestPhotoSeals.map {
+                                                if (it.id == seal.id) {
+                                                    it.copy(offset = correctedOffset)
+                                                } else {
+                                                    it
+                                                }
+                                            }
+                                        )
+                                    }
+                                }
+                            }
 
                             coroutineScope {
                                 launch(start = CoroutineStart.UNDISPATCHED) {
@@ -1083,61 +1128,37 @@ internal fun BoxScope.PlacedSealsLayer(
                                     }
                                 }
                                 launch(start = CoroutineStart.UNDISPATCHED) {
-                                    awaitPointerEventScope {
-                                        while (true) {
-                                            val event =
-                                                awaitPointerEvent(
-                                                    PointerEventPass.Initial
-                                                )
-                                            val pressedCount =
-                                                event.changes.count {
-                                                    it.pressed
-                                                }
-
-                                            // 마지막 손가락이 방금 떨어진 순간(제스처 종료) —
-                                            // 최소 가시 영역을 벗어났다면 가장 가까운 안전
-                                            // 위치로만 즉시 보정한다(새 Undo 스냅샷 없음).
-                                            if (
-                                                activeSealPointerCount > 0 &&
-                                                pressedCount == 0
-                                            ) {
-                                                val currentSeal =
-                                                    latestPhotoSeals.find {
-                                                        it.id == seal.id
+                                    try {
+                                        awaitPointerEventScope {
+                                            while (true) {
+                                                val event =
+                                                    awaitPointerEvent(
+                                                        PointerEventPass.Initial
+                                                    )
+                                                val pressedCount =
+                                                    event.changes.count {
+                                                        it.pressed
                                                     }
-                                                val currentSealSize =
-                                                    latestSealSizes[seal.id]
 
+                                                // 마지막 손가락이 방금 떨어진 순간(제스처 종료) —
+                                                // 최소 가시 영역을 벗어났다면 가장 가까운 안전
+                                                // 위치로만 즉시 보정한다(새 Undo 스냅샷 없음).
                                                 if (
-                                                    currentSeal?.offset != null &&
-                                                    currentSealSize != null &&
-                                                    postcardPreviewSize != IntSize.Zero
+                                                    activeSealPointerCount > 0 &&
+                                                    pressedCount == 0
                                                 ) {
-                                                    val correctedOffset =
-                                                        correctSealOffsetForMinimumVisibility(
-                                                            offset = currentSeal.offset,
-                                                            sealSize = currentSealSize,
-                                                            rotationDegrees = currentSeal.rotationDegrees,
-                                                            postcardSize = postcardPreviewSize,
-                                                            minimumVisibleEdgePx =
-                                                                SEAL_MIN_VISIBLE_EDGE.toPx()
-                                                        )
-
-                                                    if (correctedOffset != currentSeal.offset) {
-                                                        onUpdateSeals(
-                                                            latestPhotoSeals.map {
-                                                                if (it.id == seal.id) {
-                                                                    it.copy(offset = correctedOffset)
-                                                                } else {
-                                                                    it
-                                                                }
-                                                            }
-                                                        )
-                                                    }
+                                                    correctSealVisibilityIfNeeded()
                                                 }
-                                            }
 
-                                            activeSealPointerCount = pressedCount
+                                                activeSealPointerCount = pressedCount
+                                            }
+                                        }
+                                    } finally {
+                                        // 드래그 중 저장·탭 전환·뒤집기·조준 시작 등으로 제스처가
+                                        // 강제 취소돼도 최소 가시 영역 바깥에 남지 않도록 보정한다.
+                                        if (activeSealPointerCount > 0) {
+                                            activeSealPointerCount = 0
+                                            correctSealVisibilityIfNeeded()
                                         }
                                     }
                                 }
@@ -1280,6 +1301,7 @@ internal fun BoxScope.PlacedTextStickersLayer(
     stickerSubTabIndex: Int,
     stickerWorkspaceBusy: Boolean,
     focusedPlacedStickerId: String?,
+    controlsEnabled: Boolean,
     dieLineCache: DieLineCache,
     onTextStickerSizeChanged: (String, IntSize) -> Unit,
     onSelectTextSticker: (String?) -> Unit,
@@ -1336,6 +1358,7 @@ internal fun BoxScope.PlacedTextStickersLayer(
                 }
                 .then(
                     if (
+                        controlsEnabled &&
                         isStickerTab &&
                         !stickerWorkspaceBusy &&
                         (focusedPlacedStickerId == null || focusedPlacedStickerId == textSticker.id)
@@ -1346,6 +1369,7 @@ internal fun BoxScope.PlacedTextStickersLayer(
                             textStickerLift
                         ) {
                             var textStickerGestureSnapshotPending = true
+                            var activeTextPointerCount = 0
 
                             coroutineScope {
                                 launch(start = CoroutineStart.UNDISPATCHED) {
@@ -1372,6 +1396,20 @@ internal fun BoxScope.PlacedTextStickersLayer(
                                     }
                                 }
                                 launch(start = CoroutineStart.UNDISPATCHED) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event =
+                                                awaitPointerEvent(
+                                                    PointerEventPass.Initial
+                                                )
+                                            activeTextPointerCount =
+                                                event.changes.count {
+                                                    it.pressed
+                                                }
+                                        }
+                                    }
+                                }
+                                launch(start = CoroutineStart.UNDISPATCHED) {
                                     detectTapGestures(
                                         onTap = {
                                             onSelectTextSticker(
@@ -1386,6 +1424,10 @@ internal fun BoxScope.PlacedTextStickersLayer(
                                 }
                                 launch(start = CoroutineStart.UNDISPATCHED) {
                                     detectTransformGestures { _, pan, zoom, rotationChange ->
+                                        if (postcardPreviewSize == IntSize.Zero) {
+                                            return@detectTransformGestures
+                                        }
+
                                         val currentTextSticker =
                                             latestTextStickers.find {
                                                 it.id == textSticker.id
@@ -1396,24 +1438,10 @@ internal fun BoxScope.PlacedTextStickersLayer(
                                             textStickerGestureSnapshotPending = false
                                         }
 
-                                        val currentSize =
-                                            latestTextStickerSizes[textSticker.id]
-                                                ?: IntSize.Zero
-
-                                        val oldOffset =
-                                            currentTextSticker.offset
-                                                ?: centeredStickerOffset(
-                                                    postcardSize = postcardPreviewSize,
-                                                    stickerSize = currentSize
-                                                )
-
-                                        val parentDelta =
-                                            localStickerDeltaToParent(
-                                                localDelta = pan,
-                                                rotationDegrees = currentTextSticker.rotationDegrees,
-                                                flipHorizontal = false,
-                                                flipVertical = false
-                                            )
+                                        // 두 손가락 이상일 때는 중심점 이동(pan)을 적용하지 않는다
+                                        // (사진 스티커·도장 제스처와 동일 패턴).
+                                        val isMultiTouch =
+                                            activeTextPointerCount >= 2
 
                                         val newScale =
                                             (currentTextSticker.scale * zoom)
@@ -1426,11 +1454,34 @@ internal fun BoxScope.PlacedTextStickersLayer(
                                             )
 
                                         val newOffset =
-                                            clampStickerOffset(
-                                                offset = oldOffset + parentDelta,
-                                                postcardSize = postcardPreviewSize,
-                                                stickerSize = currentSize
-                                            )
+                                            if (isMultiTouch) {
+                                                currentTextSticker.offset
+                                            } else {
+                                                val currentSize =
+                                                    latestTextStickerSizes[textSticker.id]
+                                                        ?: IntSize.Zero
+
+                                                val oldOffset =
+                                                    currentTextSticker.offset
+                                                        ?: centeredStickerOffset(
+                                                            postcardSize = postcardPreviewSize,
+                                                            stickerSize = currentSize
+                                                        )
+
+                                                val parentDelta =
+                                                    localStickerDeltaToParent(
+                                                        localDelta = pan,
+                                                        rotationDegrees = currentTextSticker.rotationDegrees,
+                                                        flipHorizontal = false,
+                                                        flipVertical = false
+                                                    )
+
+                                                clampStickerOffset(
+                                                    offset = oldOffset + parentDelta,
+                                                    postcardSize = postcardPreviewSize,
+                                                    stickerSize = currentSize
+                                                )
+                                            }
 
                                         onSelectTextSticker(textSticker.id)
                                         onUpdateTextStickers(
@@ -1488,6 +1539,7 @@ internal fun BoxScope.PlacedLabelStickersLayer(
     stickerSubTabIndex: Int,
     stickerWorkspaceBusy: Boolean,
     focusedPlacedStickerId: String?,
+    controlsEnabled: Boolean,
     dieLineCache: DieLineCache,
     onLabelStickerSizeChanged: (String, IntSize) -> Unit,
     onSelectLabelSticker: (String?) -> Unit,
@@ -1548,6 +1600,7 @@ internal fun BoxScope.PlacedLabelStickersLayer(
                 }
                 .then(
                     if (
+                        controlsEnabled &&
                         isStickerTab &&
                         !stickerWorkspaceBusy &&
                         (focusedPlacedStickerId == null || focusedPlacedStickerId == labelSticker.id)
@@ -1558,6 +1611,7 @@ internal fun BoxScope.PlacedLabelStickersLayer(
                             labelStickerLift
                         ) {
                             var labelStickerGestureSnapshotPending = true
+                            var activeLabelPointerCount = 0
 
                             coroutineScope {
                                 launch(start = CoroutineStart.UNDISPATCHED) {
@@ -1584,6 +1638,20 @@ internal fun BoxScope.PlacedLabelStickersLayer(
                                     }
                                 }
                                 launch(start = CoroutineStart.UNDISPATCHED) {
+                                    awaitPointerEventScope {
+                                        while (true) {
+                                            val event =
+                                                awaitPointerEvent(
+                                                    PointerEventPass.Initial
+                                                )
+                                            activeLabelPointerCount =
+                                                event.changes.count {
+                                                    it.pressed
+                                                }
+                                        }
+                                    }
+                                }
+                                launch(start = CoroutineStart.UNDISPATCHED) {
                                     detectTapGestures(
                                         onTap = {
                                             onSelectLabelSticker(
@@ -1601,6 +1669,10 @@ internal fun BoxScope.PlacedLabelStickersLayer(
                                     // 맞춰 기계가 뽑아 주는 고정 크기의 물건이라
                                     // 사용자가 크기를 바꾸는 조작 자체를 두지 않는다.
                                     detectTransformGestures { _, pan, _, rotationChange ->
+                                        if (postcardPreviewSize == IntSize.Zero) {
+                                            return@detectTransformGestures
+                                        }
+
                                         val currentLabelSticker =
                                             latestLabelStickers.find {
                                                 it.id == labelSticker.id
@@ -1611,24 +1683,10 @@ internal fun BoxScope.PlacedLabelStickersLayer(
                                             labelStickerGestureSnapshotPending = false
                                         }
 
-                                        val currentSize =
-                                            latestLabelStickerSizes[labelSticker.id]
-                                                ?: IntSize.Zero
-
-                                        val oldOffset =
-                                            currentLabelSticker.offset
-                                                ?: centeredStickerOffset(
-                                                    postcardSize = postcardPreviewSize,
-                                                    stickerSize = currentSize
-                                                )
-
-                                        val parentDelta =
-                                            localStickerDeltaToParent(
-                                                localDelta = pan,
-                                                rotationDegrees = currentLabelSticker.rotationDegrees,
-                                                flipHorizontal = false,
-                                                flipVertical = false
-                                            )
+                                        // 두 손가락 이상일 때는 중심점 이동(pan)을 적용하지 않고
+                                        // 제자리 회전만 적용한다.
+                                        val isMultiTouch =
+                                            activeLabelPointerCount >= 2
 
                                         val newRotation =
                                             normalizeStickerRotation(
@@ -1637,11 +1695,34 @@ internal fun BoxScope.PlacedLabelStickersLayer(
                                             )
 
                                         val newOffset =
-                                            clampStickerOffset(
-                                                offset = oldOffset + parentDelta,
-                                                postcardSize = postcardPreviewSize,
-                                                stickerSize = currentSize
-                                            )
+                                            if (isMultiTouch) {
+                                                currentLabelSticker.offset
+                                            } else {
+                                                val currentSize =
+                                                    latestLabelStickerSizes[labelSticker.id]
+                                                        ?: IntSize.Zero
+
+                                                val oldOffset =
+                                                    currentLabelSticker.offset
+                                                        ?: centeredStickerOffset(
+                                                            postcardSize = postcardPreviewSize,
+                                                            stickerSize = currentSize
+                                                        )
+
+                                                val parentDelta =
+                                                    localStickerDeltaToParent(
+                                                        localDelta = pan,
+                                                        rotationDegrees = currentLabelSticker.rotationDegrees,
+                                                        flipHorizontal = false,
+                                                        flipVertical = false
+                                                    )
+
+                                                clampStickerOffset(
+                                                    offset = oldOffset + parentDelta,
+                                                    postcardSize = postcardPreviewSize,
+                                                    stickerSize = currentSize
+                                                )
+                                            }
 
                                         onSelectLabelSticker(labelSticker.id)
                                         onUpdateLabelStickers(

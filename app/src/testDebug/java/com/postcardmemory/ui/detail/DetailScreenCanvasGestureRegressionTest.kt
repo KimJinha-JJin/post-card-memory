@@ -210,4 +210,198 @@ class DetailScreenCanvasGestureRegressionTest : DetailScreenIntegrationHarness()
         repeat(60) { tick(20) }
         assertTrue(shows("뒷면으로 뒤집기"))
     }
+
+    private fun twoFingerTransform(
+        startA: Offset,
+        startB: Offset,
+        midA: Offset,
+        midB: Offset,
+        endA: Offset,
+        endB: Offset
+    ) {
+        val down2 = MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        val up2 = MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT)
+        gesture(
+            MotionEvent.ACTION_DOWN to listOf(startA),
+            down2 to listOf(startA, startB),
+            MotionEvent.ACTION_MOVE to listOf(midA, midB),
+            MotionEvent.ACTION_MOVE to listOf(endA, endB),
+            up2 to listOf(endA, endB),
+            MotionEvent.ACTION_UP to listOf(endA)
+        )
+    }
+
+    @Test
+    fun controlsDisabled_blocksPlacedDecorationsAndDoodleInput_andResumesWhenEnabled() = screen(580) {
+        val file = File(files, "guard_sticker.png")
+        Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(0xFFCC7744.toInt())
+            file.outputStream().use { compress(Bitmap.CompressFormat.PNG, 100, it) }
+            recycle()
+        }
+        val uri = Uri.fromFile(file)
+        val photoInitial = Offset(80f, 80f)
+        val textInitial = Offset(90f, 90f)
+        val labelInitial = Offset(80f, 150f)
+        val tapeInitial = Offset(50f, 90f)
+        val sealInitial = Offset(90f, 90f)
+
+        vm.setPhotoStickers(
+            listOf(PhotoStickerItem(id = "p-guard", originalUri = uri, displayedUri = uri, offset = photoInitial))
+        )
+        vm.setPhotoMaskingTapes(
+            listOf(MaskingTapeItem(id = "t-guard", style = MaskingTapeStyle.MINT_CHECK, offset = tapeInitial))
+        )
+        vm.setPhotoSeals(
+            listOf(PostcardSealItem(id = "s-guard", type = SealType.CIRCLE_POSTMARK, offset = sealInitial))
+        )
+
+        // 저장 중(controlsEnabled = false) 상태에서 사진 스티커 드래그 차단
+        openTab("스티커")
+        force("_confirmSaveState", ConfirmSaveState.Saving)
+        drag(Offset(130f, 130f), Offset(40f, 30f))
+        assertEquals("저장 중 사진 스티커 이동 차단", photoInitial, vm.photoStickers.value.single().offset)
+
+        // 글자·라벨 스티커도 저장 중 이동 차단
+        vm.setPhotoStickers(emptyList())
+        vm.setTextStickers(listOf(TextStickerItem(id = "txt-guard", text = "가드테스트", offset = textInitial)))
+        vm.setLabelStickers(listOf(LabelStickerItem(id = "lbl-guard", text = "LABEL", offset = labelInitial)))
+        repeat(6) { tick() }
+        drag(Offset(125f, 105f), Offset(40f, 30f))
+        drag(Offset(125f, 165f), Offset(40f, 30f))
+        assertEquals("저장 중 글자 스티커 이동 차단", textInitial, vm.textStickers.value.single().offset)
+        assertEquals("저장 중 라벨 스티커 이동 차단", labelInitial, vm.labelStickers.value.single().offset)
+
+        // 테이프 탭 저장 중 이동 차단
+        force("_confirmSaveState", ConfirmSaveState.Idle)
+        openTab("테이프")
+        force("_confirmSaveState", ConfirmSaveState.Saving)
+        drag(Offset(110f, 110f), Offset(40f, 30f))
+        assertEquals("저장 중 마스킹테이프 이동 차단", tapeInitial, vm.photoMaskingTapes.value.single().offset)
+
+        // 도장 탭 저장 중 이동 차단
+        force("_confirmSaveState", ConfirmSaveState.Idle)
+        openTab("도장")
+        force("_confirmSaveState", ConfirmSaveState.Saving)
+        drag(Offset(130f, 130f), Offset(40f, 30f))
+        assertEquals("저장 중 도장 이동 차단", sealInitial, vm.photoSeals.value.single().offset)
+
+        // 낙서 탭: 형광펜을 집은 뒤 저장 중이 되면 그리기가 차단되고, 저장이 끝나면 정상 재개
+        force("_confirmSaveState", ConfirmSaveState.Idle)
+        openTab("낙서")
+        click("형광펜")
+        repeat(8) { tick() }
+        force("_confirmSaveState", ConfirmSaveState.Saving)
+        drag(Offset(80f, 100f), Offset(100f, 40f))
+        assertTrue("저장 중 낙서 입력 차단", vm.doodleStrokes.value.isEmpty())
+
+        force("_confirmSaveState", ConfirmSaveState.Idle)
+        drag(Offset(80f, 100f), Offset(100f, 40f))
+        assertEquals("저장 종료 후 낙서 입력 정상 재개", 1, vm.doodleStrokes.value.size)
+    }
+
+    @Test
+    fun flipAnimationInProgress_blocksFrontStickerDrag() = screen(600) {
+        val initialOffset = Offset(80f, 90f)
+        vm.setTextStickers(
+            listOf(TextStickerItem(id = "txt-flip", text = "뒤집기차단", offset = initialOffset))
+        )
+        openTab("스티커")
+
+        // 앞→뒤 800ms 뒤집기 애니메이션 시작 직후(160ms 경과) 앞면 스티커를 끌어도 움직이면 안 된다.
+        click("뒷면으로 뒤집기")
+        repeat(4) { tick(16) }
+        drag(Offset(120f, 105f), Offset(50f, 35f))
+        assertEquals(
+            "뒤집기 애니메이션 중 앞면 스티커 조작 차단",
+            initialOffset,
+            vm.textStickers.value.single().offset
+        )
+    }
+
+    @Test
+    fun textAndLabelStickers_twoFingerTransform_suppressesPan_andLabelKeepsFixedScale() = screen(620) {
+        val textInitial = Offset(70f, 70f)
+        val labelInitial = Offset(70f, 160f)
+        vm.setTextStickers(
+            listOf(
+                TextStickerItem(
+                    id = "txt-multi",
+                    text = "회전테스트",
+                    offset = textInitial,
+                    scale = 1.5f,
+                    rotationDegrees = 0f
+                )
+            )
+        )
+        vm.setLabelStickers(
+            listOf(
+                LabelStickerItem(
+                    id = "lbl-multi",
+                    text = "LABEL-ROT",
+                    offset = labelInitial,
+                    scale = 1f,
+                    rotationDegrees = 0f
+                )
+            )
+        )
+        openTab("스티커")
+
+        // 글자 스티커 위에서 두 손가락이 회전+확대하면서 무게중심도 (+30, +20) 이동
+        val textCenter = Offset(130f, 95f)
+        twoFingerTransform(
+            startA = textCenter + Offset(-22f, 0f),
+            startB = textCenter + Offset(22f, 0f),
+            midA = textCenter + Offset(-10f, -20f) + Offset(15f, 10f),
+            midB = textCenter + Offset(10f, 20f) + Offset(15f, 10f),
+            endA = textCenter + Offset(0f, -35f) + Offset(30f, 20f),
+            endB = textCenter + Offset(0f, 35f) + Offset(30f, 20f)
+        )
+        val updatedText = vm.textStickers.value.single()
+        assertNotEquals("글자 스티커 두 손가락 회전 반영", 0f, updatedText.rotationDegrees)
+        assertEquals("글자 스티커 두 손가락 조작 중 위치 밀림 금지", textInitial, updatedText.offset)
+
+        // 라벨 스티커 위에서 두 손가락이 회전+벌리기하면서 무게중심도 (+30, +20) 이동
+        val labelCenter = Offset(125f, 178f)
+        twoFingerTransform(
+            startA = labelCenter + Offset(-22f, 0f),
+            startB = labelCenter + Offset(22f, 0f),
+            midA = labelCenter + Offset(-12f, -18f) + Offset(15f, 10f),
+            midB = labelCenter + Offset(12f, 18f) + Offset(15f, 10f),
+            endA = labelCenter + Offset(0f, -32f) + Offset(30f, 20f),
+            endB = labelCenter + Offset(0f, 32f) + Offset(30f, 20f)
+        )
+        val updatedLabel = vm.labelStickers.value.single()
+        assertNotEquals("라벨 스티커 두 손가락 회전 반영", 0f, updatedLabel.rotationDegrees)
+        assertEquals("라벨 스티커 고정 크기 유지", 1f, updatedLabel.scale, 0.0001f)
+        assertEquals("라벨 스티커 두 손가락 조작 중 위치 밀림 금지", labelInitial, updatedLabel.offset)
+    }
+
+    @Test
+    fun placedSeal_dragCancelledOutsideBounds_correctsToMinimumVisibility() = screen(640) {
+        val sealInitial = Offset(100f, 100f)
+        vm.setPhotoSeals(
+            listOf(PostcardSealItem(id = "s-cancel", type = SealType.CIRCLE_POSTMARK, offset = sealInitial))
+        )
+        openTab("도장")
+
+        // 도장을 엽서 바깥으로 끌어낸 뒤 손을 떼지 않은 상태에서 입력을 차단(제스처 강제 취소)한다.
+        val from = Offset(145f, 145f)
+        val farOut = Offset(420f, 420f)
+        gesture(
+            MotionEvent.ACTION_DOWN to listOf(from),
+            MotionEvent.ACTION_MOVE to listOf(from + Offset(100f, 100f)),
+            MotionEvent.ACTION_MOVE to listOf(farOut)
+        )
+        val draggedOut = vm.photoSeals.value.single().offset!!
+        assertTrue("드래그 중에는 자유롭게 가장자리 밖으로 이동: $draggedOut", draggedOut.x > 260f)
+
+        // 손을 떼지 않은 상태에서 저장 진입으로 pointerInput이 취소되면 최소 가시 영역으로 보정돼야 한다.
+        force("_confirmSaveState", ConfirmSaveState.Saving)
+        val corrected = vm.photoSeals.value.single().offset!!
+        assertTrue(
+            "취소된 도장 드래그도 최소 가시 영역 안으로 보정돼야 한다: before=$draggedOut after=$corrected",
+            corrected.x < draggedOut.x - 10f && corrected.y < draggedOut.y - 10f
+        )
+    }
 }
