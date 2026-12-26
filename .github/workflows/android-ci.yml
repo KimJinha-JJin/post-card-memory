@@ -109,3 +109,52 @@ jobs:
       - name: Compile instrumentation tests (assembleDebugAndroidTest)
         if: steps.scope.outputs.full != 'false'
         run: gradle assembleDebugAndroidTest --console=plain
+
+      # 오류가 있으면 실패해 병합을 막고, 경고·힌트는 막지 않는다(AGP 기본 abortOnError).
+      # 이름을 바꾸면 ci-verification-scope.sh의 verified-merge 확인 목록도 함께 바꾼다.
+      - name: Run Android Lint
+        id: lint
+        if: steps.scope.outputs.full != 'false'
+        run: gradle :app:lintDebug --console=plain
+
+      # 보고서는 공개 저장소에서 누구나 받을 수 있다. 올리기 전에 저장소의 민감정보 검사로 확인하고,
+      # 감지되면 업로드하지 않고 실패한다. Lint가 실패해도 원인을 볼 수 있게 실행한다.
+      - name: Check Lint report before upload
+        id: lint_report
+        if: ${{ !cancelled() && (steps.lint.outcome == 'success' || steps.lint.outcome == 'failure') }}
+        env:
+          LINT_OUTCOME: ${{ steps.lint.outcome }}
+        run: |
+          html=app/build/reports/lint-results-debug.html
+          xml=app/build/reports/lint-results-debug.xml
+          if [ ! -s "$html" ] || [ ! -s "$xml" ]; then
+            echo "Lint 보고서가 만들어지지 않음(Lint 결과: $LINT_OUTCOME)"
+            [ "$LINT_OUTCOME" = failure ]
+            exit
+          fi
+          count() { grep -cE "^ +severity=\"$1\"" "$xml" || true; }
+          {
+            echo "### Android Lint: $LINT_OUTCOME"
+            echo "- 오류 $(count '(Error|Fatal)') · 경고 $(count Warning) · 힌트 $(count Hint)"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          scanner="$PWD/.github/scripts/sensitive-info-scan.sh"
+          box=$(mktemp -d)
+          cp "$html" "$xml" "$box/"
+          cd "$box"
+          git init -q
+          git config user.name "lint-report-check"
+          git config user.email "noreply@github.com"
+          git add lint-results-debug.html lint-results-debug.xml
+          bash "$scanner" --staged
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Lint report
+        if: ${{ !cancelled() && steps.lint_report.outputs.ready == 'true' }}
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: lint-report
+          path: |
+            app/build/reports/lint-results-debug.html
+            app/build/reports/lint-results-debug.xml
+          if-no-files-found: error
+          retention-days: 14

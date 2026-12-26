@@ -100,9 +100,10 @@ is_verified_merge() {
         and .head_sha == \"$p2\"
         and ([.steps[] | select(.conclusion == \"success\") | .name] as \$ok
              | [\"Run JVM unit tests\", \"Assemble debug APK\",
-                \"Compile instrumentation tests (assembleDebugAndroidTest)\"]
+                \"Compile instrumentation tests (assembleDebugAndroidTest)\",
+                \"Run Android Lint\"]
              | all(. as \$s | \$ok | index(\$s)))) | .run_id" 2>/dev/null)
-  [ -n "$job" ] || { note "PR CI가 전체 빌드 3단계를 실제로 성공했는지 확인하지 못함"; return 1; }
+  [ -n "$job" ] || { note "PR CI가 전체 검증 4단계(테스트·APK 2종·Lint)를 실제로 성공했는지 확인하지 못함"; return 1; }
 
   run=$(gh api "repos/$REPO/actions/runs/$job" --jq "select(.event == \"pull_request\"
         and .head_sha == \"$p2\" and .path == \"$WORKFLOW_PATH\"

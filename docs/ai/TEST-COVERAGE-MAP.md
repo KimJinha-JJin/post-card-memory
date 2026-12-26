@@ -1,5 +1,12 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 173일차 추가 — Android Lint 오류 정상화와 CI 편입 (2026-12-26, 피코)
+
+- 테스트 수·파일 수·보호 범위 무변경: JVM **1,816건/215 suites** 전부 통과(로컬), instrumentation 21건/8파일 미실행(컴파일만).
+- `PostcardBackRenderingTest`는 필요 없는 `remember`만 뺐고 검사 조건·기대값은 그대로다. 실제 실행은 하지 않았다.
+- `lintDebug`: 오류 5→**0**, 경고 123·힌트 19 그대로, 종료 코드 0. CI 필수 `build-and-test`에 편입해 Lint 오류가 있는 PR은 막힌다. 경고·힌트는 막지 않는다.
+- Lint는 정적 분석이다. 화면·저장·진동이 실제로 맞는지는 보호하지 않는다.
+
 ## 173일차 — DetailScreen·DetailViewModel 추가 책임 분리 및 테스트 보호 체계 개선 (2026-12-26, 제코)
 
 - 최종 `@Test` 집계: 총 JVM **1,816건**(직전 1,813건 대비 순증 **+3건** = 신규 +27건, 복제·데모 정리 -24건).
@@ -884,7 +891,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 | `assembleDebug` (앱 빌드) | 예 — 자동 실행 확인됨 | CI 성공 로그 |
 | `assembleDebugAndroidTest` (Android 테스트 코드 컴파일) | 예 — 자동 실행 확인됨 | CI 성공 로그. **테스트 코드가 최신 소스 기준으로 컴파일된다는 뜻이지, 실제 Android 환경에서 실행됐다는 뜻이 아니야.** |
 | instrumentation 21개가 CI(GitHub Actions)에서 자동 실행 | 아니오 | CI에는 emulator가 없어 `connectedDebugAndroidTest`를 넣지 않았어. 과거 실제 실행은 로컬 검증 전용 emulator에서만 확인됐어(아래 참고, 그 emulator는 2026-10-03 폐기). 원격 CI의 격리된 instrumentation 환경은 후속 후보야. |
-| lint | 아니오 | 오늘 범위 밖 |
+| Android Lint (`:app:lintDebug`) | 예 — 173일차에 편입 | 오류만 필수 체크를 실패시킨다. 실제 CI 결과는 해당 PR의 `build-and-test` 실행에서 확인한다. |
 
 79일차에는 이 표의 모든 항목이 "아니오"였어. 79일차 조사와 80일차 도입 과정은 [CI-AUDIT-79.md](archive/audits/CI-AUDIT-79.md), [CI-AUDIT-80.md](archive/audits/CI-AUDIT-80.md)를 확인해. **instrumentation의 "컴파일 자동검증됨"과 "CI에서 자동 실행됨"은 서로 다른 사실이니 혼동하면 안 돼.**
 
