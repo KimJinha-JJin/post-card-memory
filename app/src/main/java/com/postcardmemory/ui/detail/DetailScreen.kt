@@ -1280,6 +1280,7 @@ fun DetailScreen(
                             postcardPreviewSize = postcardPreviewSize,
                             capturedAtMillis = pc.capturedAt,
                             isSealTab = latestCustomizationPage == SEAL_TAB_PAGE_INDEX,
+                            controlsEnabled = controlsEnabled,
                             sealStampSession = sealStampSession,
                             dieLineCache = dieLineCache,
                             onSealSizeChanged = { id, size -> sealSizes += (id to size) },
@@ -1298,6 +1299,7 @@ fun DetailScreen(
                             stickerSubTabIndex = stickerSubTabIndex,
                             stickerWorkspaceBusy = stickerWorkspaceBusy,
                             focusedPlacedStickerId = focusedPlacedStickerId,
+                            controlsEnabled = controlsEnabled,
                             dieLineCache = dieLineCache,
                             onTextStickerSizeChanged = { id, size -> textStickerSizes += (id to size) },
                             onSelectTextSticker = viewModel::setSelectedTextStickerId,
@@ -1313,7 +1315,8 @@ fun DetailScreen(
                             doodleWidth = doodleWidth,
                             postcardPreviewSize = postcardPreviewSize,
                             isDoodleInputActive =
-                                customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX,
+                                controlsEnabled &&
+                                    customizationPagerState.currentPage == DOODLE_TAB_PAGE_INDEX,
                             onRecordUndo = viewModel::recordDoodleSnapshotForUndo,
                             onUpdateStrokes = viewModel::setDoodleStrokes
                         )
@@ -1327,6 +1330,7 @@ fun DetailScreen(
                             stickerSubTabIndex = stickerSubTabIndex,
                             stickerWorkspaceBusy = stickerWorkspaceBusy,
                             focusedPlacedStickerId = focusedPlacedStickerId,
+                            controlsEnabled = controlsEnabled,
                             dieLineCache = dieLineCache,
                             onLabelStickerSizeChanged = { id, size -> labelStickerSizes += (id to size) },
                             onSelectLabelSticker = viewModel::setSelectedLabelStickerId,
@@ -1358,11 +1362,12 @@ fun DetailScreen(
                             postcardSize = { postcardPreviewSize }
                         )
 
-                        if(latestCustomizationPage==MASKING_TAPE_TAB_PAGE_INDEX && !maskingTapePlaceSession.isAiming && !maskingTapePlaceSession.isPlacing) {
+                        if(controlsEnabled && latestCustomizationPage==MASKING_TAPE_TAB_PAGE_INDEX && !maskingTapePlaceSession.isAiming && !maskingTapePlaceSession.isPlacing) {
                             TapePlacedSelectionLayer(photoMaskingTapes,maskingTapeSizes,postcardPreviewSize,selectedMaskingTapeId,
                                 onSelect={viewModel.setSelectedMaskingTapeId(it)},
                                 onDragStart={viewModel.recordMaskingTapeSnapshotForUndo()},
                                 onMove={id,delta->
+                                    if(postcardPreviewSize==IntSize.Zero) return@TapePlacedSelectionLayer
                                     val tape=viewModel.photoMaskingTapes.value.find {it.id==id}
                                     if(tape!=null){
                                         val size=maskingTapeSizes[id]?:maskingTapeSizePx(tape,stickerPlaceDensity)

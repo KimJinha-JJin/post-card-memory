@@ -257,9 +257,10 @@ class DecorationEditHistoryWiringStructureTest {
         val record = functionBody("fun recordMaskingTapeSnapshotForUndo() {")
         assertEquals(1, Regex(Regex.escape(sweep)).findAll(record).count())
         assertTrue(
-            "밀려났을 때만 정리해야 한다:\n$record",
+            "상한 밀려남 또는 Redo 소멸 때만 정리해야 한다:\n$record",
             Regex(
-                """if \(maskingTapeHistory\.record\(currentMaskingTapeSnapshot\(\)\)\) \{\s*""" +
+                """val droppedOldest =\s*maskingTapeHistory\.record\(currentMaskingTapeSnapshot\(\)\)[\s\S]*""" +
+                    """if \(droppedOldest \|\| hadRedo\) \{\s*""" +
                     Regex.escape(sweep) + """\s*\}\s*updateMaskingTapeHistoryAvailability\(\)"""
             ).containsMatchIn(record)
         )

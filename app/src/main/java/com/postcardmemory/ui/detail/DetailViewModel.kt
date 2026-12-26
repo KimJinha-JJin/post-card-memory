@@ -42,15 +42,19 @@ import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -605,10 +609,10 @@ class DetailViewModel @Inject constructor(
             val confirmedMaskingTapes = decorationFiles.read(DecorationStateFile.MASKING_TAPE, postcardId, ::deserializeMaskingTapeItem)
             val confirmedLabelStickers = decorationFiles.read(DecorationStateFile.LABEL_STICKER, postcardId, ::deserializeLabelStickerItem)
 
-            // 120일차: 화면에 스티커를 올리기 전에 확정 기준선부터 채운다. 그래야 화면에 보인
-            // 확정 스티커를 지울 때 정리 판정(isStickerFileStillReferenced)이 늘 그 확정
-            // 상태를 함께 본다.
+            // 120일차: 화면에 스티커·마스킹테이프를 올리기 전에 확정 기준선부터 채운다.
+            // 그래야 화면에 보인 확정 장식을 지울 때 정리 판정이 늘 그 확정 상태를 함께 본다.
             confirmedStickersBaseline = confirmedStickers
+            confirmedMaskingTapesBaseline = confirmedMaskingTapes
 
             withContext(Dispatchers.Main) {
                 _photoStickers.value = confirmedStickers
@@ -627,7 +631,6 @@ class DetailViewModel @Inject constructor(
             confirmedSealsBaseline = confirmedSeals
             confirmedDoodlesBaseline = confirmedDoodles
             confirmedTextStickersBaseline = confirmedTextStickers
-            confirmedMaskingTapesBaseline = confirmedMaskingTapes
             confirmedLabelStickersBaseline = confirmedLabelStickers
 
             val existingDraft =
@@ -678,6 +681,12 @@ class DetailViewModel @Inject constructor(
         // 확정 상태로 되돌리고 초안을 지우므로 디스크에 반영되지 않은 편집은 없다.
         draftPersistedGeneration.set(draftEditGeneration.get())
 
+        val discardedTapePhotoUris =
+            (
+                _photoMaskingTapes.value +
+                    maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
+                ).mapNotNull { it.photoUri }
+
         _photoStickers.value = confirmedStickersBaseline
         _selectedStickerId.value = null
         _photoSeals.value = confirmedSealsBaseline
@@ -695,6 +704,12 @@ class DetailViewModel @Inject constructor(
         clearDoodleHistory()
         clearMaskingTapeHistory()
 
+        // 초안 삭제가 끝난 뒤 폐기된 미확정 테이프 사진만 정리하도록 후보에 올린다.
+        // 확정 기준선이 여전히 참조하는 URI는 isMaskingTapePhotoStillReferenced가 보호한다.
+        maskingTapePhotoCleanupCandidates.addAll(
+            discardedTapePhotoUris.filterNot(::isMaskingTapePhotoStillReferenced)
+        )
+
         viewModelScope.launch(Dispatchers.IO) {
             draftSaveMutex.withLock {
                 latestPersistedDraftRevision =
@@ -703,6 +718,7 @@ class DetailViewModel @Inject constructor(
             }
 
             withContext(Dispatchers.Main) {
+                sweepMaskingTapePhotoCleanupCandidates()
                 _draftSaveStatus.value = DraftSaveStatus.Idle
             }
         }
@@ -981,6 +997,9 @@ class DetailViewModel @Inject constructor(
                         _photoStickers.value = committedStickers
                     }
 
+                    val previousConfirmedTapePhotoUris =
+                        confirmedMaskingTapesBaseline.mapNotNull { it.photoUri }
+
                     // 119일차: 방금 저장한 상태가 새 확정 상태다. "원래대로"가 이보다 오래된
                     // 상태(그 사이 정리된 누끼를 가리킬 수 있음)로 돌아가지 않게 기준선을 옮긴다.
                     confirmedStickersBaseline = _photoStickers.value
@@ -990,6 +1009,12 @@ class DetailViewModel @Inject constructor(
                     confirmedMaskingTapesBaseline = _photoMaskingTapes.value
                     confirmedLabelStickersBaseline = _labelStickers.value
                     draftPersistedGeneration.accumulateAndGet(confirmEditGeneration, ::maxOf)
+
+                    // 초안 삭제·확정 교체가 끝난 뒤 이번 저장에서 탈락한 이전 확정 테이프 사진을
+                    // 정리 후보에 올린다(새 확정 상태·이력에서 여전히 참조 중인 파일은 보호된다).
+                    maskingTapePhotoCleanupCandidates.addAll(
+                        previousConfirmedTapePhotoUris.filterNot(::isMaskingTapePhotoStillReferenced)
+                    )
 
                     // 초안 폴더로 옮겨 적은 캐시 누끼를 정리 후보로 넘긴다. 바로 아래 스티커
                     // 이력 정리의 sweep이 지금 상태·undo/redo 어디에서도 참조하지 않을 때만 지운다.
@@ -1374,15 +1399,15 @@ class DetailViewModel @Inject constructor(
 
     private fun isMaskingTapePhotoStillReferenced(
         uri: Uri
-    ): Boolean {
-        val allReachableTapes =
-            _photoMaskingTapes.value +
-                    maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
-
-        return allReachableTapes.any {
-            it.photoUri == uri
-        }
-    }
+    ): Boolean =
+        isStickerFileReferenced(
+            uri = uri,
+            currentStickers = _photoMaskingTapes.value,
+            confirmedBaseline = confirmedMaskingTapesBaseline,
+            historyStickers =
+                maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes },
+            fileUrisOf = { listOf(it.photoUri) }
+        )
 
     private fun sweepMaskingTapePhotoCleanupCandidates() {
         val stillPending =
@@ -1417,7 +1442,8 @@ class DetailViewModel @Inject constructor(
                         .deleteIfUnreferenced(
                             context = context,
                             deletedUri = uri,
-                            remainingTapes = _photoMaskingTapes.value
+                            remainingTapes =
+                                _photoMaskingTapes.value + confirmedMaskingTapesBaseline
                         )
                 }
             }
@@ -1441,8 +1467,9 @@ class DetailViewModel @Inject constructor(
         val reachableTapes =
             (
                 remainingTapes +
-                        maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
-                ).distinctBy { it.id }
+                    confirmedMaskingTapesBaseline +
+                    maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
+                ).distinctBy { it.id to it.photoUri }
 
         viewModelScope.launch(Dispatchers.IO) {
             MaskingTapePhotoStorage
@@ -1461,7 +1488,23 @@ class DetailViewModel @Inject constructor(
     }
 
     fun recordMaskingTapeSnapshotForUndo() {
-        if (maskingTapeHistory.record(currentMaskingTapeSnapshot())) {
+        val hadRedo = maskingTapeHistory.canRedo
+        val previousRetainedPhotoUris =
+            if (hadRedo) {
+                maskingTapeHistory.retainedSnapshots()
+                    .flatMap { it.maskingTapes }
+                    .mapNotNull { it.photoUri }
+            } else {
+                emptyList()
+            }
+        val droppedOldest =
+            maskingTapeHistory.record(currentMaskingTapeSnapshot())
+        if (hadRedo) {
+            maskingTapePhotoCleanupCandidates.addAll(
+                previousRetainedPhotoUris.filterNot(::isMaskingTapePhotoStillReferenced)
+            )
+        }
+        if (droppedOldest || hadRedo) {
             sweepMaskingTapePhotoCleanupCandidates()
         }
         updateMaskingTapeHistoryAvailability()
@@ -2656,6 +2699,8 @@ class DetailViewModel @Inject constructor(
                             colors
                         )
                     }
+            } catch (exception: CancellationException) {
+                throw exception
             } catch (exception: Exception) {
                 _photoColorExtractionState.value =
                     PhotoColorExtractionState.Error(
@@ -2946,6 +2991,44 @@ class DetailViewModel @Inject constructor(
         }
     }
 
+    private fun currentReachablePhotoStickers(): List<PhotoStickerItem> =
+        (
+            _photoStickers.value +
+                confirmedStickersBaseline +
+                stickerUndoStack.flatMap { it.stickers } +
+                stickerRedoStack.flatMap { it.stickers }
+            ).distinctBy { it.id to it.originalUri }
+
+    /**
+     * 사진 스티커 가져오기 IO가 조준/편집 상태로 소유권이 넘어가기 전에 취소됐을 때
+     * 방금 복사한 엽서 소유 원본·임시 캐시 누끼만 기존 안전 삭제 경로로 정리한다.
+     * 이미 현재·확정 기준선·Undo/Redo 중 어디서든 참조 중인 파일은 삭제하지 않는다.
+     */
+    private suspend fun cleanupUnattachedStickerImport(
+        originalUri: Uri?,
+        cutoutUri: Uri?
+    ) {
+        val reachable = currentReachablePhotoStickers()
+        val unreferencedOriginal =
+            originalUri?.takeUnless(::isStickerFileStillReferenced)
+        val unreferencedCutout =
+            cutoutUri?.takeUnless(::isStickerFileStillReferenced)
+
+        withContext(NonCancellable + Dispatchers.IO) {
+            if (unreferencedOriginal != null) {
+                PhotoStickerImageStorage.deleteOriginalIfUnreferenced(
+                    context = context,
+                    deletedUri = unreferencedOriginal,
+                    remainingStickers = reachable
+                )
+            }
+            if (unreferencedCutout != null) {
+                uriToLocalStickerFile(unreferencedCutout)
+                    ?.let(::deleteStickerCacheFile)
+            }
+        }
+    }
+
     /**
      * 87일차: 촬영한 스티커 원본을 앱 저장소로 복사만 하고, 스티커는 만들지 않는다.
      * 복사가 끝나면 [onImported]로 원본 URI를 넘겨 조준(핀셋 붙이기)을 시작한다 —
@@ -2956,18 +3039,44 @@ class DetailViewModel @Inject constructor(
         captureFile: File,
         onImported: (Uri) -> Unit
     ) {
-        viewModelScope.launch {
-            val originalUri =
-                withContext(Dispatchers.IO) {
-                    stickerAssetOps.copyCameraOriginal(postcardId, captureFile)
-                }
+        if (!viewModelScope.isActive) {
+            if (captureFile.exists()) {
+                captureFile.delete()
+            }
+            return
+        }
 
-            if (originalUri != null) {
-                onImported(originalUri)
-            } else {
-                _textScaleSaveErrors.trySend(
-                    "스티커 사진을 저장하지 못했어."
-                )
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var copiedOriginalUri: Uri? = null
+            var handedOff = false
+            try {
+                val originalUri =
+                    withContext(Dispatchers.IO) {
+                        stickerAssetOps.copyCameraOriginal(postcardId, captureFile)
+                            .also { copiedOriginalUri = it }
+                    }
+
+                currentCoroutineContext().ensureActive()
+
+                if (originalUri != null) {
+                    handedOff = true
+                    onImported(originalUri)
+                } else {
+                    _textScaleSaveErrors.trySend(
+                        "스티커 사진을 저장하지 못했어."
+                    )
+                }
+            } finally {
+                if (!handedOff && copiedOriginalUri != null) {
+                    cleanupUnattachedStickerImport(copiedOriginalUri, null)
+                }
+                if (captureFile.exists()) {
+                    withContext(NonCancellable + Dispatchers.IO) {
+                        if (captureFile.exists()) {
+                            captureFile.delete()
+                        }
+                    }
+                }
             }
         }
     }
@@ -2986,18 +3095,34 @@ class DetailViewModel @Inject constructor(
         sourceUri: Uri,
         onImported: (Uri) -> Unit
     ) {
-        viewModelScope.launch {
-            val originalUri =
-                withContext(Dispatchers.IO) {
-                    stickerAssetOps.copyGalleryOriginal(postcardId, sourceUri)
-                }
+        if (!viewModelScope.isActive) {
+            return
+        }
 
-            if (originalUri != null) {
-                onImported(originalUri)
-            } else {
-                _textScaleSaveErrors.trySend(
-                    "스티커 사진을 저장하지 못했어."
-                )
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var copiedOriginalUri: Uri? = null
+            var handedOff = false
+            try {
+                val originalUri =
+                    withContext(Dispatchers.IO) {
+                        stickerAssetOps.copyGalleryOriginal(postcardId, sourceUri)
+                            .also { copiedOriginalUri = it }
+                    }
+
+                currentCoroutineContext().ensureActive()
+
+                if (originalUri != null) {
+                    handedOff = true
+                    onImported(originalUri)
+                } else {
+                    _textScaleSaveErrors.trySend(
+                        "스티커 사진을 저장하지 못했어."
+                    )
+                }
+            } finally {
+                if (!handedOff && copiedOriginalUri != null) {
+                    cleanupUnattachedStickerImport(copiedOriginalUri, null)
+                }
             }
         }
     }
@@ -3112,22 +3237,42 @@ class DetailViewModel @Inject constructor(
         stashed: StashedPhotoSticker,
         onImported: (originalUri: Uri, cutoutUri: Uri?, cutoutSilhouette: List<Offset>?) -> Unit
     ) {
-        viewModelScope.launch {
-            val imported =
-                withContext(Dispatchers.IO) {
-                    stickerStashOps.importStashedPhoto(
-                        postcardId = postcardId,
-                        stashed = stashed,
-                        remainingStickers = _photoStickers.value
+        if (!viewModelScope.isActive) {
+            return
+        }
+
+        val reachableAtStart = currentReachablePhotoStickers()
+        viewModelScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            var copiedImported: ImportedStashedPhoto? = null
+            var handedOff = false
+            try {
+                val imported =
+                    withContext(Dispatchers.IO) {
+                        stickerStashOps.importStashedPhoto(
+                            postcardId = postcardId,
+                            stashed = stashed,
+                            remainingStickers = reachableAtStart
+                        ).also { copiedImported = it }
+                    }
+
+                currentCoroutineContext().ensureActive()
+
+                if (imported != null) {
+                    handedOff = true
+                    onImported(imported.originalUri, imported.cutoutUri, imported.cutoutSilhouette)
+                } else {
+                    _stickerStashMessages.trySend(
+                        "스티커 통에서 꺼내지 못했어."
                     )
                 }
-
-            if (imported != null) {
-                onImported(imported.originalUri, imported.cutoutUri, imported.cutoutSilhouette)
-            } else {
-                _stickerStashMessages.trySend(
-                    "스티커 통에서 꺼내지 못했어."
-                )
+            } finally {
+                val unattached = copiedImported
+                if (!handedOff && unattached != null) {
+                    cleanupUnattachedStickerImport(
+                        originalUri = unattached.originalUri,
+                        cutoutUri = unattached.cutoutUri
+                    )
+                }
             }
         }
     }

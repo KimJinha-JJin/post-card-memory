@@ -132,4 +132,32 @@ class ConfirmedStickerAssetProtectionTest {
             "clearStickerHistory()"
         )
     }
+
+    @Test
+    fun maskingTapePhotoCleanup_protectsConfirmedBaseline_andOrdersLoadAndSave() {
+        val refCheck = declaration("private fun isMaskingTapePhotoStillReferenced(")
+        assertTrue(refCheck.contains("isStickerFileReferenced("))
+        assertTrue(refCheck.contains("confirmedBaseline = confirmedMaskingTapesBaseline"))
+        assertTrue(refCheck.contains("maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }"))
+
+        assertTrue(
+            declaration("fun deleteMaskingTapePhotoIfUnreferenced(")
+                .contains("confirmedMaskingTapesBaseline +")
+        )
+        assertTrue(
+            declaration("private suspend fun awaitMaskingTapePhotoCleanupSweep(")
+                .contains("_photoMaskingTapes.value + confirmedMaskingTapesBaseline")
+        )
+        assertOrdered(
+            declaration("fun loadStickerSealStateAndAutoRestoreDraft("),
+            "confirmedMaskingTapesBaseline = confirmedMaskingTapes",
+            "_photoMaskingTapes.value = confirmedMaskingTapes"
+        )
+        assertOrdered(
+            declaration("fun saveEditsAndClearDraft("),
+            "val previousConfirmedTapePhotoUris =",
+            "confirmedMaskingTapesBaseline = _photoMaskingTapes.value",
+            "clearMaskingTapeHistory()"
+        )
+    }
 }
