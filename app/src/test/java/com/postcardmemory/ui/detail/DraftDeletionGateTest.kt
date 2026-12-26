@@ -112,21 +112,6 @@ class DraftDeletionGateTest {
         withTimeout(TIMEOUT_MS, block)
     }
 
-    // ---- 위험 재현: 게이트가 없으면 저장소에는 삭제 후 쓰기를 막는 장치가 없다 ----
-
-    @Test
-    fun withoutGate_lateDraftWriteRecreatesDeletedPostcardsFiles() = test {
-        val target = postcard()
-        writeDraftFiles()
-
-        assertTrue(deleteForReal(target).databaseDeleted)
-        assertNoDraftFiles()
-
-        assertTrue(writeDraftFiles())
-        assertTrue("게이트 없는 늦은 쓰기는 초안을 되살린다(위험 기록)", draftFile().exists())
-        assertTrue(draftBgDir().exists())
-    }
-
     // ---- 삭제 성공 경로 ----
 
     @Test
@@ -326,14 +311,12 @@ class DraftDeletionGateTest {
         assertTrue(attemptWrite(id = OTHER_ID))
     }
 
-    // ---- 삭제 취소 회귀: 화면(ViewModel)이 닫혀도 DB 행과 초안이 어긋나면 안 된다 ----
-
-    /** 화면 범위와 앱 범위를 분리해 흉내낸다. 실제 ViewModel과 Android 생명주기는 아니다. */
+    // (구 방식 시연 2건 및 화면 종료 스코프 모사 2건은 실제 DetailViewModel.deletePostcard()를
+    //  실행하는 src/testDebug/DetailViewModelDeletionRaceTest로 교체했다. 아래는 DraftDeletionGate
+    //  자체의 예외·불확실·재시도·취소 계약을 검증하는 경량 픽스처다.)
     private inner class DeletionScenario(
         private val failDatabase: Boolean = false
     ) {
-        val viewModelScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val target = postcard()
         var rowExists = true
         var deleteAttempts = 0
@@ -366,80 +349,6 @@ class DraftDeletionGateTest {
                         recoverDraft = { recoverLastEdit() }
                     )
             }
-
-        /** 앞선 저장이 잠금을 쥔 동안 삭제를 시작해, 화면이 닫힐 때 삭제가 잠금을 기다리게 한다. */
-        suspend fun closeScreenWhileDeletionWaitsForLock(scope: CoroutineScope): Job {
-            val lockHeld = CompletableDeferred<Unit>()
-            val releaseLock = CompletableDeferred<Unit>()
-            val earlierSave = appScope.launch {
-                gate.writeUnlessClosed(DELETED_ID, whenClosed = false) {
-                    lockHeld.complete(Unit)
-                    releaseLock.await()
-                    true
-                }
-            }
-            lockHeld.await()
-
-            gate.close(DELETED_ID)
-            val deletion = launchDeletionIn(scope)
-            repeat(5) { yield() }
-            viewModelScope.cancel()
-
-            releaseLock.complete(Unit)
-            earlierSave.join()
-            return deletion
-        }
-    }
-
-    @Test
-    fun oldArrangement_deletionInViewModelScope_keepsRow_butLosesLastEdit() = test {
-        // 회귀 재현: 삭제를 화면 범위에서 실행하던 907fd2f의 구조.
-        writeDraftFiles(revision = SAVED_REVISION)
-        val scenario = DeletionScenario()
-
-        scenario.closeScreenWhileDeletionWaitsForLock(scenario.viewModelScope).join()
-
-        assertEquals("삭제가 실행되지 않음", 0, scenario.deleteAttempts)
-        assertTrue("엽서는 남음", scenario.rowExists)
-        assertEquals(0, scenario.recoverCalls)
-        assertEquals(
-            "마지막 편집이 디스크에 없음(위험 기록)",
-            SAVED_REVISION,
-            PostcardDraftStorage.loadDraft(filesDir, DELETED_ID)?.revision
-        )
-    }
-
-    @Test
-    fun screenClosedBeforeDatabaseWrite_deletionStillFinishes_withNoDraftLeft() = test {
-        writeDraftFiles(revision = SAVED_REVISION)
-        val scenario = DeletionScenario()
-
-        scenario.closeScreenWhileDeletionWaitsForLock(scenario.appScope).join()
-
-        assertFalse("행이 지워짐", scenario.rowExists)
-        assertEquals(0, scenario.recoverCalls)
-        assertTrue(scenario.outcome is PostcardDeletionOutcome.RowDeleted)
-        assertNoDraftFiles()
-        assertFalse("삭제된 엽서에 늦은 저장은 쓰지 않음", attemptWrite(revision = 99L))
-        assertNoDraftFiles()
-    }
-
-    @Test
-    fun screenClosedThenDatabaseFails_lastEditIsRecovered_withRowKept() = test {
-        writeDraftFiles(revision = SAVED_REVISION)
-        val scenario = DeletionScenario(failDatabase = true)
-
-        scenario.closeScreenWhileDeletionWaitsForLock(scenario.appScope).join()
-
-        assertEquals(1, scenario.deleteAttempts)
-        assertTrue("엽서는 남음", scenario.rowExists)
-        assertEquals(1, scenario.recoverCalls)
-        assertEquals(
-            "화면이 닫혔어도 마지막 편집이 남음",
-            UNSAVED_REVISION,
-            PostcardDraftStorage.loadDraft(filesDir, DELETED_ID)?.revision
-        )
-        assertEquals(PostcardDeletionOutcome.RowKept(null), scenario.outcome)
     }
 
     @Test

@@ -69,7 +69,9 @@ class StickerStashWiringStructureTest {
     @Test
     fun stashMessages_showAboveTheBottomMenuNotOverThePostcard() {
         assertTrue(viewModel.contains("_stickerStashMessages.trySend("))
-        val stash = viewModel.substring(viewModel.indexOf("fun stashPhotoSticker("), viewModel.indexOf("private fun stashExtensionFor("))
+        val stashStart = viewModel.indexOf("fun stashPhotoSticker(")
+        val stashEnd = viewModel.indexOf("internal fun importStashedPhotoSticker(", stashStart)
+        val stash = viewModel.substring(stashStart, stashEnd)
         assertFalse(stash.contains("_textScaleSaveErrors"))
         val host = detail.indexOf("hostState = stashHostState")
         assertTrue(host >= 0)
@@ -113,12 +115,19 @@ class StickerStashWiringStructureTest {
 
     @Test
     fun reuse_copiesIntoPostcardOwnedFilesAndNeverTouchesStashFiles() {
-        val start = viewModel.indexOf("internal fun importStashedPhotoSticker(")
-        val body = viewModel.substring(start, viewModel.indexOf("\n    }\n", start))
-        assertTrue(body.contains("PhotoStickerImageStorage.copyToStickerOriginalStorage("))
-        assertTrue(body.contains("cutoutMaker.copyToCache("))
-        assertFalse(body.contains("StickerStashStorage"))
-        assertFalse(body.contains(".delete()"))
+        val vmStart = viewModel.indexOf("internal fun importStashedPhotoSticker(")
+        val vmBody = viewModel.substring(vmStart, viewModel.indexOf("\n    }\n", vmStart))
+        assertTrue(vmBody.contains("stickerStashOps.importStashedPhoto("))
+        assertFalse(vmBody.contains("StickerStashStorage"))
+        assertFalse(vmBody.contains(".delete()"))
+        // 173일차 V2: 꺼내기 복사를 맡은 StickerStashOperations.importStashedPhoto도 통의 파일을 지우지 않는다.
+        val ops = source("ui/detail/StickerStashOperations.kt")
+        val opsStart = ops.indexOf("fun importStashedPhoto(")
+        val opsBody = ops.substring(opsStart, ops.indexOf("\n    }\n", opsStart))
+        assertTrue(opsBody.contains("PhotoStickerImageStorage.copyToStickerOriginalStorage("))
+        assertTrue(opsBody.contains("cutoutMaker.copyToCache("))
+        assertFalse(opsBody.contains("StickerStashStorage"))
+        assertFalse(opsBody.contains(".delete()"))
         // 172일차: 복사를 맡은 StickerCutoutMaker도 통의 파일을 지우거나 옮기지 않는다.
         val maker = source("ui/detail/StickerCutoutMaker.kt")
         assertTrue(maker.contains("sourceFile.copyTo("))

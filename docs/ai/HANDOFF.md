@@ -1,4 +1,52 @@
-# HANDOFF — 2026-12-25 172일차 제코 · 사진 조정 저장 경합 재현·수정 및 회귀 방지 (업무지시서 006~007)
+# HANDOFF — 2026-12-26 173일차 제코 · DetailScreen·DetailViewModel 추가 책임 분리 및 테스트 보호 체계 개선
+
+- **상태:** 수동 표준 모드, 브랜치 `refactor/day173-detail-responsibilities`(기준 main `ea00173`). 게이트 A(옵션 A 통합 승인), STOP 4~5 구현·자동 검증·자체 diff 검토, 게이트 B(실기기 설치·ADB 선행 검증), 사용자 감각 QA 9/9 통과, 게이트 C(Git 1단계 승인)까지 마쳤고, 문서 갱신·명시적 commit·push·PR 생성·필수 CI 확인을 진행한다. 최종 PR 번호·SHA·CI 결과는 완료보고에 남기며, 게이트 D 승인 전 main 병합과 브랜치 정리는 실행하지 않는다.
+- **제품 코드 변경 요약 (기능·디자인·조작감·저장 형식 무변경):**
+  - **`DetailScreen` 추가 분리 (S1~S5, 신규 6파일):** `DetailScreen.kt` 5,289 → **1,994줄**(코드 4,540 → 1,714줄). `DetailScreen(...)` JVM 메서드 크기(최신 빌드 실측) **44,116 B(한도 65,535 B의 67.3%) → 26,119 B(39.9%, 여유 39,416 B)**. 편집 화면 관련 23파일 총합은 7,795 → 8,098줄(+303줄, 파일 경계·인자 시그니처 비용).
+    - `CanvasGeometry.kt`(393줄): 캔버스 좌표계 변환·배치 경계·히트 계산 순수 함수
+    - `FrontOverlayExportMapper.kt`(563줄): 앞면 장식 내보내기/공유 오버레이 매핑
+    - `PostcardFlipCanvasFrame.kt`(401줄): 앞뒤 뒤집기·모서리 접힘 프레임과 `PostcardPreviewContent`
+    - `DoodleCanvasLayer.kt`(379줄): 고빈도 진행 중 낙서 상태 4종 격리 및 낙서·지우개 캔버스 층
+    - `PostcardPhotoGesture.kt`(175줄): 사진 이동·확대 제스처(`CoroutineStart.UNDISPATCHED` 및 가드 유지)
+    - `PlacedDecorationLayers.kt`(1,687줄, 최대 메서드 `PlacedPhotoStickersLayer` 4,580 B / 7.0%): 붙인 장식 5종(사진·글자·라벨 스티커, 마스킹테이프, 도장) 레이어(`UNDISPATCHED`, `decorationLiftTransform < graphicsLayer`, z-order·핸들 유지)
+  - **`DetailViewModel` 추가 분리 (V1~V3, 신규 3파일):** `DetailViewModel.kt` 3,763 → **3,548줄**(코드 2,860 → 2,656줄, 미사용 상수 `TEXT_STICKER_HISTORY_LIMIT`·`LABEL_STICKER_HISTORY_LIMIT` 2개 정리). 관련 7파일 총합은 4,571 → 4,787줄(+216줄). 모든 `StateFlow`, `styleWriteMutex`, 코루틴 스코프·`Job`, 초안/확정 저장 순서, 파일 삭제 판단과 기존 `public` 인터페이스는 `DetailViewModel` 단일 소유권을 그대로 유지했다.
+    - `HandDrawnPatternStore.kt`(124줄): 손그림 무늬 보관함·엽서 사본 무상태 파일 IO
+    - `StickerStashOperations.kt`(155줄): 사진·글자·라벨 스티커 통 무상태 파일 IO·자산 준비
+    - `PhotoStickerAssetOperations.kt`(152줄): 사진 스티커 원본 가져오기·사본·배경 제거 파일 보조 IO
+- **테스트 보호 체계 개선:**
+  - 업무지시서 기준 구 4파일/25건 복제 테스트는 이미 PR #83(`f09ff15`)에서 교체 완료됨을 확인했고, 잔존 복제·데모 테스트 4파일을 추가 조사했다.
+  - **신규 실제 제품 코드 회귀 테스트 5파일, 27건(`src/testDebug`)**을 리팩터링 전 원본(`ea00173`)에서 먼저 통과시킨 뒤 분리를 진행했다: `DecorationUndoRedoViewModelTest`(7), `ConfirmedStickerAssetViewModelTest`(6), `DetailViewModelDeletionRaceTest`(4), `DetailViewModelAssetOperationsTest`(6), `DetailScreenCanvasGestureRegressionTest`(4).
+  - 대체 보호 유효성 확인 후 잔존 복제·데모 테스트 4파일에서 **24건**을 정리했다: `DecorationKindHistoryBehaviorTest`(15→3), `ConfirmedStickerAssetProtectionTest`(11→5), `DraftDeletionGateTest`(28→24), `ConfirmedEditTransactionTest`(16→14).
+  - 구조 테스트 5파일(`StructureTestSource`, `PostcardFlipFoldTest`, `LabelStickerLayerOrderStructureTest`, `HandDrawnPatternPreviewWiringStructureTest`, `StickerStashWiringStructureTest`)의 탐색 경계를 새 분리 파일까지 확장해 보호 의도를 유지했다. 상세 내역은 [테스트 보호지도](TEST-COVERAGE-MAP.md) 맨 위 절에 기록한다.
+- **데이터 및 보호 자료:** Room schema **20**, 편집 초안 **v5**, 확정 파일·공유·내보내기 형식 무변경. 미추적 보호 자료 **320개** 무변경, 백업 브랜치 `backup/current-working-app-2026-07-02`(`c1c4fce`) 보존.
+- **폰(SM-S936N)에 있는 앱:** 이번 173일차 리팩터링 빌드 `app-debug.apk`(58,751,553 B, SHA-256 `ECA19AD3...221EF5253`, Room 20)를 승인된 `adb install -r`로 덮어 설치 완료. 설치 전후 서명(`[afe08f30]`), 최초 설치 시각(`2026-10-05 14:19:35`), `postcard_database`(WAL 포함) 해시 및 기존 사용자 엽서·자산 파일 100% 보존 확인.
+
+## 검증 결과 (독립 상태 구분)
+
+- **로컬 자동 검증 (실행·통과):**
+  - 전체 JVM 단위 테스트(`:app:testDebugUnitTest --offline`): **1,816/1,816 통과, 215 suites**, 실패·오류·건너뜀 0(`src/test` 1,549건/177파일+도우미 1, `src/testDebug` 267건/37파일+도우미 2).
+  - `:app:lintDebug --offline`: 기존 오류 5건(`StampFeelHaptics` 3, `PostcardBackRenderingTest` 1, `AndroidManifest` 1) 유지(전체 지적 160→148건). 새 분리 파일에서 확인된 경고 1건(`PostcardFlipCanvasFrame.kt`의 `ModifierParameter`)을 `frontBoxModifier` → `modifier: Modifier = Modifier`로 즉시 보정한 뒤 영향받는 4개 테스트 스위트(23/23 통과)와 `:app:assembleDebug --offline`·`:app:assembleDebugAndroidTest --offline`을 재검증했다. **보정 후 전체 `lintDebug` 재실행은 미실시**(최종 보고에 명시).
+  - 민감정보 검사 및 자체 diff 검토 통과(`git diff --check` 종료 0, 신규 파일 9개 내 `StateFlow`·`Mutex`·코루틴 스코프 누수 0, `DetailViewModel` 공개 API 변경 0).
+- **실기기 instrumentation (미실행 — 컴파일만):** `src/androidTest` 21건/8파일은 `:app:assembleDebugAndroidTest --offline`으로 컴파일만 확인했고, 실사용 기기 보호 규칙에 따라 실행하지 않았다.
+- **ADB 실기기 선행 검증 (실행·통과, SM-S936N, 시험용 엽서 `2026-12-25` ID 60 전용):**
+  - 갤러리 3열 그리드·바로가기, 앞뒤 뒤집기 전환, 사진 드래그·크기(`100%→95%→Undo 100%`)·블러(`65%→25%→Undo 65%→Redo 25%`), 배경 `무늬 직접 그리기` 다이얼로그, 스티커 통(`사진 3 / 텍스트 1 / 라벨 1`) 로드 및 붙인 사진 스티커 선택·드래그 이동·Undo 원복, 마스킹테이프·도장 탭 로드, 낙서 펜 추가(`4개→5개`)·Undo·Redo·지우개(`5개→4개`), 공유 앞면 PNG 생성(`2.4MB`) 및 공유 시트 표시·닫기, 화면 이탈 저장 대기·재진입·앱 강제 종료 후 재시작 보존(`블러 25%` 유지 확인 후 `65%` 복구), `logcat` 앱 크래시·저장 오류 0건, 기존 사용자 엽서 파일 무변경 확인.
+- **사용자 감각 QA (실행·9/9 통과, SM-S936N):** 앞뒤 뒤집기, 사진 조작, 사진 스티커, 텍스트·라벨 스티커, 마스킹테이프, 도장, 낙서·지우개, 확정 저장, 파일 내보내기 **9/9 정상, 특이사항 없음**.
+- **GitHub Actions CI:** 커밋·push·PR 생성 직후 필수 `build-and-test` 결과를 확인해 완료보고에 별도 기록한다.
+
+## 173일차 조사에서 확인한 잠재 결함 후보 (이번 범위 외, 미수정)
+
+1. **`PlacedDecorationLayers` 사진 스티커 크기 핸들 `startOffset` 누락:** 회전 핸들과 달리 크기 핸들 `onDragStart`의 `gestureStartTouch`에 `startOffset`을 더하지 않는 기존 비대칭.
+2. **`PlacedDecorationLayers` 가드 비대칭:** `controlsEnabled` 및 두 손가락 팬 억제 조건이 장식 5종 중 일부에만 적용된 기존 구조.
+3. **`CancellationException` 삼킴 경로 4곳:** `DetailViewModel.extractBackgroundColorsFromPhoto` 및 `PhotoStickerAssetOperations`·`StickerStashOperations` 내 스티커 가져오기 IO `catch (e: Exception)` 3곳(리팩터링 전 기존 동작 보존).
+4. **`DetailViewModel.isMaskingTapePhotoStillReferenced` 기준선 누락:** `confirmedMaskingTapesBaseline`이 참조 검사 목록에 포함되지 않은 기존 동작.
+
+## 기존 보류 작업 및 미검증 항목
+
+- **업무지시서 008(사진 조정 저장 데이터 무결성 시나리오 A~E):** 이번 리팩터링 범위 외로 계속 보류 중(별도 승인 시 재개).
+- **기존 `knownBehavior` 4건·기존 lint 오류 5건:** 이번 범위 외로 유지.
+- **미검증:** `PostcardFlipCanvasFrame.kt` 2줄 보정 이후 전체 `lintDebug` 재실행, 실기기 instrumentation(21건/8파일), TalkBack, 큰 글꼴 실기기.
+
+## 직전 작업 — 2026-12-25 172일차 제코 · 사진 조정 저장 경합 재현·수정 및 회귀 방지 (PR #84 병합 완료, main `ea00173`)
 
 - **상태:** 수동 표준 모드, 브랜치 `fix/photo-adjustment-preview-overwrite`(기준 main `20bb714`). 제품 수정, 자동 검증, Debug APK 빌드, ADB 실기기 QA 및 사용자 QA 통과 판정까지 마쳤고 1단계 Git 반영(commit·push·PR·필수 CI 확인)을 진행한다. 최종 PR 번호·SHA·CI·병합 결과는 완료보고에 남긴다.
 - **제품 코드:** `DetailViewModel.kt` 1곳 최소 수정(`+9/-19`줄, 순감 10줄). `savePhotoAdjustment`는 저장 시작 시 이미 `_postcard.value`를 최신 값으로 갱신하므로, IO 완료 뒤 과거 `written` 값을 화면에 무조건 되쓰던 처리와 불필요해진 `written` 반환값을 제거했다. `previewPhotoAdjustment`에서 이전 확정 저장을 임의 취소하는 방식은 쓰지 않았다.

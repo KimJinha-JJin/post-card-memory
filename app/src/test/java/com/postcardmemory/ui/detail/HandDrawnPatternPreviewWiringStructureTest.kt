@@ -1,5 +1,6 @@
 package com.postcardmemory.ui.detail
 
+import com.postcardmemory.testsupport.extractBalancedCall
 import com.postcardmemory.testsupport.readEditorScreenSource
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -17,7 +18,7 @@ class HandDrawnPatternPreviewWiringStructureTest {
         val source = readEditorScreenSource()
         val call = Regex("""(?<!fun )PostcardPreviewContent\(\s*imagePath = pc\.imagePath""").find(source)
         assertTrue("엽서 미리보기 호출부를 찾지 못함", call != null)
-        val arguments = source.substring(call!!.range.first).substringBefore("photoMaskingTapes.forEach")
+        val arguments = extractBalancedCall(source, call!!.range.first)
 
         assertTrue(
             "엽서 미리보기는 저장된 무늬 값(HAND: 참조 포함)을 그대로 받아야 한다",

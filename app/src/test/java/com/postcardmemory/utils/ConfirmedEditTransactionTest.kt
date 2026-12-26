@@ -64,47 +64,6 @@ class ConfirmedEditTransactionTest {
     private fun leftoverTempFiles(filesDir: File): List<File> =
         filesDir.walkTopDown().filter { it.isFile && it.name.endsWith(".tmp") }.toList()
 
-    // ── 재현: 기존 방식(종류마다 곧바로 원자 교체) ──
-
-    @Test
-    fun sequentialAtomicWrites_middleFailure_leavesMixedConfirmedState() {
-        // 121일차 이전 saveEditsAndClearDraft가 하던 순서 그대로 실제 writeTextAtomically를 부른다.
-        // 파일 하나하나는 원자적이지만, 세 번째(낙서)에서 실패하면 앞의 두 종류는 이미 새 내용이다.
-        val filesDir = tempFolder.newFolder("files")
-        val files = confirmedFiles(filesDir)
-        writeOldConfirmed(files)
-        blockStaging(files[2])
-
-        val results =
-            files.mapIndexed { index, file ->
-                ConfirmedEditStateStorage.writeTextAtomically(file, "new-$index")
-            }
-
-        assertEquals(listOf(true, true, false, true, true, true), results)
-        assertEquals("new-0", files[0].readText())
-        assertEquals("new-1", files[1].readText())
-        assertEquals("old-2", files[2].readText())
-        // 기존 코드는 &&로 묶지 않고 여섯 종을 모두 시도하므로 뒤 종류도 새 내용이 된다.
-        assertEquals("new-5", files[5].readText())
-    }
-
-    @Test
-    fun inPlaceBackgroundCopy_changesConfirmedCutoutBeforeStateIsSaved() {
-        // 121일차 이전: 확정 누끼는 상태 파일을 쓰기 전에 copyTo(overwrite = true)로 제자리에 덮였다.
-        // 이후 상태 파일 저장이 실패해도 기존 확정본의 누끼 이미지는 이미 바뀌어 있다.
-        val filesDir = tempFolder.newFolder("files")
-        val confirmedCutout = File(File(filesDir, "sticker_bgs/7"), "a.png")
-        confirmedCutout.parentFile!!.mkdirs()
-        confirmedCutout.writeBytes(byteArrayOf(1, 2, 3))
-        val before = sha256(confirmedCutout)
-        val newCutout = File(tempFolder.newFolder("cache"), "new.png")
-        newCutout.writeBytes(byteArrayOf(9, 9, 9, 9))
-
-        newCutout.copyTo(confirmedCutout, overwrite = true)
-
-        assertFalse(before == sha256(confirmedCutout))
-    }
-
     // ── 트랜잭션: 준비 실패는 확정 파일을 바꾸지 않는다 ──
 
     private fun assertStagingFailureKeepsOldConfirmed(failingIndex: Int) {

@@ -17,11 +17,7 @@ import com.postcardmemory.ui.components.writingOffsetMinutes
 import com.postcardmemory.ui.components.BACK_RECIPIENT_MODIFIER_MAX_LENGTH
 import com.postcardmemory.utils.HandDrawnPatternCodec
 import com.postcardmemory.utils.HandDrawnPatternMotif
-import com.postcardmemory.utils.HandDrawnPatternReadResult
-import com.postcardmemory.utils.HandDrawnPatternStashResult
 import com.postcardmemory.utils.HandDrawnPatternStashSnapshot
-import com.postcardmemory.utils.HandDrawnPatternStashStorage
-import com.postcardmemory.utils.HandDrawnPatternStorage
 import com.postcardmemory.utils.ResolvedHandDrawnPattern
 import com.postcardmemory.utils.ConfirmedEditTransaction
 import com.postcardmemory.utils.ConfirmedStickerBackgroundCleanup
@@ -34,14 +30,8 @@ import com.postcardmemory.utils.PostcardAssetDirectory
 import com.postcardmemory.utils.PostcardDeletionManager
 import com.postcardmemory.utils.PostcardDraftStorage
 import com.postcardmemory.utils.PostcardImageExporter
-import com.postcardmemory.utils.PhotoStickerStashSource
 import com.postcardmemory.utils.StashedPhotoSticker
-import com.postcardmemory.utils.StickerStashResult
-import com.postcardmemory.utils.TextLabelStickerStashStorage
-import com.postcardmemory.utils.StickerStashStorage
 import com.postcardmemory.utils.deserializeDoodleStroke
-import com.postcardmemory.utils.imageFileExtensionForMimeType
-import com.postcardmemory.utils.isDecodableStashImage
 import com.postcardmemory.utils.isInsideDirectory
 import com.postcardmemory.utils.serialize as serializeDoodleStroke
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -73,9 +63,7 @@ private const val TAG = "DetailViewModel"
 internal const val SEAL_HISTORY_LIMIT = 50
 internal const val STICKER_HISTORY_LIMIT = 50
 internal const val DOODLE_HISTORY_LIMIT = 50
-internal const val TEXT_STICKER_HISTORY_LIMIT = 50
 internal const val MASKING_TAPE_HISTORY_LIMIT = 50
-internal const val LABEL_STICKER_HISTORY_LIMIT = 50
 private const val PHOTO_TRANSFORM_HISTORY_LIMIT = 50
 private const val DRAFT_AUTOSAVE_DEBOUNCE_MS = 900L
 private const val PENDING_STYLE_SAVE_TIMEOUT_MS = 2_000L
@@ -318,6 +306,18 @@ class DetailViewModel @Inject constructor(
     /** 배경 제거·누끼 파일·윤곽 담당. 스티커 상태는 모른다(StickerCutoutMaker). */
     private val cutoutMaker =
         StickerCutoutMaker(context)
+
+    /** 손그림 무늬 엽서 사본·보관함 IO 담당. 화면 상태와 코루틴을 모른다(HandDrawnPatternStore). */
+    private val handDrawnStore =
+        HandDrawnPatternStore(filesDir = { context.filesDir })
+
+    /** 스티커 통(사진·텍스트·라벨) IO 및 꺼내기 롤백 담당(StickerStashOperations). */
+    private val stickerStashOps =
+        StickerStashOperations(context = context, cutoutMaker = cutoutMaker)
+
+    /** 사진 스티커 초안 복원 검증·원본 복사·누끼 복제 IO 담당(PhotoStickerAssetOperations). */
+    private val stickerAssetOps =
+        PhotoStickerAssetOperations(context = context, cutoutMaker = cutoutMaker)
 
     private val _postcard =
         MutableStateFlow<Postcard?>(null)
@@ -639,7 +639,7 @@ class DetailViewModel @Inject constructor(
                 latestPersistedDraftRevision = existingDraft.revision
 
                 val restoredStickers =
-                    validateAndRepairRestoredStickers(existingDraft.stickers)
+                    stickerAssetOps.validateAndRepairRestoredStickers(existingDraft.stickers)
 
                 withContext(Dispatchers.Main) {
                     _photoStickers.value = restoredStickers
@@ -660,63 +660,6 @@ class DetailViewModel @Inject constructor(
                 draftCreatedAtMillis = System.currentTimeMillis()
             }
         }
-    }
-
-    /**
-     * 초안에 기록된 URI가 실제로 열 수 있는 파일/콘텐츠를 가리키는지 검증하고
-     * 모순된 상태를 복구한다. 원본(originalUri)까지 열 수 없는 스티커는
-     * 복원 목록에서 제외한다(깨진 이미지를 화면에 남기지 않기 위함) — 손상된
-     * 스티커 하나 때문에 나머지 스티커의 복원이 실패하지는 않는다.
-     */
-    private fun validateAndRepairRestoredStickers(
-        stickers: List<PhotoStickerItem>
-    ): List<PhotoStickerItem> {
-        return stickers.mapNotNull { sticker ->
-            if (!isUriUsable(sticker.originalUri)) {
-                Log.w(
-                    TAG,
-                    "초안 복원 제외(원본 유실): stickerId=${sticker.id}"
-                )
-                return@mapNotNull null
-            }
-
-            val removedBgUsable =
-                sticker.removedBgUri?.let { isUriUsable(it) } ?: false
-
-            if (
-                shouldClearBackgroundRemoval(
-                    isBackgroundRemoved = sticker.isBackgroundRemoved,
-                    removedBgUsable = removedBgUsable
-                )
-            ) {
-                Log.w(
-                    TAG,
-                    "초안 복원 중 누끼 파일 유실, 원본으로 복구: " +
-                            "stickerId=${sticker.id}"
-                )
-                sticker.copy(
-                    displayedUri = sticker.originalUri,
-                    removedBgUri = null,
-                    isBackgroundRemoved = false
-                )
-            } else {
-                sticker
-            }
-        }
-    }
-
-    private fun isUriUsable(uri: Uri): Boolean {
-        if (uri.scheme == "file") {
-            val path = uri.path ?: return false
-            return isReadableNonEmptyFile(File(path))
-        }
-
-        return runCatching {
-            context.contentResolver
-                .openInputStream(uri)
-                ?.use { true }
-                ?: false
-        }.getOrDefault(false)
     }
 
     /**
@@ -2417,10 +2360,10 @@ class DetailViewModel @Inject constructor(
         _handDrawnApplying.value = true
         _handDrawnNotice.value = null
         viewModelScope.launch {
-            val motif = _handDrawnPatterns.value[hash]?.motif
-                ?: (withContext(Dispatchers.IO) { HandDrawnPatternStashStorage.readMotif(context.filesDir, hash) }
-                    as? HandDrawnPatternReadResult.Loaded)?.pattern?.motif
-            val copied = motif?.let { writeHandDrawnCopy(postcardId, it) }?.takeIf { it == hash }
+            val cachedMotif = _handDrawnPatterns.value[hash]?.motif
+            val (motif, copied) = withContext(Dispatchers.IO) {
+                handDrawnStore.resolveAndCopyStashedMotif(postcardId, hash, cachedMotif)
+            }
             commitHandDrawnPattern(postcardId, copied, motif) { saved ->
                 if (saved == false) _handDrawnNotice.value = HandDrawnPatternNotice("엽서에 깔지 못했어.")
             }
@@ -2430,11 +2373,9 @@ class DetailViewModel @Inject constructor(
     /** 157일차 I: 보관함에서만 지운다. 이미 깐 엽서의 사본·Room 값은 건드리지 않는다. */
     internal fun removeStashedHandDrawnPattern(hash: String) {
         viewModelScope.launch {
-            val removed = withContext(Dispatchers.IO) { HandDrawnPatternStashStorage.remove(context.filesDir, hash) }
+            val notice = withContext(Dispatchers.IO) { handDrawnStore.removeFromStash(hash) }
             refreshHandDrawnStash()
-            _handDrawnNotice.value = HandDrawnPatternNotice(
-                if (removed) "보관함에서 뺐어. 엽서에 깐 무늬는 그대로야." else "보관함에서 빼지 못했어."
-            )
+            _handDrawnNotice.value = notice
         }
     }
 
@@ -2445,13 +2386,7 @@ class DetailViewModel @Inject constructor(
     }
 
     private suspend fun writeHandDrawnCopy(postcardId: Long, motif: HandDrawnPatternMotif): String? =
-        try {
-            withContext(Dispatchers.IO) { HandDrawnPatternStorage.write(context.filesDir, postcardId, motif) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            null
-        }
+        withContext(Dispatchers.IO) { handDrawnStore.writePostcardCopy(postcardId, motif) }
 
     /** 파일이 준비된 뒤에만 포인터를 확정한다. 파일이 없거나 엽서가 바뀌었으면 저장하지 않는다. */
     private fun commitHandDrawnPattern(
@@ -2469,7 +2404,7 @@ class DetailViewModel @Inject constructor(
             onResult(false)
             return
         }
-        rememberHandDrawnPattern(ResolvedHandDrawnPattern(hash, HandDrawnPatternCodec.normalize(motif)))
+        rememberHandDrawnPattern(ResolvedHandDrawnPattern(hash, handDrawnStore.normalizePattern(motif)))
         val current = currentBackgroundState() ?: run {
             _handDrawnApplying.value = false
             return
@@ -2489,22 +2424,9 @@ class DetailViewModel @Inject constructor(
 
     private fun stashHandDrawnPattern(motif: HandDrawnPatternMotif) {
         viewModelScope.launch {
-            val result = try {
-                withContext(Dispatchers.IO) { HandDrawnPatternStashStorage.stash(context.filesDir, motif) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                HandDrawnPatternStashResult.Failed
-            }
+            val notice = withContext(Dispatchers.IO) { handDrawnStore.stash(motif) }
             refreshHandDrawnStash()
-            _handDrawnNotice.value = when (result) {
-                is HandDrawnPatternStashResult.Saved -> null
-                is HandDrawnPatternStashResult.Duplicate -> HandDrawnPatternNotice("이미 보관한 무늬야.")
-                HandDrawnPatternStashResult.Full ->
-                    HandDrawnPatternNotice("보관함이 꽉 찼어(${HandDrawnPatternStashStorage.MAX}개). 엽서에는 깔았어.")
-                HandDrawnPatternStashResult.Failed ->
-                    HandDrawnPatternNotice("보관하지 못했어. 엽서에는 깔았어.", retryStash = motif)
-            }
+            _handDrawnNotice.value = notice
         }
     }
 
@@ -2516,18 +2438,11 @@ class DetailViewModel @Inject constructor(
     /** 보관함 목록과 그 무늬들을 다시 읽는다. 읽지 못한 항목은 그리지 않을 뿐 목록을 바꾸지 않는다. */
     private suspend fun refreshHandDrawnStash() {
         val generation = handDrawnLoadGeneration
-        val (snapshot, loaded) = withContext(Dispatchers.IO) {
-            val snap = HandDrawnPatternStashStorage.read(context.filesDir)
-            snap to snap.entries.mapNotNull {
-                (HandDrawnPatternStashStorage.readMotif(context.filesDir, it.hash) as? HandDrawnPatternReadResult.Loaded)?.pattern
-            }
-        }
+        val read = withContext(Dispatchers.IO) { handDrawnStore.readStashSnapshot() }
         if (generation != handDrawnLoadGeneration) return
-        _handDrawnStash.value = snapshot
-        loaded.forEach(::rememberHandDrawnPattern)
-        if (!snapshot.writable) {
-            _handDrawnNotice.value = HandDrawnPatternNotice("보관함을 읽지 못했어. 기존 자료를 보호하려고 변경을 멈췄어.")
-        }
+        _handDrawnStash.value = read.snapshot
+        read.loadedPatterns.forEach(::rememberHandDrawnPattern)
+        read.notice?.let { _handDrawnNotice.value = it }
     }
 
     /**
@@ -2540,15 +2455,12 @@ class DetailViewModel @Inject constructor(
         if (_handDrawnPatterns.value.containsKey(hash)) return
         val generation = handDrawnLoadGeneration
         viewModelScope.launch {
-            val result = withContext(Dispatchers.IO) { HandDrawnPatternStorage.read(context.filesDir, postcard.id, hash) }
-            if (generation != handDrawnLoadGeneration || _postcard.value?.id != postcard.id) return@launch
-            when (result) {
-                is HandDrawnPatternReadResult.Loaded -> rememberHandDrawnPattern(result.pattern)
-                HandDrawnPatternReadResult.Missing ->
-                    _handDrawnNotice.value = HandDrawnPatternNotice("무늬 파일을 찾지 못했어. 엽서 기록은 그대로 두었어.")
-                HandDrawnPatternReadResult.Corrupt ->
-                    _handDrawnNotice.value = HandDrawnPatternNotice("무늬 파일이 손상됐어. 엽서 기록은 그대로 두었어.")
+            val outcome = withContext(Dispatchers.IO) {
+                handDrawnStore.readPostcardPattern(postcard.id, hash)
             }
+            if (generation != handDrawnLoadGeneration || _postcard.value?.id != postcard.id) return@launch
+            outcome.pattern?.let(::rememberHandDrawnPattern)
+            outcome.notice?.let { _handDrawnNotice.value = it }
         }
     }
 
@@ -2967,11 +2879,7 @@ class DetailViewModel @Inject constructor(
     private fun deleteStickerCacheFile(
         file: File
     ) {
-        val stickerCacheDir =
-            File(
-                context.cacheDir,
-                "photo_stickers"
-            )
+        val stickerCacheDir = stickerAssetOps.stickerCacheDir()
         val stickerPersistDir =
             PostcardAssetDirectory.CONFIRMED_STICKER_BACKGROUNDS
                 .root(context.filesDir)
@@ -3051,20 +2959,7 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             val originalUri =
                 withContext(Dispatchers.IO) {
-                    try {
-                        PhotoStickerImageStorage
-                            .copyToStickerOriginalStorage(
-                                context = context,
-                                postcardId = postcardId,
-                                sourceFile = captureFile
-                            )
-                    } catch (_: Exception) {
-                        null
-                    } finally {
-                        if (captureFile.exists()) {
-                            captureFile.delete()
-                        }
-                    }
+                    stickerAssetOps.copyCameraOriginal(postcardId, captureFile)
                 }
 
             if (originalUri != null) {
@@ -3094,16 +2989,7 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             val originalUri =
                 withContext(Dispatchers.IO) {
-                    try {
-                        PhotoStickerImageStorage
-                            .copyToStickerOriginalStorage(
-                                context = context,
-                                postcardId = postcardId,
-                                sourceUri = sourceUri
-                            )
-                    } catch (_: Exception) {
-                        null
-                    }
+                    stickerAssetOps.copyGalleryOriginal(postcardId, sourceUri)
                 }
 
             if (originalUri != null) {
@@ -3139,8 +3025,7 @@ class DetailViewModel @Inject constructor(
 
     private suspend fun refreshTextLabelStash() {
         val (texts, labels) = withContext(Dispatchers.IO) {
-            TextLabelStickerStashStorage.texts(context.filesDir) to
-                TextLabelStickerStashStorage.labels(context.filesDir)
+            stickerStashOps.readTextAndLabelStash()
         }
         _stashedTextStickers.value = texts
         _stashedLabelStickers.value = labels
@@ -3148,35 +3033,30 @@ class DetailViewModel @Inject constructor(
 
     fun stashTextSticker(id: String) {
         val item = _textStickers.value.find { it.id == id } ?: return
-        updateTextLabelStash { TextLabelStickerStashStorage.stashText(context.filesDir, item) }
+        updateTextLabelStash { stickerStashOps.stashText(item) }
     }
 
     fun stashLabelSticker(id: String) {
         val item = _labelStickers.value.find { it.id == id } ?: return
-        updateTextLabelStash { TextLabelStickerStashStorage.stashLabel(context.filesDir, item) }
+        updateTextLabelStash { stickerStashOps.stashLabel(item) }
     }
 
-    private fun updateTextLabelStash(operation: () -> TextLabelStickerStashStorage.Result) {
+    private fun updateTextLabelStash(operation: () -> StashWriteOutcome) {
         viewModelScope.launch {
             textLabelStashMutex.withLock {
-                val result = withContext(Dispatchers.IO) { operation() }
-                if (result == TextLabelStickerStashStorage.Result.Saved) refreshTextLabelStash()
-                _stickerStashMessages.trySend(when (result) {
-                    TextLabelStickerStashStorage.Result.Saved -> "스티커 통에 담았어."
-                    TextLabelStickerStashStorage.Result.Duplicate -> "이미 스티커 통에 있는 조각이야."
-                    TextLabelStickerStashStorage.Result.Full -> "이 칸이 가득 찼어. 조각을 길게 눌러 빼고 다시 담아줘."
-                    TextLabelStickerStashStorage.Result.Failed -> "스티커를 통에 담지 못했어."
-                })
+                val outcome = withContext(Dispatchers.IO) { operation() }
+                if (outcome.saved) refreshTextLabelStash()
+                _stickerStashMessages.trySend(outcome.message)
             }
         }
     }
 
     fun removeStashedTextSticker(id: String) = removeTextLabelStash {
-        TextLabelStickerStashStorage.removeText(context.filesDir, id)
+        stickerStashOps.removeText(id)
     }
 
     fun removeStashedLabelSticker(id: String) = removeTextLabelStash {
-        TextLabelStickerStashStorage.removeLabel(context.filesDir, id)
+        stickerStashOps.removeLabel(id)
     }
 
     private fun removeTextLabelStash(operation: () -> Boolean) {
@@ -3192,7 +3072,7 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             _stashedPhotoStickers.value =
                 withContext(Dispatchers.IO) {
-                    StickerStashStorage.list(context.filesDir)
+                    stickerStashOps.listStashedPhotos()
                 }
         }
     }
@@ -3207,60 +3087,19 @@ class DetailViewModel @Inject constructor(
     ) {
         val sticker =
             _photoStickers.value.find { it.id == stickerId } ?: return
-        val cutoutUri =
-            sticker.removedBgUri.takeIf { sticker.isBackgroundRemoved }
 
         viewModelScope.launch {
-            val result =
+            val outcome =
                 withContext(Dispatchers.IO) {
-                    StickerStashStorage.stash(
-                        filesDir = context.filesDir,
-                        source = PhotoStickerStashSource(
-                            openOriginal = {
-                                context.contentResolver.openInputStream(sticker.originalUri)
-                            },
-                            originalExtension = stashExtensionFor(sticker.originalUri),
-                            openCutout = cutoutUri?.let { uri ->
-                                { context.contentResolver.openInputStream(uri) }
-                            },
-                            isBackgroundRemoved = cutoutUri != null,
-                            edgeStyle = sticker.edgeStyle,
-                            edgeSeed = sticker.edgeSeed,
-                            flipHorizontal = sticker.flipHorizontal,
-                            flipVertical = sticker.flipVertical
-                        ),
-                        isReadableImage = ::isDecodableStashImage
-                    )
+                    stickerStashOps.stashPhoto(sticker)
                 }
 
-            _stickerStashMessages.trySend(
-                when (result) {
-                    is StickerStashResult.Stashed -> "스티커 통에 담았어."
-                    StickerStashResult.AlreadyStashed -> "이미 스티커 통에 있는 조각이야."
-                    StickerStashResult.Full ->
-                        "스티커 통이 가득 찼어. 갤러리 달력 아래 통에서 조각을 빼고 다시 담아줘."
-                    StickerStashResult.Failed -> "스티커를 통에 담지 못했어."
-                }
-            )
-            if (result is StickerStashResult.Stashed) {
+            _stickerStashMessages.trySend(outcome.message)
+            if (outcome.saved) {
                 loadStashedPhotoStickers()
             }
         }
     }
-
-    private fun stashExtensionFor(
-        uri: Uri
-    ): String =
-        if (uri.scheme == "file") {
-            uri.path
-                ?.substringAfterLast('/')
-                ?.substringAfterLast('.', missingDelimiterValue = "")
-                ?.takeIf { it.isNotEmpty() }
-                ?.let { ".$it" }
-                ?: ".jpg"
-        } else {
-            imageFileExtensionForMimeType(context.contentResolver.getType(uri))
-        }
 
     /**
      * 110일차: 통의 조각을 이 엽서 몫으로 복사한 뒤 조준을 시작하게 넘긴다. 원본은 기존
@@ -3276,39 +3115,15 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             val imported =
                 withContext(Dispatchers.IO) {
-                    val originalUri =
-                        try {
-                            PhotoStickerImageStorage.copyToStickerOriginalStorage(
-                                context = context,
-                                postcardId = postcardId,
-                                sourceFile = stashed.originalFile
-                            )
-                        } catch (_: Exception) {
-                            null
-                        } ?: return@withContext null
-
-                    val cutoutFile = stashed.cutoutFile
-                        ?: return@withContext Triple(originalUri, null, null)
-                    val cutoutUri =
-                        cutoutMaker.copyToCache(
-                            sourceUri = Uri.fromFile(cutoutFile),
-                            newId = UUID.randomUUID().toString()
-                        )
-                    if (cutoutUri == null) {
-                        PhotoStickerImageStorage.deleteOriginalIfUnreferenced(
-                            context = context,
-                            deletedUri = originalUri,
-                            remainingStickers = _photoStickers.value
-                        )
-                        return@withContext null
-                    }
-                    val silhouette =
-                        runCatching { cutoutMaker.readSilhouette(cutoutUri) }.getOrNull()
-                    Triple(originalUri, cutoutUri, silhouette)
+                    stickerStashOps.importStashedPhoto(
+                        postcardId = postcardId,
+                        stashed = stashed,
+                        remainingStickers = _photoStickers.value
+                    )
                 }
 
             if (imported != null) {
-                onImported(imported.first, imported.second, imported.third)
+                onImported(imported.originalUri, imported.cutoutUri, imported.cutoutSilhouette)
             } else {
                 _stickerStashMessages.trySend(
                     "스티커 통에서 꺼내지 못했어."
@@ -3355,34 +3170,12 @@ class DetailViewModel @Inject constructor(
         viewModelScope.launch {
             val duplicate =
                 withContext(Dispatchers.IO) {
-                    val copiedUri =
-                        cutoutMaker.copyToCache(
-                            sourceUri = sourceUri,
-                            newId = newId
-                        )
-
-                    val fallbackUri =
-                        copiedUri ?: sourceUri.takeIf {
-                            isFileUriReadable(it)
-                        }
-
-                    if (fallbackUri != null) {
-                        original.copy(
-                            id = newId,
-                            offset = duplicateOffset,
-                            removedBgUri = fallbackUri,
-                            displayedUri = fallbackUri
-                        )
-                    } else {
-                        // 원본 누끼 파일이 복사 도중 사라진 경우 원본 사진으로 대체
-                        original.copy(
-                            id = newId,
-                            offset = duplicateOffset,
-                            removedBgUri = null,
-                            displayedUri = original.originalUri,
-                            isBackgroundRemoved = false
-                        )
-                    }
+                    stickerAssetOps.buildDuplicatedCutoutSticker(
+                        original = original,
+                        sourceUri = sourceUri,
+                        newId = newId,
+                        duplicateOffset = duplicateOffset
+                    )
                 }
 
             if (_postcard.value?.id != sourcePostcard || _photoStickers.value.none { it.id == stickerId && it.originalUri == original.originalUri }) {
@@ -3394,14 +3187,6 @@ class DetailViewModel @Inject constructor(
             setSelectedStickerId(newId)
             scheduleDraftAutosave()
         }
-    }
-
-    private fun isFileUriReadable(
-        uri: Uri
-    ): Boolean {
-        val path = uri.path ?: return false
-        val file = File(path)
-        return file.exists() && file.canRead()
     }
 
     fun moveStickerForward(
