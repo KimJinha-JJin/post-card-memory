@@ -1,6 +1,52 @@
-# HANDOFF — 2026-12-26 173일차 제코 · DetailScreen·DetailViewModel 추가 책임 분리 및 테스트 보호 체계 개선
+# HANDOFF — 2026-12-26 173일차 추가 작업 피코 · Android Lint 오류 정상화와 CI 편입
 
-- **상태:** 수동 표준 모드, 브랜치 `refactor/day173-detail-responsibilities`(기준 main `ea00173`). 게이트 A(옵션 A 통합 승인), STOP 4~5 구현·자동 검증·자체 diff 검토, 게이트 B(실기기 설치·ADB 선행 검증), 사용자 감각 QA 9/9 통과, 게이트 C(Git 1단계 승인)까지 마쳤고, 문서 갱신·명시적 commit·push·PR 생성·필수 CI 확인을 진행한다. 최종 PR 번호·SHA·CI 결과는 완료보고에 남기며, 게이트 D 승인 전 main 병합과 브랜치 정리는 실행하지 않는다.
+- **상태:** 수동 표준 모드, 브랜치 `fix/day173-lint-quality`(기준 main `0b06a57`). 게이트 A(오류 5건, A안), 게이트 B(실기기 설치 생략), CI 편입 설계, 게이트 C(Git 1단계)까지 승인받았다. PR 번호·SHA·실제 CI 결과는 완료보고에 남긴다. 게이트 D 승인 전에는 main 병합과 브랜치 정리를 하지 않는다.
+- **앱 동작:** 바뀐 것이 없다. Room schema **20**, 편집 초안 **v5**, 저장·공유·내보내기 형식 무변경.
+- **폰(SM-S936N)에 있는 앱:** 173일차 책임 분리 빌드 그대로다. 이번 변경은 설치하지 않았다.
+
+## 이번에 한 일
+
+- **Lint 오류 5건 해결(예외 처리·baseline·규칙 비활성화 없음):**
+  - `StampFeelHaptics.kt` `NewApi` 3건: 오탐. API 30 확인이 다른 줄에 있어 Lint가 못 알아봤다. 확인을 진동 호출 바로 앞에도 두었다. 디버그 실험실 전용이고 세기·길이·순서 계산은 그대로다.
+  - `PostcardBackRenderingTest.kt` `RememberReturnType` 1건: 오탐(실제로는 `true` 반환). 필요 없는 `remember`를 뺐다. 검사 조건·기대값은 그대로다.
+  - `AndroidManifest.xml` `PermissionImpliesUnsupportedChromeOsHardware` 1건: 실제 선언 누락. `android.hardware.camera`를 `required="false"`로 선언했다. 권한·보안 설정은 그대로이고, 카메라 없는 기기도 설치 대상이 된다.
+- **Lint CI 편입:** 필수 `build-and-test` 안에서 APK 단계 뒤에 `:app:lintDebug`를 실행한다. 오류는 필수 체크를 실패시키고 경고·힌트는 막지 않는다. HTML·XML 보고서는 민감정보 검사를 통과해야만 14일 보관한다. `verified-merge`는 PR에서 Lint 단계가 실제로 성공했을 때만 인정한다. 필수 체크 이름·브랜치 보호·JDK·`docs-only` 조건은 그대로다.
+
+## 검증 결과 (독립 상태 구분)
+
+| Lint | 작업 전(main `0b06a57`) | 작업 후 |
+|---|---:|---:|
+| 오류 | 5 | **0** |
+| 경고 | 123 | 123 |
+| 힌트 | 19 | 19 |
+| 전체 | 147 | **142** |
+| 종료 코드 | 1 | **0** |
+
+- **로컬 자동 검증(실행·통과):** 위 Lint(강제 재실행), 전체 JVM **1,816/1,816**(215 suites, 실패·건너뜀 0), Debug APK 빌드, instrumentation APK 컴파일, `git diff --check`, 민감정보 검사. 미추적 보호 자료 320개 해시 무변경.
+- **로컬 판정 시험(실행·통과):** 가짜 GitHub 응답으로 실제 판정 스크립트를 돌려 13/13 확인. Lint 누락·실패·건너뜀·취소는 모두 전체 검증으로 떨어지고, 수정 전 스크립트는 Lint 누락을 통과시켰다. 실제 GitHub CI 결과와는 별개다.
+- **실제 GitHub Actions CI:** 이 문서 작성 시점에는 미실행. 결과는 완료보고에 남긴다.
+- **실기기:** 사용자가 **이번 작업에 한해** 설치 생략을 승인했다.
+- **미검증:** 엽서 뒷면 instrumentation test 실제 실행(컴파일만 함), 카메라 없는 기기의 실제 동작, 디버그 실험실의 실제 햅틱 감각.
+
+## 남은 Lint 지적 142건 = 경고 123 + 힌트 19 (수정 미승인)
+
+- **유지보수성 76:** `UseKtx` 67, `ModifierParameter` 6, `ModifierFactoryExtensionFunction` 2, `ObsoleteSdkInt` 1. `UseKtx` 중 17건은 `PostcardRenderSpec`·`PostcardImageExporter`라 저장 결과 비교 없이 고치지 않는다.
+- **성능 26:** `AutoboxingStateCreation` 19(힌트 전부), `IconLocation` 4, `UseOfNonLambdaOffsetOverload` 3. 체감 문제는 확인된 것이 없다. 도장 이미지 폴더를 옮기면 읽는 크기가 달라져 저장 결과가 변할 수 있다.
+- **호환성 22:** `LocalContextResourcesRead` 7, `ConfigurationScreenWidthHeight` 6, 실험실 화면 방향 6(`LockedOrientationActivity`·`DiscouragedApi` 각 3), `DefaultLocale`·`InlinedApi`·`OldTargetApi` 각 1.
+- **버전 알림 12:** `NewerVersionAvailable` 7, `GradleDependency` 4, `AndroidGradlePluginVersion` 1.
+- **미사용 자원 3:** 전부 로컬 미추적 보호 이미지라 삭제 대상이 아니다. 저장소에 없으므로 CI에서는 나오지 않는다.
+- **오탐 3:** `TextConcatSpace` 2, `WrongCommentType` 1.
+- **후속 후보(미승인):** ① `CameraScreen.kt` 배율 숫자의 언어별 표기, ② `StampFeelHaptics.kt`의 API 31 진동을 API 30에서도 조회, ③ 출시 전 `targetSdk` 34 상향 검토.
+
+## 남은 위험
+
+- Lint 도구나 규칙이 바뀌면 코드가 그대로여도 새 오류로 CI가 막힐 수 있다. 숨기지 말고 원인을 조사한다.
+- 로컬 Lint XML에는 개인 PC 경로가 들어간다. 로컬 보고서를 공개 장소에 올리지 않는다.
+- 아래 "기존 보류 작업"과 "잠재 결함 후보"는 이번에 건드리지 않았고 그대로 남아 있다.
+
+# 앞선 작업 — 2026-12-26 173일차 제코 · DetailScreen·DetailViewModel 추가 책임 분리 및 테스트 보호 체계 개선 (PR #85 병합 완료, main `0b06a57`)
+
+- **상태:** 병합까지 완료했다. 아래는 당시 마감 기록이다. 수동 표준 모드, 브랜치 `refactor/day173-detail-responsibilities`(기준 main `ea00173`). 게이트 A(옵션 A 통합 승인), STOP 4~5 구현·자동 검증·자체 diff 검토, 게이트 B(실기기 설치·ADB 선행 검증), 사용자 감각 QA 9/9 통과, 게이트 C(Git 1단계 승인)까지 마쳤고, 문서 갱신·명시적 commit·push·PR 생성·필수 CI 확인을 진행한다. 최종 PR 번호·SHA·CI 결과는 완료보고에 남기며, 게이트 D 승인 전 main 병합과 브랜치 정리는 실행하지 않는다.
 - **제품 코드 변경 요약 (기능·디자인·조작감·저장 형식 무변경):**
   - **`DetailScreen` 추가 분리 (S1~S5, 신규 6파일):** `DetailScreen.kt` 5,289 → **1,994줄**(코드 4,540 → 1,714줄). `DetailScreen(...)` JVM 메서드 크기(최신 빌드 실측) **44,116 B(한도 65,535 B의 67.3%) → 26,119 B(39.9%, 여유 39,416 B)**. 편집 화면 관련 23파일 총합은 7,795 → 8,098줄(+303줄, 파일 경계·인자 시그니처 비용).
     - `CanvasGeometry.kt`(393줄): 캔버스 좌표계 변환·배치 경계·히트 계산 순수 함수
@@ -43,8 +89,8 @@
 ## 기존 보류 작업 및 미검증 항목
 
 - **업무지시서 008(사진 조정 저장 데이터 무결성 시나리오 A~E):** 이번 리팩터링 범위 외로 계속 보류 중(별도 승인 시 재개).
-- **기존 `knownBehavior` 4건·기존 lint 오류 5건:** 이번 범위 외로 유지.
-- **미검증:** `PostcardFlipCanvasFrame.kt` 2줄 보정 이후 전체 `lintDebug` 재실행, 실기기 instrumentation(21건/8파일), TalkBack, 큰 글꼴 실기기.
+- **기존 `knownBehavior` 4건:** 이번 범위 외로 유지. 기존 lint 오류 5건은 맨 위 추가 작업에서 해결했다.
+- **미검증:** 실기기 instrumentation(21건/8파일), TalkBack, 큰 글꼴 실기기.
 
 ## 직전 작업 — 2026-12-25 172일차 제코 · 사진 조정 저장 경합 재현·수정 및 회귀 방지 (PR #84 병합 완료, main `ea00173`)
 

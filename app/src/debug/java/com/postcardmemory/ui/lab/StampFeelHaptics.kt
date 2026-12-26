@@ -104,8 +104,8 @@ class StampFeelHaptics(context: Context) {
             }
         var note = ""
         val effect: VibrationEffect =
-            when (method) {
-                Method.COMPOSITION -> {
+            when {
+                method == Method.COMPOSITION && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
                     val c = VibrationEffect.startComposition()
                     val base = group.first().atMs
                     var prevEnd = base
@@ -124,7 +124,7 @@ class StampFeelHaptics(context: Context) {
                     note = parts.joinToString(", ") + if (shifted > 0) " · 겹쳐서 밀린 조각 ${shifted}개" else ""
                     c.compose()
                 }
-                Method.WAVEFORM -> {
+                method == Method.WAVEFORM -> {
                     val timings = mutableListOf<Long>()
                     val amps = mutableListOf<Int>()
                     val base = group.first().atMs
@@ -143,7 +143,7 @@ class StampFeelHaptics(context: Context) {
                     note = "조각 ${timings.size}개 · 총 ${timings.sum()}ms"
                     VibrationEffect.createWaveform(timings.toLongArray(), amps.toIntArray(), -1)
                 }
-                Method.ONESHOT -> {
+                else -> {
                     // 진폭 조절이 없으면 기본 세기, 첫 펄스만
                     val p = group.first()
                     val amp =
