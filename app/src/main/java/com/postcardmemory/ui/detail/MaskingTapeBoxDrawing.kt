@@ -41,7 +41,6 @@ internal object TapeBoxGeometry {
     const val RADIUS = 26f
     const val CENTER_Y = 38f
     const val LIP = 54f
-    const val REST = 12f
     const val SIDE = RADIUS * .3f
     val lipAngle = asin((LIP - CENTER_Y) / RADIUS)
     fun rollX(index: Int, scroll: Float) = WALL + 12f + SIDE + index * SLOT - scroll

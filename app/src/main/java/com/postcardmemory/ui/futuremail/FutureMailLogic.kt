@@ -124,11 +124,6 @@ fun futureMailProgressPercent(
         .coerceIn(0, 100)
 }
 
-fun futureMailShipSlotIndex(progressPercent: Int): Int =
-    (progressPercent.coerceIn(0, 100) / 100.0 * 10.0)
-        .roundToInt()
-        .coerceIn(0, 10)
-
 /**
  * 배송 중인(SENT) 엽서 목록을 도착일(자정 기준) 단위로 묶어 날짜순으로
  * 정렬한다. 내용(사진/문구 등)은 postcardIds만 남기고 전혀 담지 않아,

@@ -2,7 +2,6 @@ package com.postcardmemory.ui.lab
 
 import com.postcardmemory.ui.detail.inkpad.PressCurve
 import com.postcardmemory.ui.detail.inkpad.PressMotion
-import com.postcardmemory.ui.detail.inkpad.PressPhase
 import com.postcardmemory.ui.detail.inkpad.PressTimeline
 
 import kotlin.math.roundToInt
