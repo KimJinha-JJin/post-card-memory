@@ -842,7 +842,7 @@ private fun DrawScope.drawFanDeck(
                             style = Stroke(width = 0.8f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 2.5f)))
                         )
                         drawPlus(Offset(0f, y + l.chipHeight * 0.38f), 4f)
-                        if (detail) drawCentered(text, "담기", Offset(0f, y + l.chipHeight * 0.74f), l.chipWidth, l.chipHeight * 0.4f)
+                        if (detail) drawCentered(text, "담기", Offset(0f, y + l.chipHeight * 0.74f), l.chipWidth)
                     }
                 }
                 FanDeckStripKind.COVER -> {
@@ -904,7 +904,7 @@ private fun DrawScope.drawRemoveMark(topLeft: Offset) {
 }
 
 /** 장 좌표(dp)의 가로 글자 한 줄을 [center] 가운데에 맞춰 그린다. */
-private fun DrawScope.drawCentered(text: DeckText, s: String, center: Offset, maxWidth: Float, maxHeight: Float) {
+private fun DrawScope.drawCentered(text: DeckText, s: String, center: Offset, maxWidth: Float) {
     val dp = density
     var sp = text.labelSp
     var t = text.layout(s, sp, Constraints.Infinity, 1)

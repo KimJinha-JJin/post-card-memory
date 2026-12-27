@@ -371,8 +371,8 @@ class PostcardDraftStorageTest {
     fun deleteDraft_isSafeWhenFileDoesNotExist() {
         val filesDir = tempFolder.newFolder("files")
 
-        // 예외 없이 조용히 넘어가야 한다.
-        PostcardDraftStorage.deleteDraft(filesDir, 555L)
+        // 지울 것이 없으면 실패가 아니라 이미 지워진 상태(true)로 본다.
+        assertTrue(PostcardDraftStorage.deleteDraft(filesDir, 555L))
     }
 
     @Test
@@ -429,8 +429,17 @@ class PostcardDraftStorageTest {
     fun deleteDraft_isSafeWhenStickerBackgroundDirDoesNotExist() {
         val filesDir = tempFolder.newFolder("files")
 
-        // 예외 없이 조용히 넘어가야 한다(디렉터리 자체가 없는 경우).
-        PostcardDraftStorage.deleteDraft(filesDir, 999L)
+        // 스티커 누끼가 없는 초안: 초안 파일은 있고 누끼 폴더만 없다.
+        PostcardDraftStorage.saveDraftAtomically(filesDir, draft(postcardId = 999L))
+        val draftFile = File(filesDir, "drafts/edit_state/999.draft.txt")
+        val draftBgDir = PostcardDraftStorage.draftStickerBackgroundDir(filesDir, 999L)
+        assertTrue(draftFile.exists())
+        assertFalse(draftBgDir.exists())
+
+        assertTrue(PostcardDraftStorage.deleteDraft(filesDir, 999L))
+
+        assertFalse(draftFile.exists())
+        assertFalse("없던 누끼 폴더를 새로 만들지 않는다", draftBgDir.exists())
     }
 
     /**

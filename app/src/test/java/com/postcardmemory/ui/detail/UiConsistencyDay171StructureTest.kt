@@ -47,14 +47,17 @@ class UiConsistencyDay171StructureTest {
 
     @Test
     fun plainCancelText_isAlwaysTheQuietInk() {
+        var checked = 0
         for ((file, text) in sources) {
             for (match in Regex("""(?<![A-Za-z])Text\(\s*(text\s*=\s*)?"취소"""").findAll(text)) {
                 val call = callAt(text, match.range.first)
                 // 갤러리 여러 장 삭제 창의 테두리 버튼은 버튼 자체가 색을 정한다(141일차 확정 디자인).
                 if (file == "GalleryScreen.kt") continue
                 assertTrue("$file: $call", Regex("""color\s*=\s*InkSecondary""").containsMatchIn(call))
+                checked++
             }
         }
+        assertTrue("취소 글자를 하나도 찾지 못함", checked > 0)
     }
 
     @Test

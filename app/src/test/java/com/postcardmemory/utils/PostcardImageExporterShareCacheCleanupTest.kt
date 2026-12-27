@@ -112,6 +112,9 @@ class PostcardImageExporterShareCacheCleanupTest {
             shareDir = shareDir,
             currentFileName = "current.png"
         )
+
+        assertTrue("빈 공유 폴더 자체는 남겨 둔다", shareDir.isDirectory)
+        assertTrue(shareDir.listFiles()!!.isEmpty())
     }
 
     @Test
@@ -122,6 +125,8 @@ class PostcardImageExporterShareCacheCleanupTest {
             shareDir = shareDir,
             currentFileName = "current.png"
         )
+
+        assertFalse("정리가 없던 폴더를 만들지 않는다", shareDir.exists())
     }
 
     @Test

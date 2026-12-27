@@ -38,6 +38,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
@@ -558,6 +559,19 @@ class DetailViewModel @Inject constructor(
     private val promotedStickerCacheSources =
         java.util.concurrent.ConcurrentHashMap.newKeySet<Uri>()
 
+    // 174일차: 디스크에 남아 있는 초안이 가리키는 스티커. 화면에서 이미 뺐어도 초안이 다시 저장되기
+    // 전에는 재진입 때 이 파일들로 복원되므로 정리에서 보호한다. 초안 쓰기·삭제와 같은 draftSaveMutex 안에서 함께 바꾼다(첫 로드 제외).
+    @Volatile
+    private var persistedDraftStickers: List<PhotoStickerItem> = emptyList()
+
+    // 174일차: 완료 저장 교체가 일부만 끝나 확정 파일이 어느 쪽인지 모를 때, 저장하려던 스티커도
+    // 기준선과 함께 보호한다. 다음 완료 저장이 성공하면 비운다.
+    @Volatile
+    private var uncertainConfirmedStickers: List<PhotoStickerItem> = emptyList()
+
+    /** 174일차: 스티커 파일을 읽는 중인 작업(배경제거·복제·통에 담기) 수. 0이 아니면 정리를 미룬다. */
+    private val stickerFileJobCount = AtomicInteger(0)
+
     /** "원래대로"를 눌렀을 때 되돌아갈 확정 저장 상태(임시저장 적용 직전 스냅샷). */
     private var confirmedStickersBaseline: List<PhotoStickerItem> = emptyList()
     private var confirmedSealsBaseline: List<PostcardSealItem> = emptyList()
@@ -595,6 +609,10 @@ class DetailViewModel @Inject constructor(
         confirmedTextStickersBaseline = emptyList()
         confirmedMaskingTapesBaseline = emptyList()
         confirmedLabelStickersBaseline = emptyList()
+        // 이전 엽서의 정리 후보를 새 엽서 기준으로 판정하지 않는다(기준선이 이미 비었다).
+        stickerCleanupCandidates.clear()
+        persistedDraftStickers = emptyList()
+        uncertainConfirmedStickers = emptyList()
 
         clearStickerHistory()
         clearSealHistory()
@@ -640,6 +658,7 @@ class DetailViewModel @Inject constructor(
                 draftCreatedAtMillis = existingDraft.createdAtMillis
                 draftRevisionCounter.set(existingDraft.revision)
                 latestPersistedDraftRevision = existingDraft.revision
+                persistedDraftStickers = existingDraft.stickers
 
                 val restoredStickers =
                     stickerAssetOps.validateAndRepairRestoredStickers(existingDraft.stickers)
@@ -687,6 +706,11 @@ class DetailViewModel @Inject constructor(
                     maskingTapeHistory.retainedSnapshots().flatMap { it.maskingTapes }
                 ).mapNotNull { it.photoUri }
 
+        // 버려지는 스티커 파일을 먼저 후보에 올린다. 디스크 초안이 가리키는 동안은
+        // isStickerFileStillReferenced가 막으므로 실제 정리는 초안 삭제 뒤에 이뤄진다.
+        registerStickerFilesForCleanup(_photoStickers.value)
+        registerStickerHistoryForCleanup()
+
         _photoStickers.value = confirmedStickersBaseline
         _selectedStickerId.value = null
         _photoSeals.value = confirmedSealsBaseline
@@ -714,10 +738,13 @@ class DetailViewModel @Inject constructor(
             draftSaveMutex.withLock {
                 latestPersistedDraftRevision =
                     draftRevisionCounter.incrementAndGet()
-                PostcardDraftStorage.deleteDraft(context, postcardId)
+                if (PostcardDraftStorage.deleteDraft(context, postcardId)) {
+                    persistedDraftStickers = emptyList()
+                }
             }
 
             withContext(Dispatchers.Main) {
+                sweepStickerCleanupCandidates()
                 sweepMaskingTapePhotoCleanupCandidates()
                 _draftSaveStatus.value = DraftSaveStatus.Idle
             }
@@ -846,6 +873,7 @@ class DetailViewModel @Inject constructor(
 
                 if (saved) {
                     latestPersistedDraftRevision = candidateRevision
+                    persistedDraftStickers = promoted
                     promotedStickers = promoted
                 }
 
@@ -963,6 +991,8 @@ class DetailViewModel @Inject constructor(
             if (commitResult == ConfirmedEditTransaction.CommitResult.PARTIALLY_COMMITTED) {
                 // 드문 교체(rename) 실패. 성공으로 다루지 않아 초안·기준선을 그대로 둔다.
                 Log.w(TAG, "완료 저장 교체 일부 실패: postcardId=$postcardId")
+                uncertainConfirmedStickers =
+                    uncertainConfirmedStickers + stagedStickers?.stickers.orEmpty()
             }
             val allSaved =
                 commitResult == ConfirmedEditTransaction.CommitResult.COMMITTED
@@ -974,7 +1004,9 @@ class DetailViewModel @Inject constructor(
                     draftSaveMutex.withLock {
                         latestPersistedDraftRevision =
                             draftRevisionCounter.incrementAndGet()
-                        PostcardDraftStorage.deleteDraft(context, postcardId)
+                        if (PostcardDraftStorage.deleteDraft(context, postcardId)) {
+                            persistedDraftStickers = emptyList()
+                        }
                     }
                 }
             }
@@ -1003,6 +1035,7 @@ class DetailViewModel @Inject constructor(
                     // 119일차: 방금 저장한 상태가 새 확정 상태다. "원래대로"가 이보다 오래된
                     // 상태(그 사이 정리된 누끼를 가리킬 수 있음)로 돌아가지 않게 기준선을 옮긴다.
                     confirmedStickersBaseline = _photoStickers.value
+                    uncertainConfirmedStickers = emptyList()
                     confirmedSealsBaseline = _photoSeals.value
                     confirmedDoodlesBaseline = _doodleStrokes.value
                     confirmedTextStickersBaseline = _textStickers.value
@@ -1027,6 +1060,7 @@ class DetailViewModel @Inject constructor(
                         stagedStickers?.releasedCacheSources.orEmpty()
                     )
 
+                    registerStickerHistoryForCleanup()
                     clearStickerHistory()
                     clearSealHistory()
                     clearDoodleHistory()
@@ -1671,24 +1705,93 @@ class DetailViewModel @Inject constructor(
     }
 
     private fun isStickerFileStillReferenced(
-        uri: Uri
+        uri: Uri,
+        includeHistory: Boolean = true
     ): Boolean =
         isStickerFileReferenced(
             uri = uri,
             currentStickers = _photoStickers.value,
             confirmedBaseline = confirmedStickersBaseline,
             historyStickers =
-                stickerUndoStack.flatMap { it.stickers } +
-                    stickerRedoStack.flatMap { it.stickers },
+                (
+                    if (includeHistory) {
+                        stickerUndoStack.flatMap { it.stickers } +
+                            stickerRedoStack.flatMap { it.stickers }
+                    } else {
+                        emptyList()
+                    }
+                    ) +
+                    persistedDraftStickers +
+                    uncertainConfirmedStickers,
             fileUrisOf = { listOf(it.originalUri, it.removedBgUri) }
         )
 
+    /** 이 엽서의 초안 전용 누끼인지. 화면 안에서는 지우지 않고 나갈 때만 정리한다. */
+    private fun isDraftStickerCutout(uri: Uri): Boolean =
+        uriToLocalStickerFile(uri)?.let { file ->
+            isInsideDirectory(
+                PostcardDraftStorage.draftStickerBackgroundDir(context, currentDraftPostcardId),
+                file
+            )
+        } ?: false
+
+    /** 이 엽서가 관리하는 폴더의 파일인지. 다른 엽서·스티커 통·외부 주소는 정리 후보가 될 수 없다. */
+    private fun isManagedStickerFile(uri: Uri): Boolean {
+        val file = uriToLocalStickerFile(uri) ?: return false
+        return isInsideDirectory(stickerAssetOps.stickerCacheDir(), file) ||
+            isInsideDirectory(
+                PostcardAssetDirectory.STICKER_ORIGINALS
+                    .directory(context.filesDir, currentDraftPostcardId),
+                file
+            ) ||
+            isInsideDirectory(
+                PostcardAssetDirectory.CONFIRMED_STICKER_BACKGROUNDS
+                    .directory(context.filesDir, currentDraftPostcardId),
+                file
+            ) ||
+            isDraftStickerCutout(uri)
+    }
+
+    /**
+     * 174일차: 되돌리기 기록에서 버려지는 스티커의 파일을 정리 후보에 올린다. 되돌리기로 화면에서
+     * 빠진 스티커는 삭제 버튼을 거치지 않아 후보에 오를 기회가 없었다. 지워도 되는지는 여기서
+     * 정하지 않고 sweep이 [isStickerFileStillReferenced]로 다시 확인한다.
+     */
+    private fun registerStickerFilesForCleanup(stickers: List<PhotoStickerItem>) {
+        stickerCleanupCandidates.addAll(
+            stickers
+                .flatMap { listOfNotNull(it.originalUri, it.removedBgUri) }
+                .distinct()
+                .filter { it !in stickerCleanupCandidates && isManagedStickerFile(it) }
+        )
+    }
+
+    private fun registerStickerHistoryForCleanup() {
+        registerStickerFilesForCleanup(
+            stickerUndoStack.flatMap { it.stickers } +
+                stickerRedoStack.flatMap { it.stickers }
+        )
+    }
+
+    private fun launchStickerFileJob(block: suspend CoroutineScope.() -> Unit) {
+        stickerFileJobCount.incrementAndGet()
+        viewModelScope.launch(block = block)
+            .invokeOnCompletion { stickerFileJobCount.decrementAndGet() }
+    }
+
+    private fun isAnyStickerFileInUse(): Boolean =
+        stickerFileJobCount.get() > 0 ||
+            _exportState.value is ExportState.Exporting ||
+            _shareState.value is ShareState.Preparing
+
     private fun sweepStickerCleanupCandidates() {
+        if (isAnyStickerFileInUse()) return
+
         val stillPending =
             stickerCleanupCandidates.toList()
 
         stillPending.forEach { uri ->
-            if (!isStickerFileStillReferenced(uri)) {
+            if (!isStickerFileStillReferenced(uri) && !isDraftStickerCutout(uri)) {
                 stickerCleanupCandidates.remove(uri)
                 deleteStickerCacheUri(uri)
                 deleteStickerOriginalIfUnreferenced(
@@ -1707,18 +1810,50 @@ class DetailViewModel @Inject constructor(
      * launch한 정리 작업은 시작도 못 하고 취소되므로, sticker_originals/
      * 아래 아직 정리되지 않은 원본 파일이 영구적으로 남는다 — 그래서
      * onCleared()가 아니라 scope가 살아있는 이 시점에 직접 기다려야 한다.
+     *
+     * 174일차: 나가면 되돌리기 기록도 사라지는데 기록이 붙잡은 파일을 건너뛰어 영구히 남던
+     * 문제를 막는다. 마지막 편집까지 초안에 저장된 것이 확인될 때만 기록을 비우고 정리한다.
+     * 확인부터 기록 비우기까지는 중단점이 없어 그 사이에 새 편집이 끼지 못하고, 기록을 먼저
+     * 비우므로 화면이 닫히지 않더라도 파일 없는 스티커로 되돌아가는 일이 없다. 저장 실패·시간
+     * 초과·진행 중인 작업이 있으면 아무것도 지우지 않는다.
      */
     private suspend fun awaitStickerCleanupSweep() {
-        val stillPending =
-            stickerCleanupCandidates.toList()
+        if (
+            confirmSaveJob?.isActive == true ||
+            isAnyStickerFileInUse() ||
+            hasUnpersistedDraftEdits(
+                editGeneration = draftEditGeneration.get(),
+                persistedGeneration = draftPersistedGeneration.get()
+            )
+        ) {
+            return
+        }
 
-        stillPending.forEach { uri ->
+        registerStickerHistoryForCleanup()
+        stickerCleanupCandidates.addAll(promotedStickerCacheSources)
+
+        val abandoned =
+            stickerCleanupCandidates.filter { uri ->
+                isManagedStickerFile(uri) &&
+                    !isStickerFileStillReferenced(uri, includeHistory = false)
+            }
+        // 지울 파일이 없으면 글자·라벨과 함께 쓰는 되돌리기 기록을 건드리지 않는다.
+        if (abandoned.isEmpty()) return
+
+        stickerUndoStack.clear()
+        stickerRedoStack.clear()
+        updateStickerHistoryAvailability()
+
+        abandoned.forEach { uri ->
             if (!isStickerFileStillReferenced(uri)) {
                 stickerCleanupCandidates.remove(uri)
+                val isDraftCutout = isDraftStickerCutout(uri)
 
                 withContext(Dispatchers.IO) {
                     uriToLocalStickerFile(uri)
-                        ?.let { file -> deleteStickerCacheFile(file) }
+                        ?.let { file ->
+                            if (isDraftCutout) file.delete() else deleteStickerCacheFile(file)
+                        }
 
                     PhotoStickerImageStorage
                         .deleteOriginalIfUnreferenced(
@@ -1748,9 +1883,10 @@ class DetailViewModel @Inject constructor(
             currentStickerSnapshot(kind)
         )
         if (stickerUndoStack.size > STICKER_HISTORY_LIMIT) {
-            stickerUndoStack.removeFirst()
+            registerStickerFilesForCleanup(stickerUndoStack.removeFirst().stickers)
             sweepStickerCleanupCandidates()
         }
+        registerStickerFilesForCleanup(stickerRedoStack.flatMap { it.stickers })
         stickerRedoStack.clear()
         updateStickerHistoryAvailability()
     }
@@ -2830,7 +2966,7 @@ class DetailViewModel @Inject constructor(
                 sourceUri = sourceUri
             )
 
-        viewModelScope.launch {
+        launchStickerFileJob {
             val result =
                 runCatching { cutoutMaker.removeBackground(sourceUri) }
 
@@ -2869,7 +3005,7 @@ class DetailViewModel @Inject constructor(
         onRemoved: (resultUri: Uri, cutoutSilhouette: List<Offset>) -> Unit,
         onFailed: () -> Unit
     ) {
-        viewModelScope.launch {
+        launchStickerFileJob {
             val result =
                 runCatching { cutoutMaker.removeBackgroundWithSilhouette(sourceUri) }
 
@@ -2947,7 +3083,7 @@ class DetailViewModel @Inject constructor(
                 ?.let(::uriToLocalStickerFile)
                 ?: return
 
-        if (isStickerFileStillReferenced(uri)) {
+        if (isStickerFileStillReferenced(uri) || isDraftStickerCutout(uri)) {
             stickerCleanupCandidates.add(uri)
             return
         }
@@ -3213,7 +3349,7 @@ class DetailViewModel @Inject constructor(
         val sticker =
             _photoStickers.value.find { it.id == stickerId } ?: return
 
-        viewModelScope.launch {
+        launchStickerFileJob {
             val outcome =
                 withContext(Dispatchers.IO) {
                     stickerStashOps.stashPhoto(sticker)
@@ -3312,7 +3448,7 @@ class DetailViewModel @Inject constructor(
         val sourceUri = original.removedBgUri
         val sourcePostcard = _postcard.value?.id
 
-        viewModelScope.launch {
+        launchStickerFileJob {
             val duplicate =
                 withContext(Dispatchers.IO) {
                     stickerAssetOps.buildDuplicatedCutoutSticker(
@@ -3325,7 +3461,7 @@ class DetailViewModel @Inject constructor(
 
             if (_postcard.value?.id != sourcePostcard || _photoStickers.value.none { it.id == stickerId && it.originalUri == original.originalUri }) {
                 duplicate.removedBgUri?.takeIf { it != sourceUri }?.let(::deleteStickerCacheUri)
-                return@launch
+                return@launchStickerFileJob
             }
             recordStickerSnapshotForUndo()
             _photoStickers.value += duplicate
