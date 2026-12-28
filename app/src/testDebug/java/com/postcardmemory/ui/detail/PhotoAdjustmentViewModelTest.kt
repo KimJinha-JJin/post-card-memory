@@ -97,11 +97,14 @@ class PhotoAdjustmentViewModelTest {
     private val calls = mutableListOf<Pair<String, List<Any?>>>()
     private val messages = mutableListOf<String>()
     @Volatile private var failNext = false
+    @Volatile private var beforeRead: ((Long) -> Unit)? = null
+    @Volatile private var afterRead: (() -> Unit)? = null
     /** 다음 쓰기 하나를 이 래치가 열릴 때까지 붙잡는다(저장 경합을 결정적으로 재현). */
     @Volatile private var hold: CountDownLatch? = null
     @Volatile private var entered = CountDownLatch(1)
     @Volatile private var afterWrite: CountDownLatch? = null
     private lateinit var vm: DetailViewModel
+    private lateinit var newEditor: () -> DetailViewModel
     private lateinit var start: Postcard
     private var exit = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
@@ -115,7 +118,11 @@ class PhotoAdjustmentViewModelTest {
         messages.clear(); failNext = false; hold = null; entered = CountDownLatch(1); afterWrite = null
         val dao = Proxy.newProxyInstance(PostcardDao::class.java.classLoader, arrayOf(PostcardDao::class.java)) { _, m, args ->
             when (m.name) {
-                "getPostcardById" -> synchronized(rows) { rows[args[0] as Long] }
+                "getPostcardById" -> {
+                    val id = args[0] as Long
+                    beforeRead?.invoke(id)
+                    synchronized(rows) { rows[id] }.also { afterRead?.invoke() }
+                }
                 "getAllPostcards", "getFutureMailPostcards" -> flowOf(rows.values.toList())
                 "updatePostcardBackgroundState" -> synchronized(rows) {
                     rows[1] = rows.getValue(1).copy(backgroundColorArgb = args[1] as Long, backgroundPattern = args[3] as String); Unit
@@ -150,7 +157,8 @@ class PhotoAdjustmentViewModelTest {
             override fun getCacheDir() = cache
         }
         val repo = PostcardRepository(dao)
-        vm = DetailViewModel(repo, PostcardDeletionManager(context, repo), context, exit)
+        newEditor = { DetailViewModel(repo, PostcardDeletionManager(context, repo), context, exit) }
+        vm = newEditor()
         exit.launch { vm.textScaleSaveErrors.collect { messages += it } }
         if (load) { vm.loadPostcard(1); await("엽서 로드") { ui()?.id == 1L } }
     }
@@ -264,6 +272,170 @@ class PhotoAdjustmentViewModelTest {
         assertEquals(kind.write(start, c), room())
         assertEquals(kind.write(start, c), ui())
         assertTrue("취소는 실패 안내를 띄우지 않는다", messages.isEmpty())
+    }
+
+    private fun leave(editor: DetailViewModel) {
+        var left = false
+        exit.launch(Dispatchers.Main) { editor.awaitPendingStyleSaves(); left = true }
+        await("화면 이탈 또는 대기 상한") { left }
+    }
+
+    @Test
+    fun twoEditors_lateFirstWriteCannotReplaceSecondEdit() = forEachKind { kind ->
+        val second = newEditor()
+        second.loadPostcard(1)
+        await("같은 엽서의 둘째 화면") { second.postcard.value == start }
+        val gate = holdNext()
+        try {
+            kind.save(vm, kind.samples[0])
+            awaitHeld()
+            kind.save(second, kind.samples[1])
+            leave(second)
+        } finally {
+            gate.countDown()
+        }
+        settleWithoutClockSkew()
+        awaitNoClockAdvance("둘째 저장 완료") { written().size == 2 }
+        assertEquals(listOf(kind.samples[0], kind.samples[1]), written().map { it.second.drop(1) })
+        assertEquals(second.postcard.value, room())
+    }
+
+    @Test
+    fun secondEditor_doesNotShowAReadThatPredatesTheFirstEditorsCommit() {
+        open()
+        val next = newEditor()
+        val read = CountDownLatch(1)
+        val resume = CountDownLatch(1)
+        afterRead = {
+            read.countDown()
+            check(resume.await(20, TimeUnit.SECONDS))
+        }
+        try {
+            next.loadPostcard(1)
+            awaitNoClockAdvance("이전 값 조회") { read.count == 0L }
+            afterRead = null
+            val kind = kinds[6]
+            kind.save(vm, kind.samples[2])
+            settleWithoutClockSkew()
+            assertEquals(kind.samples[2], kind.read(room()))
+        } finally {
+            resume.countDown()
+        }
+        awaitNoClockAdvance("둘째 화면 로드") { next.postcard.value != null }
+        assertEquals(room(), next.postcard.value)
+    }
+
+    @Test
+    fun exitTimeoutThenReopen_keepsQueuedSaveAfterViewModelCancellation() {
+        open()
+        val kind = kinds[6]
+        val gate = holdNext()
+        val next = newEditor()
+        try {
+            kinds[0].save(vm, kinds[0].samples[0])
+            awaitHeld()
+            kind.save(vm, kind.samples[1])
+            leave(vm)
+            assertTrue(written().isEmpty())
+            vm.viewModelScope.cancel()
+            next.loadPostcard(1)
+        } finally {
+            gate.countDown()
+        }
+        awaitNoClockAdvance("재진입과 이전 화면 종료") {
+            next.postcard.value != null && vm.viewModelScope.coroutineContext.job.isCompleted
+        }
+        assertEquals(kind.samples[1], kind.read(room()))
+        assertEquals(room(), next.postcard.value)
+    }
+
+    private fun checkQueuedSwitch(kind: Kind, saveSecond: Boolean) {
+        val other = kinds.first { it !== kind }
+        val (requested, preview, second) = kind.samples
+        synchronized(rows) { rows[2] = kind.write(rows.getValue(2), second) }
+        val gate = holdNext()
+        try {
+            other.save(vm, other.samples[0])
+            awaitHeld()
+            kind.save(vm, requested)
+            kind.preview(vm, preview)
+            vm.loadPostcard(2)
+            awaitNoClockAdvance("둘째 엽서") { ui()?.id == 2L }
+            if (saveSecond) kind.save(vm, preview)
+            assertTrue(written().isEmpty())
+        } finally {
+            gate.countDown()
+        }
+        settleWithoutClockSkew()
+        assertEquals(requested, kind.read(room(1)))
+        assertEquals(if (saveSecond) preview else second, kind.read(room(2)))
+        assertEquals(room(2), ui())
+    }
+
+    @Test
+    fun queuedSave_usesRequestedValueAfterSwitch() = forEachKind { checkQueuedSwitch(it, false) }
+
+    @Test
+    fun sameKindOnSecondPostcard_doesNotCancelFirstSave() = forEachKind { checkQueuedSwitch(it, true) }
+
+    @Test
+    fun oldFailure_doesNotRollbackMatchingValueOnSecondPostcard() = forEachKind { kind ->
+        val value = kind.samples[0]
+        synchronized(rows) { rows[2] = kind.write(rows.getValue(2), value) }
+        val gate = holdNext()
+        try {
+            failNext = true
+            kind.save(vm, value)
+            awaitHeld()
+            vm.loadPostcard(2)
+            awaitNoClockAdvance("둘째 엽서") { ui()?.id == 2L }
+        } finally {
+            gate.countDown()
+        }
+        settleWithoutClockSkew()
+        assertEquals(start, room(1))
+        assertEquals(room(2), ui())
+        assertTrue(messages.isEmpty())
+    }
+
+    @Test
+    fun reopeningFirstPostcard_readsAfterItsPendingSave() = forEachKind { kind ->
+        val value = kind.samples[0]
+        val gate = holdNext()
+        try {
+            kind.save(vm, value)
+            awaitHeld()
+            vm.loadPostcard(2)
+            awaitNoClockAdvance("둘째 엽서") { ui()?.id == 2L }
+            vm.loadPostcard(1)
+        } finally {
+            gate.countDown()
+        }
+        awaitIdleViewModel()
+        assertEquals(kind.write(start, value), room(1))
+        assertEquals(room(1), ui())
+    }
+
+    @Test
+    fun requestingVisibleCardAgain_supersedesSlowLoad() {
+        open()
+        val reading = CountDownLatch(1)
+        val gate = CountDownLatch(1)
+        beforeRead = { id ->
+            if (id == 2L) {
+                reading.countDown()
+                check(gate.await(20, TimeUnit.SECONDS))
+            }
+        }
+        try {
+            vm.loadPostcard(2)
+            awaitNoClockAdvance("둘째 엽서 읽기 시작") { reading.count == 0L }
+            vm.loadPostcard(1)
+        } finally {
+            gate.countDown()
+        }
+        awaitIdleViewModel()
+        assertEquals(room(1), ui())
     }
 
     @Test

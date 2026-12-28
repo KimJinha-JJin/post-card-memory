@@ -67,7 +67,6 @@ class PendingSaveViewModelTest {
         Kind("updatePostcardBackPostscript", listOf("추", "추신", "추신!"), { it.backPostscript }, { vm, v -> vm.updateBackPostscript(v) })
     )
     private val layout = kinds[0]
-    private val recipient = kinds[1]
 
     private val start = Postcard(
         id = 1, imagePath = "x", title = "엽서", layoutStyle = "STAMP", message = "원래 글",
@@ -230,30 +229,32 @@ class PendingSaveViewModelTest {
         }
         open()
         failures = if (firstFails) 1 else 0
-        kind.edit(vm, kind.values[0]); waitOnBackground { if (firstFails) failures == 0 else written().isNotEmpty() }
+        // 아주 빠른 Fake 쓰기도 launch가 반환하기 전에는 끝나지 않도록 첫 DAO 진입부터 통제한다.
+        val first = holdNext()
+        try {
+            kind.edit(vm, kind.values[0])
+            waitOnBackground { entered.count == 0L }
+        } finally {
+            first.countDown()
+        }
+        waitOnBackground { if (firstFails) failures == 0 else written().isNotEmpty() }
         val other = kinds.last { it !== kind }
         val gate = holdNext()
-        other.edit(vm, other.values[0]); waitOnBackground { entered.count == 0L }
-        kind.edit(vm, kind.values[1])
-        assertEquals("첫 저장은 아직 화면으로 돌아오지 않았다", 3, saving())
-        await("첫 저장 복귀") { saving() == 2 }
-        gate.countDown(); settle()
+        try {
+            other.edit(vm, other.values[0]); waitOnBackground { entered.count == 0L }
+            kind.edit(vm, kind.values[1])
+            assertEquals("첫 저장은 아직 화면으로 돌아오지 않았다", 3, saving())
+            await("첫 저장 복귀") { saving() == 2 }
+        } finally {
+            gate.countDown()
+        }
+        settle()
         return kind.read(ui()!!) to kind.read(room())
     }
 
     @Test
-    fun saveReturningLate_doesNotPutTheOldValueBack() = kinds.drop(1).forEach { kind ->
+    fun saveReturningLate_doesNotPutTheOldValueBack() = kinds.forEach { kind ->
         assertEquals(kind.daoCall, kind.values[1] to kind.values[1], editWhileThePreviousSaveIsReturning(kind))
-    }
-
-    /**
-     * 지금 동작을 기록해 둔 시험이다(바람직하다는 뜻이 아니다). 레이아웃 저장만 끝난 뒤 자기가 쓴 값을 화면에
-     * 다시 적으므로, 그 사이 고른 새 레이아웃이 화면과 DB 모두에서 옛 값으로 밀려난다. 화면은 저장하는 동안
-     * 레이아웃 단추를 꺼 두어 평소에는 겹치지 않는다. 별도 작업에서 고치면 기대값을 새 값으로 바꾸고 위 시험에 합친다.
-     */
-    @Test
-    fun knownBehavior_layoutSaveReturningLate_putsTheOldLayoutBack() {
-        assertEquals(layout.values[0] to layout.values[0], editWhileThePreviousSaveIsReturning(layout))
     }
 
     @Test
@@ -273,13 +274,13 @@ class PendingSaveViewModelTest {
         assertEquals(kind.daoCall, kind.values[1] to kind.values[1], editWhileThePreviousSaveIsReturning(kind, firstFails = true))
     }
 
-    /**
-     * 지금 동작을 기록해 둔 시험이다(바람직하다는 뜻이 아니다). 연달아 고친 두 번이 모두 실패하면 뒷면 편지와
-     * 추신은 DB를 다시 읽어 저장된 값으로 돌아가지만, 받는 사람 수식언은 저장된 적 없는 첫 번째 값이 화면에 남는다.
-     * 별도 작업에서 고치면 이 시험의 기대값도 [start]로 바꾼다.
-     */
     @Test
-    fun knownBehavior_twoFailuresInARow_leaveRecipientOnAnUnsavedValue() = kinds.drop(1).forEach { kind ->
+    fun twoBackFailuresInARow_restoreSavedValue() = kinds.drop(1).forEach(::checkTwoFailures)
+
+    @Test
+    fun twoLayoutFailuresInARow_restoreSavedValue() = checkTwoFailures(layout)
+
+    private fun checkTwoFailures(kind: Kind) {
         open()
         failures = 2
         val first = holdNext()
@@ -290,7 +291,7 @@ class PendingSaveViewModelTest {
         await("첫 실패 처리") { saving() == 1 }
         second.countDown(); settle()
         assertEquals(start, room())
-        assertEquals(kind.daoCall, if (kind === recipient) kind.values[0] else kind.read(start), kind.read(ui()!!))
+        assertEquals(kind.daoCall, kind.read(start), kind.read(ui()!!))
     }
 
     // ---- 화면 이탈 ----
@@ -335,6 +336,26 @@ class PendingSaveViewModelTest {
             }
             assertEquals("[$name] 대기=$wait", wait, saved(room()))
         }
+    }
+
+    @Test
+    fun exitTimeout_doesNotCancelQueuedStyleWrites() = exitSaves.forEachIndexed { index, (_, edit, saved) ->
+        open()
+        val gate = holdNext()
+        try {
+            val blocker = kinds[if (index == 0) 1 else 0]
+            blocker.edit(vm, blocker.values[0])
+            awaitHeld()
+            edit()
+            val left = startLeaving()
+            await("대기 상한", left)
+            assertEquals(start, room())
+            store.clear()
+        } finally {
+            gate.countDown()
+        }
+        await("화면 종료 후 쓰기") { saving() == 0 }
+        assertTrue("대기 상한 뒤에도 저장해야 한다: $index", saved(room()))
     }
 
     @Test
