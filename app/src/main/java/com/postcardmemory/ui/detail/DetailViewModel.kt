@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
@@ -56,6 +57,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -72,6 +74,15 @@ internal const val MASKING_TAPE_HISTORY_LIMIT = 50
 private const val PHOTO_TRANSFORM_HISTORY_LIMIT = 50
 private const val DRAFT_AUTOSAVE_DEBOUNCE_MS = 900L
 private const val PENDING_STYLE_SAVE_TIMEOUT_MS = 2_000L
+
+// 같은 저장소·엽서의 로드와 쓰기가 겹치는 동안만 공유한다. 등록·해제는 viewModelScope의 메인에서 한다.
+private class PendingStyleWrites {
+    val jobs = mutableSetOf<Job>()
+    var revision = 0L
+    var readers = 0
+}
+
+private val pendingStyles = mutableMapOf<Pair<PostcardRepository, Long>, PendingStyleWrites>()
 
 sealed interface DraftSaveStatus {
 
@@ -431,8 +442,13 @@ class DetailViewModel @Inject constructor(
         _stickerStashMessages.receiveAsFlow()
 
 
-    // 사진 조정 종류마다 마지막 저장 하나. 같은 종류의 새 저장이 이전 저장을 취소한다(savePhotoAdjustment).
-    private val photoAdjustmentSaveJobs = mutableMapOf<PhotoAdjustment<*>, Job>()
+    // 같은 엽서를 다시 열어도 별도 세션이다. 로드 요청부터 이전 화면의 값을 재사용하지 않는다.
+    private class PhotoSession(val postcardId: Long)
+    private data class PhotoSaveKey(val session: PhotoSession, val adjustment: PhotoAdjustment<*>)
+
+    private var pendingPhotoSession: PhotoSession? = null
+    @Volatile private var photoSession: PhotoSession? = null
+    private val photoAdjustmentSaveJobs = mutableMapOf<PhotoSaveKey, Job>()
 
     // 156일차: 배경 세 값(색·무늬·세기)을 함께 쓰는 유일한 배경 저장 Job(launchBackgroundSave).
     private var backgroundColorSaveJob: Job? = null
@@ -488,28 +504,39 @@ class DetailViewModel @Inject constructor(
     private var backMessageSaveJob: Job? = null
     private var backPostscriptSaveJob: Job? = null
     private var backMessageEditVersion = 0L
+    private var recipientEditVersion = 0L
+    private var layoutEditVersion = 0L
     private var backPostscriptEditVersion = 0L
 
     private var confirmSaveJob: Job? = null
 
-    /**
-     * 개별 스타일 저장(위 Job들)의 실제 DAO 쓰기 구간을 직렬화한다.
-     * 각 저장은 이 Mutex를 획득한 시점에
-     * _postcard.value에서 자신이 쓸 값을 다시 읽어서 DAO에 넘기므로(호출
-     * 시점에 캡처해둔 값이 아니라), 완료 순서가 뒤바뀌어도 가장 나중에
-     * 커밋하는 저장이 항상 그 순간의 실제 화면 상태를 그대로 쓰게 된다 —
-     * 서로 다른 개별 저장 중 어느 쪽이 사용자의 시간상 마지막
-     * 조작이었는지와 무관하게, "다시 읽기 + 직렬화"만으로 항상 최신 조작이
-     * 최종 Room 상태가 된다. Mutex 없이 다시 읽기만 하면 읽기와 커밋 사이의
-     * 시간차 때문에 오래된 읽기가 나중에 커밋되며 다시 역전될 수 있어 두
-     * 가지를 함께 써야 한다.
-     *
-     * 새 저장이 이전 Job을 cancel()하지 않는 저장도 재읽기+직렬화만으로
-     * 최종 상태에 수렴한다(da80596). backgroundColorSaveJob은 HSV drag에서
-     * 유일하게 연속 호출되므로 이전 Job을 취소해 불필요한 Room 쓰기를 줄이고,
-     * 나머지 단발성 저장은 이 수렴 보장을 그대로 사용한다.
-     */
+    // 한 화면의 DAO 구간은 이 잠금으로, 여러 화면의 같은 엽서는 요청 순서로 직렬화한다.
     private val styleWriteMutex = Mutex()
+    private var timedOutStyleJobs = emptySet<Job>()
+
+    // 화면은 결과만 기다린다. 이탈 대기 상한을 넘긴 쓰기만 화면 종료 뒤에도 마저 끝낸다.
+    private suspend fun persistStyle(id: Long, write: suspend () -> Unit) {
+        val owner = currentCoroutineContext().job
+        val key = repository to id
+        val pending = pendingStyles.getOrPut(key) { PendingStyleWrites() }
+        val earlier = pending.jobs.toList()
+        val work = exitSaveScope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
+            earlier.joinAll()
+            write()
+        }
+        pending.revision++
+        pending.jobs.add(work)
+        try {
+            work.await()
+        } catch (cancelled: CancellationException) {
+            if (viewModelScope.isActive || owner !in timedOutStyleJobs) work.cancel()
+            withContext(NonCancellable) { work.join() }
+            throw cancelled
+        } finally {
+            pending.jobs.remove(work)
+            if (pending.jobs.isEmpty() && pending.readers == 0) pendingStyles.remove(key)
+        }
+    }
 
     // ---- 편집 초안(스티커·도장) 자동저장 ----
 
@@ -1997,18 +2024,34 @@ class DetailViewModel @Inject constructor(
         postcardId: Long
     ) {
         // Activity recreation must not replace in-flight text with an older Room read.
-        if (_postcard.value?.id == postcardId) return
+        if (photoSession?.postcardId == postcardId && _postcard.value?.id == postcardId) return
+        val session = PhotoSession(postcardId)
+        photoSession = null
+        pendingPhotoSession = session
         clearPhotoTransformHistory()
         clearBackgroundEditing()
         synchronized(persistedBackgroundLock) { persistedBackground = null }
 
         viewModelScope.launch {
-            val loadedPostcard =
-                withContext(Dispatchers.IO) {
-                    repository.getPostcardById(
-                        postcardId
-                    )
-                }
+            val key = repository to postcardId
+            val pending = pendingStyles.getOrPut(key) { PendingStyleWrites() }
+            pending.readers++
+            var loadedPostcard: Postcard?
+            try {
+                // 조회가 돌아오기 전에 다른 화면에서 새 저장을 요청했다면 그 저장 뒤에 다시 읽는다.
+                do {
+                    val revision = pending.revision
+                    pending.jobs.toList().joinAll()
+                    if (pendingPhotoSession !== session) return@launch
+                    loadedPostcard = withContext(Dispatchers.IO) { repository.getPostcardById(postcardId) }
+                    if (pendingPhotoSession !== session) return@launch
+                } while (revision != pending.revision)
+            } finally {
+                pending.readers--
+                if (pending.readers == 0 && pending.jobs.isEmpty()) pendingStyles.remove(key)
+            }
+            pendingPhotoSession = null
+            photoSession = session
 
             synchronized(persistedBackgroundLock) {
                 persistedBackground =
@@ -2051,7 +2094,7 @@ class DetailViewModel @Inject constructor(
         _messageSaveState.value = MessageSaveState.Saving
         messageUpdateJob = viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                persistStyle(postcardId) {
                     styleWriteMutex.withLock {
                         repository.updatePostcardMessageAndScale(
                             id = postcardId,
@@ -2094,9 +2137,7 @@ class DetailViewModel @Inject constructor(
      * 뒷면 편지는 타이핑 중 계속 저장을 트리거하므로 updateMessage(다이얼로그
      * "저장" 클릭 시 1회만 호출)와 달리 짧은 시간에 여러 번 겹쳐 호출될 수
      * 있다. Mutex 없이 매번 저장하면 완료 순서가 뒤바뀌어 나중에 입력한
-     * 내용이 먼저 입력한 내용에 덮여 사라질 수 있으므로, launchBackgroundSave와
-     * 동일하게 styleWriteMutex로 직렬화하고 획득 시점에 _postcard.value를
-     * 다시 읽어서 쓴다.
+     * 내용이 먼저 입력한 내용에 덮여 사라질 수 있으므로 요청한 값을 순서대로 쓴다.
      */
     fun updateBackRecipientModifier(
         backRecipientModifier: String
@@ -2110,8 +2151,7 @@ class DetailViewModel @Inject constructor(
                 BACK_RECIPIENT_MODIFIER_MAX_LENGTH
             )
 
-        val previous =
-            currentPostcard.backRecipientModifier
+        val editVersion = ++recipientEditVersion
 
         _postcard.value =
             currentPostcard.copy(
@@ -2120,28 +2160,22 @@ class DetailViewModel @Inject constructor(
 
         backRecipientModifierSaveJob = viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                persistStyle(currentPostcard.id) {
                     styleWriteMutex.withLock {
-                        val latest =
-                            _postcard.value
-                                ?: return@withLock
                         repository.updatePostcardBackRecipientModifier(
                             id = currentPostcard.id,
-                            backRecipientModifier =
-                                latest.backRecipientModifier
+                            backRecipientModifier = normalized
                         )
                     }
                 }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                if (
-                    _postcard.value?.backRecipientModifier ==
-                    normalized
-                ) {
+                val persisted = readAfterBackSaveFailure(currentPostcard)
+                if (recipientEditVersion == editVersion && _postcard.value?.id == currentPostcard.id) {
                     _postcard.value =
                         _postcard.value?.copy(
-                            backRecipientModifier = previous
+                            backRecipientModifier = persisted.backRecipientModifier
                         )
                 }
 
@@ -2168,20 +2202,18 @@ class DetailViewModel @Inject constructor(
             )
 
         val now = System.currentTimeMillis()
-        _postcard.value = currentPostcard.withBackMessage(normalized, now, writingOffsetMinutes(now))
+        val edited = currentPostcard.withBackMessage(normalized, now, writingOffsetMinutes(now))
+        _postcard.value = edited
 
         backMessageSaveJob = viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                persistStyle(currentPostcard.id) {
                     styleWriteMutex.withLock {
-                        val latest =
-                            _postcard.value
-                                ?: return@withLock
                         repository.updatePostcardBackMessage(
                             id = currentPostcard.id,
-                            backMessage = latest.backMessage,
-                            writtenAt = latest.backWrittenAt,
-                            offsetMinutes = latest.backWrittenOffsetMinutes
+                            backMessage = edited.backMessage,
+                            writtenAt = edited.backWrittenAt,
+                            offsetMinutes = edited.backWrittenOffsetMinutes
                         )
                     }
                 }
@@ -2189,7 +2221,7 @@ class DetailViewModel @Inject constructor(
                 throw exception
             } catch (exception: Exception) {
                 val persisted = readAfterBackSaveFailure(currentPostcard)
-                if (backMessageEditVersion == editVersion) {
+                if (backMessageEditVersion == editVersion && _postcard.value?.id == currentPostcard.id) {
                     _postcard.value =
                         _postcard.value?.copy(
                             backMessage = persisted.backMessage,
@@ -2213,17 +2245,16 @@ class DetailViewModel @Inject constructor(
         _postcard.value = current.copy(backPostscript = normalized)
         backPostscriptSaveJob = viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) {
+                persistStyle(current.id) {
                     styleWriteMutex.withLock {
-                        val latest = _postcard.value ?: return@withLock
-                        repository.updatePostcardBackPostscript(current.id, latest.backPostscript)
+                        repository.updatePostcardBackPostscript(current.id, normalized)
                     }
                 }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
                 val persisted = readAfterBackSaveFailure(current)
-                if (backPostscriptEditVersion == editVersion) {
+                if (backPostscriptEditVersion == editVersion && _postcard.value?.id == current.id) {
                     _postcard.value = _postcard.value?.copy(backPostscript = persisted.backPostscript)
                 }
                 Log.w(TAG, "추신 저장 실패", exception)
@@ -2261,8 +2292,7 @@ class DetailViewModel @Inject constructor(
             return
         }
 
-        val previousLayoutStyle =
-            currentPostcard.layoutStyle
+        val editVersion = ++layoutEditVersion
 
         _postcard.value =
             currentPostcard.copy(
@@ -2274,39 +2304,20 @@ class DetailViewModel @Inject constructor(
 
         layoutStyleSaveJob = viewModelScope.launch {
             try {
-                val writtenLayoutStyle =
-                    withContext(Dispatchers.IO) {
-                        styleWriteMutex.withLock {
-                            val latestLayoutStyle =
-                                _postcard.value?.layoutStyle
-                                    ?: return@withLock null
-                            repository
-                                .updatePostcardLayoutStyle(
-                                    id = currentPostcard.id,
-                                    layoutStyle = latestLayoutStyle
-                                )
-                            latestLayoutStyle
-                        }
+                persistStyle(currentPostcard.id) {
+                    styleWriteMutex.withLock {
+                        repository.updatePostcardLayoutStyle(currentPostcard.id, normalizedLayoutStyle)
                     }
-
-                if (writtenLayoutStyle != null) {
-                    _postcard.value =
-                        _postcard.value?.copy(
-                            layoutStyle = writtenLayoutStyle
-                        )
                 }
-
-                _layoutUpdateState.value =
-                    LayoutUpdateState.Success
+                if (layoutEditVersion == editVersion && _postcard.value?.id == currentPostcard.id) {
+                    _layoutUpdateState.value = LayoutUpdateState.Success
+                }
             } catch (exception: CancellationException) {
                 throw exception
             } catch (exception: Exception) {
-                if (_postcard.value?.layoutStyle == normalizedLayoutStyle) {
-                    _postcard.value =
-                        _postcard.value?.copy(
-                            layoutStyle = previousLayoutStyle
-                        )
-                }
+                val persisted = readAfterBackSaveFailure(currentPostcard)
+                if (layoutEditVersion != editVersion || _postcard.value?.id != currentPostcard.id) return@launch
+                _postcard.value = _postcard.value?.copy(layoutStyle = persisted.layoutStyle)
                 _layoutUpdateState.value =
                     LayoutUpdateState.Error(
                         exception.message
@@ -2346,6 +2357,7 @@ class DetailViewModel @Inject constructor(
         val currentPostcard =
             _postcard.value
                 ?: return
+        if (photoSession?.postcardId != currentPostcard.id) return
 
         _postcard.value =
             adjustment.write(
@@ -2355,9 +2367,8 @@ class DetailViewModel @Inject constructor(
     }
 
     /**
-     * 사진 조정 9종의 유일한 저장 경로. 화면을 먼저 바꾸고, 같은 종류의 이전 저장을 취소한 뒤,
-     * styleWriteMutex 안에서 그 순간의 화면 값을 다시 읽어 쓴다(이유는 [styleWriteMutex] 참고).
-     * 실패하면 그 사이 더 새 값이 들어오지 않았을 때만 저장 직전 값으로 되돌리고 안내한다.
+     * 같은 세션에서는 잠금을 얻은 시점의 미리보기를 저장한다. 다른 세션으로 넘어갔으면
+     * 요청 당시 값만 원래 엽서에 저장하고, 현재 화면과 오류 안내에는 개입하지 않는다.
      */
     private fun <T : Any> savePhotoAdjustment(
         adjustment: PhotoAdjustment<T>,
@@ -2366,6 +2377,8 @@ class DetailViewModel @Inject constructor(
         val currentPostcard =
             _postcard.value
                 ?: return
+        val session = photoSession?.takeIf { it.postcardId == currentPostcard.id } ?: return
+        val key = PhotoSaveKey(session, adjustment)
         val previous =
             adjustment.read(currentPostcard)
         val normalized =
@@ -2374,15 +2387,18 @@ class DetailViewModel @Inject constructor(
         _postcard.value =
             adjustment.write(currentPostcard, normalized)
 
-        photoAdjustmentSaveJobs[adjustment]?.cancel()
-        photoAdjustmentSaveJobs[adjustment] =
-            viewModelScope.launch {
+        photoAdjustmentSaveJobs[key]?.cancel()
+        val job =
+            viewModelScope.launch(start = CoroutineStart.LAZY) {
                 try {
-                    withContext(Dispatchers.IO) {
+                    persistStyle(currentPostcard.id) {
                         styleWriteMutex.withLock {
-                            val latest =
-                                _postcard.value?.let(adjustment.read)
-                                    ?: return@withLock
+                            val visible = _postcard.value
+                            val latest = if (visible?.id == session.postcardId && photoSession === session) {
+                                adjustment.read(visible)
+                            } else {
+                                normalized
+                            }
 
                             adjustment.persist(
                                 repository,
@@ -2394,11 +2410,10 @@ class DetailViewModel @Inject constructor(
                 } catch (exception: CancellationException) {
                     throw exception
                 } catch (_: Exception) {
+                    currentCoroutineContext().ensureActive()
                     val latest = _postcard.value
-                    if (
-                        latest != null &&
-                        adjustment.isSame(adjustment.read(latest), normalized)
-                    ) {
+                    if (photoSession !== session || latest?.id != session.postcardId) return@launch
+                    if (adjustment.isSame(adjustment.read(latest), normalized)) {
                         _postcard.value =
                             adjustment.write(latest, previous)
                     }
@@ -2406,8 +2421,14 @@ class DetailViewModel @Inject constructor(
                     _textScaleSaveErrors.trySend(
                         adjustment.errorMessage
                     )
+                } finally {
+                    if (photoAdjustmentSaveJobs[key] === currentCoroutineContext().job) {
+                        photoAdjustmentSaveJobs.remove(key)
+                    }
                 }
             }
+        photoAdjustmentSaveJobs[key] = job
+        job.start()
     }
 
     fun setStampPhotoScalePreview(scale: Float) =
@@ -2760,7 +2781,7 @@ class DetailViewModel @Inject constructor(
         backgroundColorSaveJob = viewModelScope.launch {
             try {
                 var written = false
-                withContext(Dispatchers.IO) {
+                persistStyle(postcardId) {
                     styleWriteMutex.withLock {
                         val latest =
                             _postcard.value
@@ -2885,8 +2906,8 @@ class DetailViewModel @Inject constructor(
      * 반면 초안 flush는 예전에 이 대기 coroutine 안에서 직접 실행돼
      * 상한 시간이 저장까지 함께 취소했고, debounce Job은 이미 cancel한
      * 뒤라 재시도하는 주체도 없어 사용자의 마지막 편집이 사라질 수 있었다.
-     * 그래서 초안 flush만 exitSaveScope(ViewModel보다 오래 사는 scope)에서
-     * 실행하고 여기서는 join만 기다린다
+     * 초안 flush와 즉시 저장의 DB 쓰기는 exitSaveScope에서 실행한다.
+     * 이탈 대기 상한을 넘긴 DB 쓰기는 화면 종료 후에도 이어진다
      * ([launchSaveAndAwaitWithUiTimeout] 참고).
      *
      * 마지막으로 stickerCleanupCandidates/maskingTapePhotoCleanupCandidates도
@@ -2922,9 +2943,10 @@ class DetailViewModel @Inject constructor(
                 .filter { it.isActive }
 
         if (pendingJobs.isNotEmpty()) {
-            withTimeoutOrNull(PENDING_STYLE_SAVE_TIMEOUT_MS.milliseconds) {
+            val completed = withTimeoutOrNull(PENDING_STYLE_SAVE_TIMEOUT_MS.milliseconds) {
                 pendingJobs.joinAll()
             }
+            if (completed == null) timedOutStyleJobs = pendingJobs.filter { it.isActive }.toSet()
         }
 
         if (draftAutosaveJob?.isActive == true) {

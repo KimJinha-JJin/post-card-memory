@@ -1,5 +1,14 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 175일차 — 엽서별 사진 조정과 화면 이탈 저장 경합 (2026-12-28, 패코)
+
+- JVM `@Test` 총 1,867건(1,858 → 1,867). `src/test` 1,552건, `src/testDebug` 306 → 315건, 파일 수 변화 없음. `src/androidTest` 21건/8파일은 APK 빌드만 확인했어.
+- 로컬 218개 스위트 1,867건 전부 통과. 실패·오류·건너뜀 0. Debug APK와 테스트 APK 빌드 성공. Lint 오류 0·경고 121·힌트 19.
+- `PhotoAdjustmentViewModelTest` 26 → 34건. 잠금 대기 중 엽서 전환, 같은 종류의 저장 간 취소, 다른 화면으로의 실패 복원, 같은 엽서 재진입, 늦은 로드 무시, 두 ViewModel 사이의 쓰기 순서, 조회 중 저장, 대기 상한 후 취소를 검사해. 조정 9종을 순회하는 시험과 대표값으로 로드·종료 경계를 검사하는 시험을 구분했어.
+- `PendingSaveViewModelTest` 16 → 17건. 겹친 레이아웃의 옛 값 되쓰기를 최신 값 유지 시험에 합쳤어. 수식언과 레이아웃이 연속 실패하면 DB 값으로 돌아가는지, 이탈 상한 뒤 화면을 닫아도 6개 즉시 저장 경로가 끝나는지 검사해. 첫 DAO 진입도 래치로 막아 빠른 응답이 메인 복귀 시점 검증을 건너뛰지 않게 했어.
+- 수정 전 실패를 확인하고 관련 87건을 다시 통과했어. 실제 ViewModel·Repository와 메모리 DAO를 사용해. 실제 단말의 Room 장애, 프로세스 강제 종료, 별도 프로세스 사이의 순서는 검증하지 않았어. 174일차 스티커 파일 보호 21건도 통과했어.
+- 실기기에서는 시험 엽서 61번의 크기 변경·실행 취소·다시 실행, 블러 연속 저장 직후 이탈과 재진입, 레이아웃 전환과 재진입을 ADB로 확인했어. 각 값 원복 후 엽서 21개 행과 초안 16개를 설치 전 백업과 대조했어. 실제 저장 장애 주입은 하지 않았어.
+
 ## 174일차 — 스티커 파일 누수 수정과 테스트 보강 (2026-12-27, 피코)
 
 - 최종 `@Test` 집계: 총 JVM **1,858건**(173일차 1,839 → 퇴역 함수 테스트 2건 제거 1,837 → 신규 21건 추가 1,858).
@@ -736,7 +745,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 - **보호 수준:** 강함 (172일차부터 실제 ViewModel이 JVM에서 매번 실행됨. Room 자체는 계측 2건, 80~81일차 emulator 실행 통과).
 - **현재 보호하는 테스트:** `BackgroundEditViewModelTest`(배경), `PhotoAdjustmentViewModelTest`(사진 조정 9종), `PendingSaveViewModelTest`(레이아웃·받는 사람 수식언·뒷면 편지·추신), `LetterSaveViewModelTest`(글귀), `BackgroundColorSaveJobStructureTest`, `PostcardBackgroundColorSaveRaceTest` 계측 2개.
 - **현재 믿어도 되는 것:** 연속 편집에서 마지막 값이 화면과 DB에 남는 것, 늦게 끝나거나 실패한 앞 저장이 새 값을 덮지 않는 것, 실패 뒤 저장된 값 복원과 다음 저장, 옛 배경 이미지 경로 보존.
-- **아직 믿으면 안 되는 것:** `knownBehavior_…`로 기록한 세 동작(사진 조정 실패 뒤 화면 값, 수식언 연속 실패, 겹친 레이아웃 저장)은 옳은 동작이 아니야. 실제 Room의 디스크 오류도 재현하지 않아.
+- **아직 믿으면 안 되는 것:** 사진 미리보기 후 저장 실패 시 화면에 미저장 값이 남는 동작과 Undo 실패 시 이력 불일치는 남아 있어. 실제 Room의 디스크 오류도 재현하지 않아. 수식언 연속 실패와 겹친 레이아웃 저장은 175일차에 수정하고 정상 기대값으로 검증했어.
 - **수동 확인 필요:** 저장 코드를 바꿨을 때만 — 색을 연속 변경하거나 슬라이더를 조절한 뒤 재진입해 마지막 값 확인.
 
 근거: [실제 배경 저장](../../app/src/testDebug/java/com/postcardmemory/ui/detail/BackgroundEditViewModelTest.kt), [실제 저장 경합과 이탈](../../app/src/testDebug/java/com/postcardmemory/ui/detail/PendingSaveViewModelTest.kt), [실제 연결 계측](../../app/src/androidTest/java/com/postcardmemory/PostcardBackgroundColorSaveRaceTest.kt).
