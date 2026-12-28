@@ -118,6 +118,24 @@ class CameraViewModelTest : ScreenViewModelHarness() {
         assertEquals("취소는 오류로 보이지 않는다", CaptureState.Saving, vm.captureState.value)
     }
 
+    /** 175일차: DB 등록이 끝난 뒤 취소가 도착해도, 그 엽서가 가리키는 사진은 지우지 않는다. */
+    @Test
+    fun leavingWhileTheRowIsBeingInserted_keepsThePhotoTheRowPointsTo() {
+        val vm = open()
+        val source = shot()
+        vm.toCrop(source)
+        val gate = CountDownLatch(1)
+        val inserted = mutableListOf<Postcard>()
+        onDao = { _, args -> check(gate.await(20, TimeUnit.SECONDS)); inserted += args[0] as Postcard; 1L }
+        vm.save()
+        await("DB에 닿음") { daoCalls.size == 1 }
+        leaveScreen()
+        gate.countDown()
+        await("임시 사진 정리") { !source.exists() }
+        repeat(5) { settle() }
+        assertTrue("등록된 엽서의 사진이 남아 있다", File(inserted.single().imagePath).isFile)
+    }
+
     @Test
     fun unreadablePhoto_isAnError_andIsRemoved() {
         val vm = open()

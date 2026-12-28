@@ -84,6 +84,13 @@ private class PendingStyleWrites {
 
 private val pendingStyles = mutableMapOf<Pair<PostcardRepository, Long>, PendingStyleWrites>()
 
+/**
+ * 175일차: 진행 중인 초안 저장·완료 저장·초안 폐기와 그 엽서. 이탈 대기 상한을 넘기면 화면이 닫힌 뒤에도
+ * 이어지므로, 같은 엽서를 다시 연 화면은 이 작업들이 끝난 뒤에 파일을 읽는다.
+ */
+private val pendingDecorationWrites =
+    java.util.concurrent.ConcurrentHashMap<Job, Pair<PostcardRepository, Long>>()
+
 sealed interface DraftSaveStatus {
 
     data object Idle : DraftSaveStatus
@@ -540,6 +547,16 @@ class DetailViewModel @Inject constructor(
 
     // ---- 편집 초안(스티커·도장) 자동저장 ----
 
+    private fun trackDecorationWrite(postcardId: Long, job: Job) {
+        pendingDecorationWrites[job] = repository to postcardId
+        job.invokeOnCompletion { pendingDecorationWrites.remove(job) }
+    }
+
+    private suspend fun awaitDecorationWrites(postcardId: Long) {
+        val key = repository to postcardId
+        pendingDecorationWrites.filterValues { it == key }.keys.joinAll()
+    }
+
     private val _draftSaveStatus =
         MutableStateFlow<DraftSaveStatus>(DraftSaveStatus.Idle)
 
@@ -572,6 +589,11 @@ class DetailViewModel @Inject constructor(
     private val draftSaveMutex = Mutex()
     private val draftDeletionGate = DraftDeletionGate(draftSaveMutex)
     private var draftAutosaveJob: Job? = null
+    private var draftDiscardJob: Job? = null
+
+    /** 확정 상태와 초안을 다 불러왔는지. 그 전의 빈 화면 상태로 저장하면 디스크의 초안·확정본을 덮는다. */
+    @Volatile
+    private var decorationsLoaded = false
     private var postcardDeleteJob: Job? = null
 
     // 119일차: 꾸미기 내용이 바뀔 때마다 오르는 편집 세대와, 그 세대가 초안 저장·완료
@@ -624,6 +646,7 @@ class DetailViewModel @Inject constructor(
         }
 
         currentDraftPostcardId = postcardId
+        decorationsLoaded = false
         draftAutosaveJob?.cancel()
         draftRevisionCounter.set(0L)
         latestPersistedDraftRevision = 0L
@@ -647,6 +670,7 @@ class DetailViewModel @Inject constructor(
         clearMaskingTapeHistory()
 
         viewModelScope.launch(Dispatchers.IO) {
+            awaitDecorationWrites(postcardId)
             val confirmedStickers = decorationFiles.readStickers(postcardId)
             val confirmedSeals = decorationFiles.read(DecorationStateFile.SEAL, postcardId, ::deserializePostcardSealItem)
             val confirmedDoodles = decorationFiles.read(DecorationStateFile.DOODLE, postcardId, ::deserializeDoodleStroke)
@@ -708,6 +732,7 @@ class DetailViewModel @Inject constructor(
             } else {
                 draftCreatedAtMillis = System.currentTimeMillis()
             }
+            decorationsLoaded = true
         }
     }
 
@@ -715,6 +740,7 @@ class DetailViewModel @Inject constructor(
      * Snackbar의 "원래대로"를 눌렀을 때 호출한다. 임시저장을 폐기하고 확정
      * 상태로 되돌리며, 삭제도 revision을 올려 진행 중이던 자동저장이
      * 되살리지 못하게 막는다(saveEditsAndClearDraft와 동일한 보호 방식).
+     * 곧바로 나가도 폐기가 취소돼 버린 초안이 되살아나지 않게 exitSaveScope에서 끝낸다.
      */
     @Suppress("SpellCheckingInspection")
     fun revertToConfirmedState() {
@@ -725,7 +751,9 @@ class DetailViewModel @Inject constructor(
 
         draftAutosaveJob?.cancel()
         // 확정 상태로 되돌리고 초안을 지우므로 디스크에 반영되지 않은 편집은 없다.
-        draftPersistedGeneration.set(draftEditGeneration.get())
+        val revertGeneration = draftEditGeneration.get()
+        val revertRevision = draftRevisionCounter.incrementAndGet()
+        draftPersistedGeneration.set(revertGeneration)
 
         val discardedTapePhotoUris =
             (
@@ -761,19 +789,28 @@ class DetailViewModel @Inject constructor(
             discardedTapePhotoUris.filterNot(::isMaskingTapePhotoStillReferenced)
         )
 
-        viewModelScope.launch(Dispatchers.IO) {
-            draftSaveMutex.withLock {
-                latestPersistedDraftRevision =
-                    draftRevisionCounter.incrementAndGet()
-                if (PostcardDraftStorage.deleteDraft(context, postcardId)) {
-                    persistedDraftStickers = emptyList()
-                }
-            }
+        draftDiscardJob = exitSaveScope.launch(Dispatchers.IO) {
+            discardDraftUpTo(postcardId, revertGeneration, revertRevision)
 
             withContext(Dispatchers.Main) {
                 sweepStickerCleanupCandidates()
                 sweepMaskingTapePhotoCleanupCandidates()
                 _draftSaveStatus.value = DraftSaveStatus.Idle
+            }
+        }.also { trackDecorationWrite(postcardId, it) }
+    }
+
+    /**
+     * 완료·"원래대로"를 누른 순간([generation], [revision])까지의 초안을 지운다. 그 뒤의 편집이
+     * 이미 초안으로 저장됐으면 남기고, 아직 줄을 서 있으면 revision이 더 커서 그대로 저장된다.
+     */
+    private suspend fun discardDraftUpTo(postcardId: Long, generation: Long, revision: Long) {
+        draftSaveMutex.withLock {
+            if (draftPersistedGeneration.get() > generation) return@withLock
+            latestPersistedDraftRevision = maxOf(latestPersistedDraftRevision, revision)
+            draftPersistedGeneration.accumulateAndGet(generation, ::maxOf)
+            if (PostcardDraftStorage.deleteDraft(context, postcardId)) {
+                persistedDraftStickers = emptyList()
             }
         }
     }
@@ -833,9 +870,10 @@ class DetailViewModel @Inject constructor(
 
     private suspend fun persistDraftNow() {
         val postcardId = currentDraftPostcardId
-        if (postcardId <= 0L) {
+        if (postcardId <= 0L || !decorationsLoaded) {
             return
         }
+        trackDecorationWrite(postcardId, currentCoroutineContext().job)
 
         val candidateRevision = draftRevisionCounter.incrementAndGet()
         val snapshotEditGeneration = draftEditGeneration.get()
@@ -862,11 +900,13 @@ class DetailViewModel @Inject constructor(
                 postcardId = postcardId,
                 whenClosed = true
             ) {
+                // 기다리는 동안 같은 편집까지 이미 저장·확정·폐기됐으면 초안을 다시 만들지 않는다.
                 if (
                     !shouldPersistDraftRevision(
                         candidateRevision = candidateRevision,
                         latestPersistedRevision = latestPersistedDraftRevision
-                    )
+                    ) ||
+                    snapshotEditGeneration <= draftPersistedGeneration.get()
                 ) {
                     return@writeUnlessClosed true
                 }
@@ -900,6 +940,8 @@ class DetailViewModel @Inject constructor(
 
                 if (saved) {
                     latestPersistedDraftRevision = candidateRevision
+                    // 실제로 초안 파일을 쓴 경우에만, 완료 저장·폐기와 같은 잠금 안에서 반영한다.
+                    draftPersistedGeneration.accumulateAndGet(snapshotEditGeneration, ::maxOf)
                     persistedDraftStickers = promoted
                     promotedStickers = promoted
                 }
@@ -913,11 +955,6 @@ class DetailViewModel @Inject constructor(
         // 되돌아온 결과가 그 편집을 덮어쓰지 않도록 건너뛴다 — 다음 자동저장
         // 사이클이 최신 상태로 다시 승격을 시도한다.
         val promoted = promotedStickers
-        if (promoted != null) {
-            // 실제로 초안 파일을 쓴 경우에만(오래된 revision이라 건너뛴 경우 제외) 이 스냅샷의
-            // 편집 세대를 디스크에 반영된 것으로 본다.
-            draftPersistedGeneration.accumulateAndGet(snapshotEditGeneration, ::maxOf)
-        }
         if (
             success &&
             promoted != null &&
@@ -948,13 +985,22 @@ class DetailViewModel @Inject constructor(
      * 자동저장이 다음 임시저장에서 초안 파일을 다시 갱신해 자연히 해소된다.
      */
     fun saveEditsAndClearDraft(postcardId: Long) {
-        if (!canStartConfirmSave(_confirmSaveState.value)) {
+        if (!canStartConfirmSave(_confirmSaveState.value) || !decorationsLoaded) {
             return
         }
 
         draftAutosaveJob?.cancel()
         _confirmSaveState.value = ConfirmSaveState.Saving
+        // 175일차: 누른 순간의 상태만 확정한다. 저장하는 동안 도착한 편집(붙이기 연출·복제 완료 등)은
+        // 화면과 초안에 남고 확정 기준선에는 섞이지 않는다.
         val confirmEditGeneration = draftEditGeneration.get()
+        val confirmRevision = draftRevisionCounter.incrementAndGet()
+        val stickers = _photoStickers.value
+        val seals = _photoSeals.value
+        val doodles = _doodleStrokes.value
+        val textStickers = _textStickers.value
+        val maskingTapes = _photoMaskingTapes.value
+        val labelStickers = _labelStickers.value
 
         confirmSaveJob = viewModelScope.launch(Dispatchers.IO) {
             // 119일차: 이번 저장 직전의 확정 스티커 id. 저장 뒤 목록에서 빠진 id의 확정 누끼만
@@ -970,27 +1016,27 @@ class DetailViewModel @Inject constructor(
             var stagedStickers: StagedStickerSave? = null
             val allStaged =
                 try {
-                    stagedStickers = decorationFiles.stageStickers(postcardId, _photoStickers.value, transaction)
+                    stagedStickers = decorationFiles.stageStickers(postcardId, stickers, transaction)
                     val stickersSaved = stagedStickers != null
                     val sealsSaved =
                         stickersSaved && decorationFiles.stage(
-                            DecorationStateFile.SEAL, postcardId, _photoSeals.value, transaction
+                            DecorationStateFile.SEAL, postcardId, seals, transaction
                         ) { it.serialize() }
                     val doodlesSaved =
                         sealsSaved && decorationFiles.stage(
-                            DecorationStateFile.DOODLE, postcardId, _doodleStrokes.value, transaction
+                            DecorationStateFile.DOODLE, postcardId, doodles, transaction
                         ) { it.serializeDoodleStroke() }
                     val textStickersSaved =
                         doodlesSaved && decorationFiles.stage(
-                            DecorationStateFile.TEXT_STICKER, postcardId, _textStickers.value, transaction
+                            DecorationStateFile.TEXT_STICKER, postcardId, textStickers, transaction
                         ) { it.serialize() }
                     val maskingTapesSaved =
                         textStickersSaved && decorationFiles.stage(
-                            DecorationStateFile.MASKING_TAPE, postcardId, _photoMaskingTapes.value, transaction
+                            DecorationStateFile.MASKING_TAPE, postcardId, maskingTapes, transaction
                         ) { it.serialize() }
                     val labelStickersSaved =
                         maskingTapesSaved && decorationFiles.stage(
-                            DecorationStateFile.LABEL_STICKER, postcardId, _labelStickers.value, transaction
+                            DecorationStateFile.LABEL_STICKER, postcardId, labelStickers, transaction
                         ) { it.serialize() }
                     shouldConfirmSaveSucceed(
                         stickersSaved = stickersSaved,
@@ -1028,13 +1074,7 @@ class DetailViewModel @Inject constructor(
                 // 확정 파일 교체가 끝났으므로 화면이 닫혀 scope가 취소돼도 초안 삭제까지는 끝낸다.
                 // 여기서 멈추면 다음 진입 때 확정본보다 오래된 초안이 그 위에 복원될 수 있다.
                 withContext(NonCancellable) {
-                    draftSaveMutex.withLock {
-                        latestPersistedDraftRevision =
-                            draftRevisionCounter.incrementAndGet()
-                        if (PostcardDraftStorage.deleteDraft(context, postcardId)) {
-                            persistedDraftStickers = emptyList()
-                        }
-                    }
+                    discardDraftUpTo(postcardId, confirmEditGeneration, confirmRevision)
                 }
             }
 
@@ -1051,24 +1091,31 @@ class DetailViewModel @Inject constructor(
                 // 저장된 결과와 화면이 어긋난다.
                 if (allSaved) {
                     // 121일차: 확정 누끼 경로로 바뀐 스티커 목록은 교체가 끝난 지금에야 화면에 반영한다.
-                    val committedStickers = stagedStickers?.stickers
-                    if (committedStickers != null && committedStickers != _photoStickers.value) {
-                        _photoStickers.value = committedStickers
-                    }
+                    // 저장하는 동안 바뀐 목록이면 그 편집은 두고 누끼 주소만 확정 경로로 옮긴다.
+                    val committedStickers = stagedStickers?.stickers.orEmpty()
+                    _photoStickers.value =
+                        if (_photoStickers.value == stickers) {
+                            committedStickers
+                        } else {
+                            withCommittedCutouts(
+                                current = _photoStickers.value,
+                                before = stickers,
+                                committed = committedStickers
+                            )
+                        }
 
                     val previousConfirmedTapePhotoUris =
                         confirmedMaskingTapesBaseline.mapNotNull { it.photoUri }
 
                     // 119일차: 방금 저장한 상태가 새 확정 상태다. "원래대로"가 이보다 오래된
                     // 상태(그 사이 정리된 누끼를 가리킬 수 있음)로 돌아가지 않게 기준선을 옮긴다.
-                    confirmedStickersBaseline = _photoStickers.value
+                    confirmedStickersBaseline = committedStickers
                     uncertainConfirmedStickers = emptyList()
-                    confirmedSealsBaseline = _photoSeals.value
-                    confirmedDoodlesBaseline = _doodleStrokes.value
-                    confirmedTextStickersBaseline = _textStickers.value
-                    confirmedMaskingTapesBaseline = _photoMaskingTapes.value
-                    confirmedLabelStickersBaseline = _labelStickers.value
-                    draftPersistedGeneration.accumulateAndGet(confirmEditGeneration, ::maxOf)
+                    confirmedSealsBaseline = seals
+                    confirmedDoodlesBaseline = doodles
+                    confirmedTextStickersBaseline = textStickers
+                    confirmedMaskingTapesBaseline = maskingTapes
+                    confirmedLabelStickersBaseline = labelStickers
 
                     // 초안 삭제·확정 교체가 끝난 뒤 이번 저장에서 탈락한 이전 확정 테이프 사진을
                     // 정리 후보에 올린다(새 확정 상태·이력에서 여전히 참조 중인 파일은 보호된다).
@@ -1100,6 +1147,15 @@ class DetailViewModel @Inject constructor(
                     } else {
                         ConfirmSaveState.Failed
                     }
+                // 완료를 누를 때 자동저장 예약을 취소했다. 저장에 실패했거나 그 사이 편집이 생겼으면 다시 예약한다.
+                if (
+                    hasUnpersistedDraftEdits(
+                        editGeneration = draftEditGeneration.get(),
+                        persistedGeneration = draftPersistedGeneration.get()
+                    )
+                ) {
+                    scheduleDraftAutosave()
+                }
             }
 
             // 119일차: 확정 상태 파일 쓰기를 포함한 여섯 종 저장이 모두 성공하고 초안·undo/redo가
@@ -1123,6 +1179,30 @@ class DetailViewModel @Inject constructor(
                     keepStickerIds = keepStickerIds
                 )
             }
+        }.also { trackDecorationWrite(postcardId, it) }
+    }
+
+    /** 완료 저장 중 편집된 [current]에서, 확정된 스티커가 쓰던 누끼(지워진 초안 사본 포함)만 확정 파일로 바꾼다. */
+    private fun withCommittedCutouts(
+        current: List<PhotoStickerItem>,
+        before: List<PhotoStickerItem>,
+        committed: List<PhotoStickerItem>
+    ): List<PhotoStickerItem> {
+        val beforeById = before.associateBy { it.id }
+        val committedById = committed.associateBy { it.id }
+        return current.map { sticker ->
+            val source = sticker.removedBgUri ?: return@map sticker
+            val target = committedById[sticker.id]
+                ?.takeIf { it.isBackgroundRemoved }
+                ?.removedBgUri
+                ?: return@map sticker
+            if (source != beforeById[sticker.id]?.removedBgUri && !isDraftStickerCutout(source)) {
+                return@map sticker
+            }
+            sticker.copy(
+                removedBgUri = target,
+                displayedUri = if (sticker.isBackgroundRemoved) target else sticker.displayedUri
+            )
         }
     }
 
@@ -2038,6 +2118,8 @@ class DetailViewModel @Inject constructor(
             pending.readers++
             var loadedPostcard: Postcard?
             try {
+                // 꾸미기 파일이 아직 쓰이는 중이면 빈 꾸미기 위에서 편집하지 않게 엽서도 그 뒤에 보여 준다.
+                awaitDecorationWrites(postcardId)
                 // 조회가 돌아오기 전에 다른 화면에서 새 저장을 요청했다면 그 저장 뒤에 다시 읽는다.
                 do {
                     val revision = pending.revision
@@ -2925,7 +3007,8 @@ class DetailViewModel @Inject constructor(
      * 건너뛰고 즉시 persistDraftNow()를 실행한다. 단순히 draftAutosaveJob을
      * join()하면 남은 debounce 시간(최대 DRAFT_AUTOSAVE_DEBOUNCE_MS)만큼
      * 불필요하게 기다리게 되므로, 대신 flushDraftNow()와 같은 방식으로 즉시
-     * 실행한다.
+     * 실행한다. 예약 여부가 아니라 디스크에 없는 편집이 있는지로 판단해, 자동저장이나
+     * 완료 저장이 실패한 뒤 나가도 한 번 더 저장한다(175일차).
      */
     suspend fun awaitPendingStyleSaves() {
         val pendingJobs =
@@ -2937,7 +3020,8 @@ class DetailViewModel @Inject constructor(
                 backRecipientModifierSaveJob,
                 backMessageSaveJob,
                 backPostscriptSaveJob,
-                confirmSaveJob
+                confirmSaveJob,
+                draftDiscardJob
             )
                 .plus(photoAdjustmentSaveJobs.values)
                 .filter { it.isActive }
@@ -2949,7 +3033,12 @@ class DetailViewModel @Inject constructor(
             if (completed == null) timedOutStyleJobs = pendingJobs.filter { it.isActive }.toSet()
         }
 
-        if (draftAutosaveJob?.isActive == true) {
+        if (
+            hasUnpersistedDraftEdits(
+                editGeneration = draftEditGeneration.get(),
+                persistedGeneration = draftPersistedGeneration.get()
+            )
+        ) {
             draftAutosaveJob?.cancel()
             launchSaveAndAwaitWithUiTimeout(
                 saveScope = exitSaveScope,
