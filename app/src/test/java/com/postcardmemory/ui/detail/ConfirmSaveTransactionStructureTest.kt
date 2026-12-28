@@ -65,18 +65,31 @@ class ConfirmSaveTransactionStructureTest {
         val body = functionBody("fun saveEditsAndClearDraft(")
         assertOrdered(
             body,
+            "val stickers = _photoStickers.value",
+            "val seals = _photoSeals.value",
+            "val doodles = _doodleStrokes.value",
+            "val textStickers = _textStickers.value",
+            "val maskingTapes = _photoMaskingTapes.value",
+            "val labelStickers = _labelStickers.value",
+            "viewModelScope.launch(Dispatchers.IO)",
             "val transaction = ConfirmedEditTransaction()",
-            "decorationFiles.stageStickers(postcardId, _photoStickers.value, transaction)",
-            "DecorationStateFile.SEAL, postcardId, _photoSeals.value, transaction",
-            "DecorationStateFile.DOODLE, postcardId, _doodleStrokes.value, transaction",
-            "DecorationStateFile.TEXT_STICKER, postcardId, _textStickers.value, transaction",
-            "DecorationStateFile.MASKING_TAPE, postcardId, _photoMaskingTapes.value, transaction",
-            "DecorationStateFile.LABEL_STICKER, postcardId, _labelStickers.value, transaction",
+            "decorationFiles.stageStickers(postcardId, stickers, transaction)",
+            "DecorationStateFile.SEAL, postcardId, seals, transaction",
+            "DecorationStateFile.DOODLE, postcardId, doodles, transaction",
+            "DecorationStateFile.TEXT_STICKER, postcardId, textStickers, transaction",
+            "DecorationStateFile.MASKING_TAPE, postcardId, maskingTapes, transaction",
+            "DecorationStateFile.LABEL_STICKER, postcardId, labelStickers, transaction",
             "shouldConfirmSaveSucceed(",
             "transaction.commit()",
             "transaction.discard()",
             "commitResult == ConfirmedEditTransaction.CommitResult.COMMITTED",
             "withContext(NonCancellable)",
+            "discardDraftUpTo(postcardId, confirmEditGeneration, confirmRevision)"
+        )
+        assertOrdered(
+            functionBody("private suspend fun discardDraftUpTo("),
+            "draftSaveMutex.withLock {",
+            "if (draftPersistedGeneration.get() > generation) return@withLock",
             "PostcardDraftStorage.deleteDraft(context, postcardId)"
         )
         assertEquals(
@@ -112,8 +125,9 @@ class ConfirmSaveTransactionStructureTest {
             "transaction.commit()",
             "withContext(Dispatchers.Main) {",
             "if (allSaved) {",
-            "_photoStickers.value = committedStickers",
-            "confirmedStickersBaseline = _photoStickers.value",
+            "_photoStickers.value =",
+            "committedStickers",
+            "confirmedStickersBaseline = committedStickers",
             "stagedStickers?.releasedCacheSources.orEmpty()",
             "clearStickerHistory()"
         )

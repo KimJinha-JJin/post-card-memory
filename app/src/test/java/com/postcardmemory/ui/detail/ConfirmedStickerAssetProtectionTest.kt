@@ -128,7 +128,7 @@ class ConfirmedStickerAssetProtectionTest {
             declaration("fun saveEditsAndClearDraft("),
             "withContext(Dispatchers.Main) {",
             "if (allSaved) {",
-            "confirmedStickersBaseline = _photoStickers.value",
+            "confirmedStickersBaseline = committedStickers",
             "clearStickerHistory()"
         )
     }
@@ -156,7 +156,7 @@ class ConfirmedStickerAssetProtectionTest {
         assertOrdered(
             declaration("fun saveEditsAndClearDraft("),
             "val previousConfirmedTapePhotoUris =",
-            "confirmedMaskingTapesBaseline = _photoMaskingTapes.value",
+            "confirmedMaskingTapesBaseline = maskingTapes",
             "clearMaskingTapeHistory()"
         )
     }

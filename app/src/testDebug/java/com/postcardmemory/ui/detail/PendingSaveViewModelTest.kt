@@ -2,6 +2,7 @@ package com.postcardmemory.ui.detail
 
 import android.app.Application
 import android.content.ContextWrapper
+import android.net.Uri
 import android.os.Looper
 import android.os.SystemClock
 import androidx.compose.ui.geometry.Offset
@@ -82,12 +83,17 @@ class PendingSaveViewModelTest {
     @Volatile private var entered = CountDownLatch(1)
     /** 배경 스레드의 파일 접근을 이 래치가 열릴 때까지 붙잡는다. */
     @Volatile private var holdFiles: CountDownLatch? = null
+    /** 지정한 함수가 파일 폴더를 [skipFileWork]번 지나 다시 찾는 순간 하나만 붙잡는다(나머지 파일 접근은 흐른다). */
+    @Volatile private var holdFileWorkIn: Pair<String, CountDownLatch>? = null
+    @Volatile private var skipFileWork = 0
     private lateinit var files: File
+    private lateinit var repo: PostcardRepository
+    private lateinit var context: ContextWrapper
     private lateinit var vm: DetailViewModel
     private var store = ViewModelStore()
     private var exit = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
-    @After fun tearDown() { hold?.countDown(); holdFiles?.countDown(); store.clear(); exit.cancel() }
+    @After fun tearDown() { hold?.countDown(); holdFiles?.countDown(); holdFileWorkIn?.second?.countDown(); store.clear(); exit.cancel() }
 
     private fun gate(latch: CountDownLatch) {
         entered.countDown()
@@ -99,7 +105,7 @@ class PendingSaveViewModelTest {
         store = ViewModelStore()
         exit = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
         synchronized(writes) { row = start; writes.clear() }
-        failures = 0; hold = null; holdFiles = null; entered = CountDownLatch(1)
+        failures = 0; hold = null; holdFiles = null; holdFileWorkIn = null; entered = CountDownLatch(1)
         val dao = Proxy.newProxyInstance(PostcardDao::class.java.classLoader, arrayOf(PostcardDao::class.java)) { _, m, args ->
             when (m.name) {
                 "getPostcardById" -> synchronized(writes) { row }
@@ -127,18 +133,36 @@ class PendingSaveViewModelTest {
         files = temp.newFolder()
         val cache = temp.newFolder()
         val main = Thread.currentThread()
-        val context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
+        context = object : ContextWrapper(RuntimeEnvironment.getApplication()) {
             override fun getFilesDir(): File {
-                if (Thread.currentThread() !== main) holdFiles?.let(::gate)
+                if (Thread.currentThread() !== main) {
+                    holdFiles?.let(::gate)
+                    holdFileWorkIn?.let { (caller, latch) ->
+                        if (Thread.currentThread().stackTrace.any { it.methodName == caller } && skipFileWork-- == 0) {
+                            holdFileWorkIn = null
+                            gate(latch)
+                        }
+                    }
+                }
                 return files
             }
             override fun getCacheDir() = cache
         }
-        val repo = PostcardRepository(dao)
+        repo = PostcardRepository(dao)
+        enter()
+    }
+
+    /** 같은 저장소·파일로 엽서 화면을 새로 연다. [waitForLoad]가 false면 불러오기를 기다리지 않는다. */
+    private fun enter(waitForLoad: Boolean = true) {
+        store = ViewModelStore()
         vm = DetailViewModel(repo, PostcardDeletionManager(context, repo), context, exit)
         store.put("vm", vm)
         vm.loadPostcard(1)
         vm.loadStickerSealStateAndAutoRestoreDraft(1)
+        if (waitForLoad) awaitLoaded()
+    }
+
+    private fun awaitLoaded() {
         // draftCreatedAtMillis는 불러오기의 마지막 단계에서 채워진다.
         val created = DetailViewModel::class.java.getDeclaredField("draftCreatedAtMillis").apply { isAccessible = true }
         await("불러오기") { ui()?.id == 1L && created.getLong(vm) != 0L }
@@ -171,6 +195,9 @@ class PendingSaveViewModelTest {
     private fun written() = synchronized(writes) { writes.toList() }
     private fun holdNext() = CountDownLatch(1).also { entered = CountDownLatch(1); hold = it }
     private fun holdFileWork() = CountDownLatch(1).also { entered = CountDownLatch(1); holdFiles = it }
+    private fun holdFileWorkIn(caller: String, skip: Int = 0) = CountDownLatch(1).also {
+        entered = CountDownLatch(1); skipFileWork = skip; holdFileWorkIn = caller to it
+    }
     private fun awaitHeld() = await("저장 붙잡힘") { entered.count == 0L }
     private fun draft() = PostcardDraftStorage.draftFile(files, 1)
 
@@ -459,5 +486,188 @@ class PendingSaveViewModelTest {
         await("완료 저장 뒤 나가기", left)
         assertEquals(text("a").serialize(), DecorationStateFile.TEXT_STICKER.file(files, 1).readText())
         assertFalse("완료한 초안은 남지 않는다", draft().exists())
+    }
+
+    // ---- 완료 저장 도중의 편집, 저장 실패 뒤 이탈, 늦은 저장과 재진입 (175일차 독립 감사) ----
+
+    private fun shown() = vm.textStickers.value.map { it.id }
+    private fun confirmedTexts() = DecorationStateFile.TEXT_STICKER.file(files, 1)
+        .takeIf { it.exists() }?.readLines()?.filter { it.isNotBlank() }?.mapNotNull(::deserializeTextStickerItem)?.map { it.id }.orEmpty()
+
+    private fun leaveAndReenter() {
+        await("나가기", startLeaving())
+        store.clear()
+        enter()
+    }
+
+    /** 여섯 종 중 마지막(라벨)을 준비하는 순간. 앞의 다섯 종은 이미 준비됐다. */
+    private fun confirmUntilLastKind(): CountDownLatch {
+        val gate = holdFileWorkIn("stage", skip = 5)
+        vm.saveEditsAndClearDraft(1); awaitHeld()
+        return gate
+    }
+
+    private fun awaitConfirmed(expected: ConfirmSaveState = ConfirmSaveState.Saved) {
+        await("완료 저장") { vm.confirmSaveState.value !is ConfirmSaveState.Saving }
+        assertEquals(expected, vm.confirmSaveState.value)
+    }
+
+    @Test
+    fun editAutosavedDuringConfirm_isNotDeletedWithTheOldDraft() {
+        open()
+        vm.setTextStickers(listOf(text("a")))
+        val gate = confirmUntilLastKind()
+        vm.setTextStickers(listOf(text("a"), text("b")))
+        idle(1_000)
+        awaitDraftSaved()
+        gate.countDown(); awaitConfirmed()
+        assertEquals(listOf("a", "b"), shown())
+        assertEquals("완료를 누른 순간의 상태만 확정한다", listOf("a"), confirmedTexts())
+        leaveAndReenter()
+        assertEquals("완료 저장 중 고친 것도 남는다", listOf("a", "b"), shown())
+    }
+
+    @Test
+    fun stickerAddedDuringConfirm_staysOnScreenAndSurvivesReentry() {
+        open()
+        fun sticker(id: String, cutout: Boolean): PhotoStickerItem {
+            val original = File(files, "sticker_originals/1/$id.jpg").apply { parentFile!!.mkdirs(); writeText("사진 $id") }
+            val cut = File(context.cacheDir, "photo_stickers/$id.png").apply { parentFile!!.mkdirs(); writeText("누끼 $id") }
+            val shownUri = Uri.fromFile(if (cutout) cut else original)
+            return PhotoStickerItem(
+                id = id, originalUri = Uri.fromFile(original), displayedUri = shownUri,
+                removedBgUri = shownUri.takeIf { cutout }, isBackgroundRemoved = cutout, offset = Offset(1f, 2f)
+            )
+        }
+        vm.addPlacedPhotoSticker(sticker("a", cutout = true))
+        vm.flushDraftNow(); awaitDraftSaved()
+        val gate = confirmUntilLastKind()
+        vm.addPlacedPhotoSticker(sticker("b", cutout = false))
+        gate.countDown(); awaitConfirmed()
+        assertEquals(listOf("a", "b"), vm.photoStickers.value.map { it.id })
+        leaveAndReenter()
+        assertEquals(listOf("a", "b"), vm.photoStickers.value.map { it.id })
+        val kept = vm.photoStickers.value.first()
+        assertTrue("누끼가 유지된다", kept.isBackgroundRemoved)
+        assertEquals("누끼 a", File(kept.removedBgUri!!.path!!).readText())
+    }
+
+    @Test
+    fun editDuringConfirm_revertGoesBackToWhatWasReallySaved() {
+        open()
+        vm.setTextStickers(listOf(text("a")))
+        val gate = confirmUntilLastKind()
+        vm.setTextStickers(listOf(text("a"), text("b")))
+        gate.countDown(); awaitConfirmed()
+        vm.revertToConfirmedState()
+        assertEquals(listOf("a"), confirmedTexts())
+        assertEquals("원래대로 = 디스크의 확정본", listOf("a"), shown())
+    }
+
+    @Test
+    fun confirmFailedRightAfterAnEdit_leavingStillKeepsTheEdit() {
+        open()
+        val blocker = File(files, "seal_states").apply { writeText("폴더를 만들 수 없게 막음") }
+        vm.setTextStickers(listOf(text("a")))
+        vm.saveEditsAndClearDraft(1)
+        awaitConfirmed(ConfirmSaveState.Failed)
+        assertTrue(blocker.delete())
+        leaveAndReenter()
+        assertEquals(listOf("a"), shown())
+    }
+
+    @Test
+    fun failedAutosave_isRetriedWhenLeaving() {
+        open()
+        val blocker = File(files, "drafts").apply { writeText("폴더를 만들 수 없게 막음") }
+        vm.setTextStickers(listOf(text("a")))
+        idle(1_000)
+        await("자동저장 실패") { vm.draftSaveStatus.value is DraftSaveStatus.Failed }
+        assertTrue(blocker.delete())
+        leaveAndReenter()
+        assertEquals(listOf("a"), shown())
+    }
+
+    @Test
+    fun reenteringBeforeTheSlowExitDraftIsWritten_showsTheLastEdit() {
+        open()
+        vm.setTextStickers(listOf(text("a")))
+        val gate = holdFileWorkIn("saveDraftAtomically")
+        val left = startLeaving(); awaitHeld()
+        await("상한 시간 뒤 나가기", left)
+        store.clear()
+        enter(waitForLoad = false)
+        idle(200); repeat(20) { idle(); Thread.sleep(2) }
+        gate.countDown(); awaitLoaded()
+        assertEquals(listOf("a"), shown())
+        vm.setTextStickers(vm.textStickers.value + text("b"))
+        leaveAndReenter()
+        assertEquals(listOf("a", "b"), shown())
+    }
+
+    @Test
+    fun reenteringDuringASlowConfirm_startsFromTheNewConfirmedState() {
+        open()
+        vm.setTextStickers(listOf(text("a")))
+        val gate = confirmUntilLastKind()
+        await("상한 시간 뒤 나가기", startLeaving())
+        store.clear()
+        enter(waitForLoad = false)
+        repeat(20) { idle(); Thread.sleep(2) }
+        gate.countDown(); awaitLoaded()
+        assertEquals(listOf("a"), shown())
+        await("확정 저장") { confirmedTexts() == listOf("a") }
+        vm.revertToConfirmedState()
+        assertEquals("방금 확정한 상태가 기준이다", listOf("a"), shown())
+    }
+
+    @Test
+    fun revertThenLeavingAtOnce_doesNotBringTheDiscardedDraftBack() {
+        open()
+        vm.setTextStickers(listOf(text("a")))
+        val gate = holdFileWorkIn("saveDraftAtomically")
+        vm.flushDraftNow(); awaitHeld()
+        vm.revertToConfirmedState()
+        val left = startLeaving()
+        repeat(5) { idle() }
+        if (left()) store.clear()
+        gate.countDown()
+        await("나가기", left)
+        store.clear()
+        repeat(20) { idle(); Thread.sleep(2) }
+        enter()
+        assertEquals(emptyList<String>(), shown())
+    }
+
+    /** 되돌린 직후의 새 편집은, 폐기가 먼저든 나중이든 폐기에 휩쓸리지 않는다. */
+    @Test
+    fun editRightAfterRevert_survivesTheDiscard() {
+        open()
+        vm.setTextStickers(listOf(text("a")))
+        val gate = holdFileWorkIn("saveDraftAtomically")
+        vm.flushDraftNow(); awaitHeld()
+        vm.revertToConfirmedState()
+        vm.setTextStickers(listOf(text("b")))
+        vm.flushDraftNow(); repeat(5) { idle(); Thread.sleep(2) }
+        gate.countDown()
+        leaveAndReenter()
+        assertEquals(listOf("b"), shown())
+    }
+
+    @Test
+    fun savingBeforeTheSlowLoadEnds_doesNotReplaceTheStoredDraft() {
+        open()
+        vm.setTextStickers(listOf(text("a"))); vm.setPhotoSeals(emptyList())
+        leaveAndReenter()
+        assertEquals(listOf("a"), shown())
+        store.clear()
+
+        val gate = holdFileWorkIn("loadDraft")
+        enter(waitForLoad = false); awaitHeld()
+        vm.setTextStickers(listOf(text("b"))); idle(1_000)
+        vm.saveEditsAndClearDraft(1)
+        repeat(40) { idle(); Thread.sleep(2) }
+        gate.countDown(); awaitLoaded()
+        assertEquals("저장돼 있던 초안을 잃지 않는다", listOf("a"), shown())
     }
 }

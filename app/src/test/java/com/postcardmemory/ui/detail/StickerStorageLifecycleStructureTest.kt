@@ -83,7 +83,8 @@ class StickerStorageLifecycleStructureTest {
         assertOrdered(
             body,
             "val snapshotEditGeneration = draftEditGeneration.get()",
-            "if (promoted != null) {",
+            "PostcardDraftStorage.saveDraftAtomically(context, draft)",
+            "if (saved) {",
             "draftPersistedGeneration.accumulateAndGet(snapshotEditGeneration"
         )
         assertOrdered(
@@ -101,7 +102,7 @@ class StickerStorageLifecycleStructureTest {
         )
         assertTrue(
             functionBody("fun revertToConfirmedState()")
-                .contains("draftPersistedGeneration.set(draftEditGeneration.get())")
+                .contains("draftPersistedGeneration.set(revertGeneration)")
         )
     }
 
@@ -112,16 +113,19 @@ class StickerStorageLifecycleStructureTest {
             body,
             "val confirmEditGeneration = draftEditGeneration.get()",
             "ConfirmedStickerBackgroundCleanup.readStickerIds(",
-            "decorationFiles.stageStickers(postcardId, _photoStickers.value, transaction)",
-            "PostcardDraftStorage.deleteDraft(context, postcardId)",
-            "confirmedStickersBaseline = _photoStickers.value",
-            "draftPersistedGeneration.accumulateAndGet(confirmEditGeneration",
+            "decorationFiles.stageStickers(postcardId, stickers, transaction)",
+            "discardDraftUpTo(postcardId, confirmEditGeneration, confirmRevision)",
+            "confirmedStickersBaseline = committedStickers",
             "stickerCleanupCandidates.addAll(promotedCacheSources)",
             "clearStickerHistory()",
             "if (allSaved && previouslyConfirmedStickerIds != null) {",
             "confirmedStickersBaseline +",
             "stickerUndoStack.flatMap",
             "ConfirmedStickerBackgroundCleanup.deleteDroppedBackgrounds("
+        )
+        assertTrue(
+            functionBody("private suspend fun discardDraftUpTo(")
+                .contains("draftPersistedGeneration.accumulateAndGet(generation")
         )
     }
 

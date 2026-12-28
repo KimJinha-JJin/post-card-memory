@@ -27,6 +27,7 @@ import javax.inject.Inject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -294,16 +295,21 @@ class CameraViewModel @Inject constructor(
 
                             // 140일차 후속: Room이 만든 새 엽서 id를 받아 펀칭 뒤
                             // 바로 그 엽서의 편집 화면으로 보낸다.
+                            // 등록이 끝난 뒤 취소가 도착하면 withContext가 결과를 버려, 이미
+                            // 등록된 엽서의 사진까지 지워진다. 등록만은 취소로 끊지 않는다.
                             val insertedId =
-                                withContext(Dispatchers.IO) {
-                                    repository.insertPostcard(
-                                        postcard
-                                    )
+                                withContext(NonCancellable) {
+                                    withContext(Dispatchers.IO) {
+                                        repository.insertPostcard(
+                                            postcard
+                                        )
+                                    }
                                 }
 
                             croppedFile.absolutePath to insertedId
                         }
                     )
+                ensureActive()
 
                 _captureState.value =
                     CaptureState.Success(
