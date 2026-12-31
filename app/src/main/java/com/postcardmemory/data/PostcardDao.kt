@@ -123,8 +123,8 @@ interface PostcardDao {
     )
 
     /**
-     * 157일차 I: 배경 네 칸(색·배경 이미지 경로·무늬·세기)을 UPDATE 한 문장으로 함께 쓴다.
-     * 한 문장이라 중간에 실패해도 일부 칸만 바뀐 엽서가 남지 않는다(스키마 무변경).
+     * 157일차 I / 178일차 확장: 배경·보더 일곱 칸(색·배경 이미지 경로·무늬·세기·보더 종류·배색·강도)을
+     * UPDATE 한 문장으로 함께 쓴다. 한 문장이라 중간에 실패해도 일부 칸만 바뀐 엽서가 남지 않는다.
      */
     @Query(
         """
@@ -132,7 +132,10 @@ interface PostcardDao {
         SET backgroundColorArgb = :backgroundColorArgb,
             backgroundImagePath = :backgroundImagePath,
             backgroundPattern = :backgroundPattern,
-            backgroundPatternDensity = :backgroundPatternDensity
+            backgroundPatternDensity = :backgroundPatternDensity,
+            borderStyle = :borderStyle,
+            borderTone = :borderTone,
+            borderIntensity = :borderIntensity
         WHERE id = :id
         """
     )
@@ -141,7 +144,10 @@ interface PostcardDao {
         backgroundColorArgb: Long,
         backgroundImagePath: String?,
         backgroundPattern: String,
-        backgroundPatternDensity: Float
+        backgroundPatternDensity: Float,
+        borderStyle: String,
+        borderTone: String,
+        borderIntensity: String
     )
 
     @Query(

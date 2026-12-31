@@ -92,7 +92,13 @@ internal fun BackgroundTabContent(
                 onUseStashedHandDrawn = viewModel::useStashedHandDrawnPattern,
                 onRemoveStashedHandDrawn = onAskRemoveStashedPattern,
                 onRetryStashHandDrawn = viewModel::retryStashHandDrawnPattern,
-                onDismissHandDrawnNotice = viewModel::dismissHandDrawnNotice
+                onDismissHandDrawnNotice = viewModel::dismissHandDrawnNotice,
+                selectedBorderStyleKey = postcard.borderStyle,
+                selectedBorderToneKey = postcard.borderTone,
+                selectedBorderIntensityKey = postcard.borderIntensity,
+                onSelectBorderStyle = { style -> viewModel.updateBorderStyle(style.name) },
+                onSelectBorderTone = viewModel::updateBorderTone,
+                onSelectBorderIntensity = { intensity -> viewModel.updateBorderIntensity(intensity.name) }
             )
         }
     }

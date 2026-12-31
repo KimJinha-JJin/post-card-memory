@@ -1236,7 +1236,10 @@ fun DetailScreen(
                                 pc.tapedFilmPhotoZoom,
                             // 157일차 I: 확정 손그림 무늬(exporter는 같은 무늬를 엽서 사본 파일에서 읽는다).
                             handDrawnPattern =
-                                HandDrawnPatternCodec.hashOf(pc.backgroundPattern)?.let(handDrawnPatterns::get)
+                                HandDrawnPatternCodec.hashOf(pc.backgroundPattern)?.let(handDrawnPatterns::get),
+                            borderStyle = pc.borderStyle,
+                            borderTone = pc.borderTone,
+                            borderIntensity = pc.borderIntensity
                         )
 
                         PlacedMaskingTapesLayer(

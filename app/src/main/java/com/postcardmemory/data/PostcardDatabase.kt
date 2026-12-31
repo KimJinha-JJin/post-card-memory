@@ -7,7 +7,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [Postcard::class, MemoryBookmark::class],
-    version = 20,
+    version = 21,
     exportSchema = true
 )
 abstract class PostcardDatabase : RoomDatabase() {
@@ -477,6 +477,25 @@ abstract class PostcardDatabase : RoomDatabase() {
                         FOREIGN KEY(`postcardId`) REFERENCES `postcards`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE
                     )
                 """.trimIndent())
+            }
+        }
+
+        /**
+         * 178일차: 앞면 보더 디자인 6종 및 4단계 세공 강도.
+         * 기존 행은 모두 borderStyle='CURRENT_WHITE', borderTone='DEFAULT',
+         * borderIntensity='REGULAR'로 채워져 현행 흰선 외관과 기존 데이터를 100% 보존한다.
+         */
+        val MIGRATION_20_21 = object : Migration(20, 21) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "ALTER TABLE postcards ADD COLUMN borderStyle TEXT NOT NULL DEFAULT 'CURRENT_WHITE'"
+                )
+                db.execSQL(
+                    "ALTER TABLE postcards ADD COLUMN borderTone TEXT NOT NULL DEFAULT 'DEFAULT'"
+                )
+                db.execSQL(
+                    "ALTER TABLE postcards ADD COLUMN borderIntensity TEXT NOT NULL DEFAULT 'REGULAR'"
+                )
             }
         }
 

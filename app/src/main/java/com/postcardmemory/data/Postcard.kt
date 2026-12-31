@@ -3,6 +3,9 @@ package com.postcardmemory.data
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
+import com.postcardmemory.utils.DEFAULT_BORDER_INTENSITY
+import com.postcardmemory.utils.DEFAULT_BORDER_STYLE
+import com.postcardmemory.utils.DEFAULT_BORDER_TONE
 
 @Entity(tableName = "postcards")
 data class Postcard(
@@ -73,7 +76,14 @@ data class Postcard(
     val backWrittenOffsetMinutes: Int? = null,
     // SQL default protects migrated postcards; only newly created objects opt in.
     @ColumnInfo(defaultValue = "0")
-    val backWritingRecordEnabled: Boolean = true
+    val backWritingRecordEnabled: Boolean = true,
+    // 178일차: 앞면 보더 6종 + 4단계 세공 강도. 기존·신규 엽서 모두 현행 흰선(CURRENT_WHITE)과 기본 강도(REGULAR)를 유지한다.
+    @ColumnInfo(defaultValue = "'CURRENT_WHITE'")
+    val borderStyle: String = DEFAULT_BORDER_STYLE,
+    @ColumnInfo(defaultValue = "'DEFAULT'")
+    val borderTone: String = DEFAULT_BORDER_TONE,
+    @ColumnInfo(defaultValue = "'REGULAR'")
+    val borderIntensity: String = DEFAULT_BORDER_INTENSITY
 )
 
 /** 일반 엽서. 갤러리에 보인다. */

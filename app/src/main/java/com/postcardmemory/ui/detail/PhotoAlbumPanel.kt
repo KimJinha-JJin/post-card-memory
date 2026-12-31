@@ -240,7 +240,10 @@ internal data class PhotoAlbumThumbnailKey(
     val tapedFilmOffset: Pair<Float, Float>,
     val stampZoom: Float,
     val polaroidZoom: Float,
-    val tapedFilmZoom: Float
+    val tapedFilmZoom: Float,
+    val borderStyle: String = com.postcardmemory.utils.DEFAULT_BORDER_STYLE,
+    val borderTone: String = com.postcardmemory.utils.DEFAULT_BORDER_TONE,
+    val borderIntensity: String = com.postcardmemory.utils.DEFAULT_BORDER_INTENSITY
 )
 
 internal fun photoAlbumThumbnailKey(postcard: Postcard) = PhotoAlbumThumbnailKey(
@@ -261,7 +264,10 @@ internal fun photoAlbumThumbnailKey(postcard: Postcard) = PhotoAlbumThumbnailKey
     tapedFilmOffset = postcard.tapedFilmPhotoOffsetX to postcard.tapedFilmPhotoOffsetY,
     stampZoom = postcard.stampPhotoZoom,
     polaroidZoom = postcard.polaroidPhotoZoom,
-    tapedFilmZoom = postcard.tapedFilmPhotoZoom
+    tapedFilmZoom = postcard.tapedFilmPhotoZoom,
+    borderStyle = postcard.borderStyle,
+    borderTone = postcard.borderTone,
+    borderIntensity = postcard.borderIntensity
 )
 
 /** 엽서와 같은 렌더러로 견본 한 장을 그린다. 레이아웃만 바꿔 보여 주므로 엽서 값은 건드리지 않는다. */
@@ -298,7 +304,10 @@ internal fun renderPhotoAlbumThumbnail(
         stampPhotoZoom = key.stampZoom,
         polaroidPhotoZoom = key.polaroidZoom,
         tapedFilmPhotoZoom = key.tapedFilmZoom,
-        handDrawnPattern = handDrawnPattern
+        handDrawnPattern = handDrawnPattern,
+        borderStyle = key.borderStyle,
+        borderTone = key.borderTone,
+        borderIntensity = key.borderIntensity
     )
     return output
 }
