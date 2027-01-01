@@ -1,4 +1,22 @@
-# HANDOFF — 2026-12-31 178일차 제코 · 보더 6종·4단계 세공 강도·A-2 종이 견본집 정식 구현
+# HANDOFF — 2027-01-01 179일차 제코 · 보더 실기기 QA·PR #94 정식 반영 및 차기 백로그 정비
+
+- **최종 판정** — **제1부(보더 실기기 QA 및 PR #94 정식 반영) 완료 / 제2부(기존 UI 디자인 재해석 연구, STOP 8~15) 전면 보류·백로그 이관**. 승인된 후보 코드(`d3e344d5`)와 후보 APK(`app-debug.apk`, SHA-256 `D36ED09CEB4D2E60E99B15790944C1D40FCF2A88FC3220ABD82B97A2B609215C`)는 변경하지 않고 그대로 정식 반영했어.
+- **실기기 설치·마이그레이션 (`SM-S936N`)**
+  - **설치 전 스냅샷 PC 백업:** `%USERPROFILE%\postcard-device-backups\postcard-device-backup-day179.20270101-103226` 생성(읽기 전용). 총 **312개 파일**(`files`, `databases`, `shared_prefs`, `cache/photo_stickers`), `appdata.tar` 148,168,704 B, SHA-256 `1A59B4BB509AAF55A0BF4148EC84CFD6ED3A82579BDE55F82CD8FA0083380F55`. 백업 전후 기기 일치, PC 추출본 312/312 SHA-256 일치, 사본 DB 무결성 `ok`·schema 20·엽서 21장·책갈피 2개 확인. 기존 12/28 PC 백업(`postcard-device-backup-day175b.20261228-221347`, SHA-256 `0056B64F...`) 유지. 외장하드 럭시는 미연결 상태로 실물 미확인.
+  - **업데이트 설치:** 서명 일치(`[afe08f30]`, `CN=Android Debug`, SHA-256 `cec33540...75b9`) 확인 및 게이트 A 승인 후 `adb install -r` 1회 성공. 최초 설치 시각(`2026-10-05 14:19:35`)·서명 유지, 설치본 `base.apk` SHA-256이 후보 APK와 100% 일치, 첫 실행 전 312/312 파일 무변경(`PRE_LAUNCH_DIFF=0`).
+  - **Room 20 → 21 마이그레이션:** 앱 `COLD 500ms` 정상 실행, 크래시·SQLite·Room 오류 **0건**. `PRAGMA integrity_check = ok`, `user_version` **20 → 21**, 추가 컬럼 3종(`borderStyle`, `borderTone`, `borderIntensity`) 확인. 기존 엽서 **21장** 기존 컬럼 전체 100% 일치 및 전원 `CURRENT_WHITE`/`DEFAULT`/`REGULAR` 보존, 책갈피 **2개** 일치. 실행 후 변경 파일은 DB 3파일(`postcard_database`, `-shm`, `-wal`)·`profileInstalled`·`ActivityThread.IDS.xml`뿐이며 기존 엽서 사진(23)·초안(16)·확정 장식(64) 변경 0건.
+- **검증 결과 (독립 상태 구분)**
+  - **실기기 감각 QA (`SM-S936N`, 실행·통과):** 사용자 직접 확인 완료("실기기 검증 완료야~ 일단 전부 다 잘돼"), 게이트 B 승인. 전체 QA 세션 누적 `dumpsys gfxinfo`: **24,728 프레임** 중 지연 프레임 **236건(0.95%)**, 50/90/95/99th percentile **18/18/18/20ms**, `Missed Vsync` 30건(0.12%). `dumpsys meminfo`: `TOTAL PSS` **304.3 MB**(`Native Heap 98.0 MB`, `Dalvik Heap 23.7 MB`, `Graphics 58.5 MB`). `logcat *:E` 앱 오류 **0건**.
+  - **로컬 JVM 실패 1건 조사 (STOP 5-3):** `DetailScreenExitSaveTest.backButton_closesOnlyAfterThePendingSave` 단독 `--rerun` 3회 반복 → **2회 PASS / 1회 FAIL**(1차 PASS, 2차 FAIL `DetailScreenExitSaveTest.kt:44`, 3차 PASS; `systemBack`·`goingToBackground` 3/3 PASS). 보더·저장 회귀가 아닌 `timing / race` 환경성으로 확정(`DetailScreenIntegrationHarness.click("뒤로")`의 6회 `tick()` + 본문 3회 `tick(10)` = 총 9프레임 풀스크린 Robolectric Skia 소프트웨어 렌더가 Windows CPU 부하 시 `PENDING_STYLE_SAVE_TIMEOUT_MS = 2_000L` 벽시계 상한을 간헐 초과). PR CI Linux 러너에서는 **1,898/1,898 전체 통과**. 타임아웃·단언 완화 없이 원상 유지.
+  - **GitHub Actions CI (실행·통과):** PR #94 `build-and-test` **SUCCESS**(run `52973895865`, 전체 JVM 1,898/1,898·APK 2종·Lint 오류 0). 병합 후 `main` CI **SUCCESS**(run `53071280086`, **`verified-merge` 판정으로 빌드 생략 성공**).
+  - **실사용 기기 instrumentation:** **실행 불가**(21건/8파일 컴파일만 확인, 실사용 기기 보호 정책).
+  - **미검증·잔여 위험(통과로 처리하지 않음):** ① JVM 간헐적 실패 및 저장 대기 타임아웃 후속 조사 ② 들꽃 L4·색연필 L4 단독 A/B 성능 분리 미측정(전체 QA 세션 누적 실측만 확보) ③ 장시간 사용 메모리 누수 미실행 ④ TalkBack·큰 글꼴 실기기 미실행 ⑤ Instrumentation 21건 미실행 ⑥ 실기기 백업 복원 시험 미실행 ⑦ QA 종료 후 추가 DB 스냅샷 미확보(USB `unauthorized` 전환으로 생략; 설치·마이그레이션 직후 DB·파일 100% 보존은 확인 완료).
+- **연구 산출물·보호 자료 보존:** 177·178일차 연구 목업(`docs/ai/mockups/day177-border-study/` 4파일, `day178-border-intensity-study/` 5파일), 미추적 파일 330개, 보호 브랜치 `backup/current-working-app-2026-07-02`(`c1c4fce`) 전부 무변경 보존.
+- **Git 상태:** 게이트 C 승인 후 PR #94(`d3e344d5` ← base `ec0757c7`)를 Merge commit(`b7d3f55af6b87153bebf5d4e3d78a74ced6c8f75`)으로 `main` 병합 완료, `main` CI 통과, 로컬 `main` fast-forward 동기화 및 `feat/day178-border-craft-workspace` 로컬·원격 브랜치 정리 완료. 이번 HANDOFF·백로그 기록은 문서 전용 브랜치 `docs/day179-qa-handoff-backlog`(기준 `b7d3f55`)에서 마감하며, 앱·테스트·스키마 코드 변경은 0건이다.
+
+---
+
+# 앞선 작업 — 2026-12-31 178일차 제코 · 보더 6종·4단계 세공 강도·A-2 종이 견본집 정식 구현 (PR #94 병합 완료, main `b7d3f55`)
 
 - **최종 판정** — **구현 및 자동 검증 완료 / 실기기 QA 대기(179일차 이월)**. 사용자 지시에 따라 ADB 연결·실기기 설치·실기기 QA·main 병합은 수행하지 않았어.
 - **달라진 앱 기능** — 기존 `배경` 탭 안에 A-2 종이 견본집(`바탕 무늬` | `엽서 테두리`)을 통합해 새 상위 탭 없이 앞면 보더 6종(형압 코튼 프레임·에어메일 리듬·활판 이중 괘선·들꽃 모서리·색연필 네 변·리소 2도 어긋남)과 기준 2종(`보더 없음`·`현행 흰선`), 승인 배색 19종, 그리고 C안 물성 견본 조각 4단계(`담백한`/`단정한`/`섬세한`/`정교한`, 기본 `단정한`)를 고를 수 있어. `보더 없음`과 `현행 흰선`에서는 강도 영역이 접히지만 마지막 선택 강도 저장값은 유지되고, 신규 보더로 돌아오면 그대로 복원돼.
@@ -506,19 +524,28 @@
 
 ## 계속 지킬 안전 사항
 
-- 실기기는 schema 20이고 20→19 migration이 없다. schema 19 이하 APK(과거 main·브랜치·CI)는 설치 금지.
-- 손그림 무늬가 들어오기 전 APK도 설치 금지. 배경의 `HAND:` 참조를 덮어쓸 수 있다. 연필·색연필을 모르는 옛 앱도 낙서 도구를 펜으로 바꿔 저장한다.
+- 실기기는 **schema 21**이고 21→20(및 그 이하) migration이 없다. **schema 20 이하 APK(과거 main·브랜치·CI)는 설치 금지.**
+- 손그림 무늬·앞면 보더가 들어오기 전 APK도 설치 금지. 배경의 `HAND:` 참조나 보더 컬럼 호환에 영향이 있다. 연필·색연필을 모르는 옛 앱도 낙서 도구를 펜으로 바꿔 저장한다.
 - 앱이 안 열려도 제거·데이터 삭제·재설치로 우회하지 않는다. 설치는 매번 사용자 승인을 받는다.
-- 백업 복원(Auto Backup, PC 복사본)은 검증된 적이 없다.
+- 백업 복원(Auto Backup, PC 복사본, 외장하드 럭시 사본)은 실기기 복원 시험이 검증된 적이 없다.
 
 ## 이어받을 미해결·후보 (모두 미승인)
 
-- **구조(남은 후보):** 캔버스와 제스처(약 20KB). 저장·되돌리기·손 조작과 얽혀 있어 줄이려면 따로 설계와 실기기 QA가 필요하다. 한도까지 19.5KB가 남아 급하지 않다. 그 밖에 큰 함수는 `MaskingTapePickerPanel` 10,673B.
-- **확인된 문제:** 기본 모양 사진 스티커를 돌렸을 때 화면과 저장 이미지의 칸 회전이 다름. 배경·글귀·스티커·도장 탭에서 엽서를 끌면 사진이 밀릴 수 있음(실기기 미재현). 우표·테이프 필름·편지지가 크기 값을 같이 써 편지지에서 표시와 실제가 다를 수 있음. 편집 좌표가 미리보기 폭에 의존함. 사진 색 추출의 `CancellationException` 처리.
-- **기능 후보:** 편집 화면 스티커 통에서 사진 조각 빼기(파일 삭제가 걸려 안전 조사 먼저), 알림 방식 통일, 봉인된 엽서 화면의 알약 상자와 이모지, 갤러리 메뉴 아이콘 의미.
-- **디자인 연구:** 테이프의 유산지 질감, 보관 상자의 법랑 질감.
-- **미확인:** `docs/ai/privacy-rewrite/PRIVACY-REWRITE-FINAL-PLAN.md`(로컬 미추적)가 145일차 보호 기준 해시와 다르다. 수정일은 2026-12-19이고 이유는 확인하지 못했다. 새 기준으로 등록하지 않는다.
-- **늘 비어 있는 검증:** TalkBack, 큰 글꼴 실기기, 다른 기기, instrumentation 실행.
+- **아키텍처 안정화 과제 (ARCH-01~08, 179일차 범위 변경 지시서 등록):**
+  - 내부 구조 안정화를 선행 과제로 등록(별도 승인 후 순차 착수). 기존 구조·안정화 후보(캔버스·제스처 약 20KB 책임 분리, `MaskingTapePickerPanel` 10,673B 등 대형 함수 정리, 고아 파일 진단 범위 확장 및 누적 고아 정리, 저장·좌표계 정합성)를 통합 관리.
+- **검증·성능·안정성 후속 (179일차 미검증 이관 및 기존 통합):**
+  - JVM 간헐적 실패 및 저장 대기 타임아웃 후속 조사(`DetailScreenExitSaveTest.backButton_closesOnlyAfterThePendingSave` / `PENDING_STYLE_SAVE_TIMEOUT_MS` 2초 벽시계 vs Robolectric Skia 렌더 경합).
+  - 들꽃 모서리 L4·색연필 네 변 L4 단독 A/B 프레임 시간 분리 실측.
+  - 장시간 사용에 따른 메모리 누수 검증.
+  - QA 종료 후 추가 DB 스냅샷 검증(필요 시 다음 실기기 세션에서 확인).
+  - 늘 비어 있는 검증(통합): TalkBack, 큰 글꼴 실기기, 다른 기기, Instrumentation 21건 실행(격리 환경 도입 전 `BLOCKED`), 실기기 백업 복원 시험.
+- **디자인·인터랙션 연구 보류 (179일차 제2부 보류·백로그 이관 및 기존 디자인 후보 통합):**
+  - 기존 UI 디자인 재해석 연구 (테이프 유산지 질감, 보관 상자 법랑 질감, 봉인된 엽서 화면 알약 상자·이모지, 갤러리 메뉴 아이콘 의미 후보 통합).
+  - NEON LAB 인터랙션 연구.
+  - 메인 갤러리 디자인 연구.
+- **확인된 기존 문제 후보:** 기본 모양 사진 스티커를 돌렸을 때 화면과 저장 이미지의 칸 회전이 다름. 배경·글귀·스티커·도장 탭에서 엽서를 끌면 사진이 밀릴 수 있음(실기기 미재현). 우표·테이프 필름·편지지가 크기 값을 같이 써 편지지에서 표시와 실제가 다를 수 있음. 편집 좌표가 미리보기 폭에 의존함. (참고: 사진 색 추출의 `CancellationException` 처리는 173일차 PR #88에서 해결 완료.)
+- **기능 후보:** 편집 화면 스티커 통에서 사진 조각 빼기(파일 삭제가 걸려 안전 조사 먼저), 알림 방식 통일, 제코 ADB 권한 백로그.
+- **미확인:** `docs/ai/privacy-rewrite/PRIVACY-REWRITE-FINAL-PLAN.md`(로컬 미추적)가 145일차 보호 기준 해시와 다르다. 수정일은 2026-12-19이고 이유는 확인하지 못했다. 새 기준으로 등록하지 않는다. 시험 엽서 61은 사용자 지시로 보존 중이다.
 
 ## 172일차 추가 — CI의 JDK 공급처를 Azul Zulu로 변경 (2026-12-25)
 
