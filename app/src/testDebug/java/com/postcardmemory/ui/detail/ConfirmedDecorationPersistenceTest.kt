@@ -228,7 +228,7 @@ class ConfirmedDecorationPersistenceTest {
         assertTrue("상태 파일을 하나도 만들지 않는다", confirmed().isEmpty())
         assertEquals("조용히 누끼를 끄지 않는다", gone, vm.photoStickers.value.single().removedBgUri)
 
-        confirmedCutout("s1").writeText("먼저 저장한 누끼")
+        confirmedCutout("s1").apply { parentFile!!.mkdirs(); writeText("먼저 저장한 누끼") }
         save(vm, ConfirmSaveState.Saved)
         assertEquals(confirmedCutout("s1").canonicalFile, vm.photoStickers.value.single().removedBgUri!!.file())
         assertEquals("먼저 저장한 누끼", confirmedCutout("s1").readText())

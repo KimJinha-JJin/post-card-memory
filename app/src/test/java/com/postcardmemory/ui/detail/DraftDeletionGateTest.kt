@@ -584,8 +584,15 @@ class DraftDeletionGateTest {
     }
 
     @Test
-    fun structure_persistDraftNow_checksGateBeforeTouchingAnyFile() {
-        val body = functionBody("private suspend fun persistDraftNow()")
+    fun structure_everyDraftWrite_checksGateBeforeTouchingAnyFile() {
+        listOf("private suspend fun persistDraftNow()", "fun saveEditsAndClearDraft(").forEach { caller ->
+            val callerBody = functionBody(caller)
+            assertTrue("$caller 도 게이트 안의 저장 함수를 거쳐야 함", callerBody.contains("writeDraft("))
+            assertFalse("$caller 가 게이트를 우회함", callerBody.contains("saveDraftAtomically("))
+            assertFalse("$caller 가 게이트를 우회함", callerBody.contains("promoteDraftStickers("))
+        }
+
+        val body = functionBody("private suspend fun writeDraft(")
         val gateIndex = body.indexOf("draftDeletionGate.writeUnlessClosed(")
 
         assertTrue("저장이 게이트를 지나야 함", gateIndex >= 0)

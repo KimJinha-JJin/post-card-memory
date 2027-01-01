@@ -869,6 +869,73 @@ class DetailViewModel @Inject constructor(
         )
     }
 
+    /** 지금 화면의 꾸미기 상태. 누끼는 아직 초안 폴더로 옮기기 전 주소다([writeDraft]). */
+    private fun currentDraft(postcardId: Long, revision: Long) =
+        PostcardEditDraft(
+            postcardId = postcardId,
+            createdAtMillis = draftCreatedAtMillis,
+            updatedAtMillis = System.currentTimeMillis(),
+            revision = revision,
+            stickers = _photoStickers.value,
+            selectedStickerId = _selectedStickerId.value,
+            seals = _photoSeals.value,
+            selectedSealId = _selectedSealId.value,
+            doodleStrokes = _doodleStrokes.value,
+            textStickers = _textStickers.value,
+            selectedTextStickerId = _selectedTextStickerId.value,
+            maskingTapes = _photoMaskingTapes.value,
+            selectedMaskingTapeId = _selectedMaskingTapeId.value,
+            labelStickers = _labelStickers.value,
+            selectedLabelStickerId = _selectedLabelStickerId.value
+        )
+
+    /**
+     * 초안 파일을 쓰는 유일한 곳(자동저장·이탈 저장·완료 직전 저장). true면 [editGeneration]까지의
+     * 편집이 디스크에 있다. 삭제 중이거나 삭제된 엽서면 폴더도 만들지 않고 [whenClosed]를 돌려준다.
+     */
+    private suspend fun writeDraft(
+        snapshot: PostcardEditDraft,
+        editGeneration: Long,
+        whenClosed: Boolean,
+        onWritten: ((List<PhotoStickerItem>) -> Unit)? = null
+    ): Boolean {
+        return draftDeletionGate.writeUnlessClosed(
+            postcardId = snapshot.postcardId,
+            whenClosed = whenClosed
+        ) {
+            // 기다리는 동안 같은 편집까지 이미 저장·확정·폐기됐으면 초안을 다시 만들지 않는다.
+            if (
+                !shouldPersistDraftRevision(
+                    candidateRevision = snapshot.revision,
+                    latestPersistedRevision = latestPersistedDraftRevision
+                ) ||
+                editGeneration <= draftPersistedGeneration.get()
+            ) {
+                return@writeUnlessClosed true
+            }
+
+            val promoted =
+                decorationFiles.promoteDraftStickers(
+                    postcardId = snapshot.postcardId,
+                    stickers = snapshot.stickers
+                ) ?: return@writeUnlessClosed false
+
+            val draft = snapshot.copy(stickers = promoted)
+            val saved =
+                PostcardDraftStorage.saveDraftAtomically(context, draft)
+
+            if (saved) {
+                latestPersistedDraftRevision = snapshot.revision
+                // 실제로 초안 파일을 쓴 경우에만, 완료 저장·폐기와 같은 잠금 안에서 반영한다.
+                draftPersistedGeneration.accumulateAndGet(editGeneration, ::maxOf)
+                persistedDraftStickers = promoted
+                onWritten?.invoke(promoted)
+            }
+
+            saved
+        }
+    }
+
     private suspend fun persistDraftNow() {
         val postcardId = currentDraftPostcardId
         if (postcardId <= 0L || !decorationsLoaded) {
@@ -878,77 +945,17 @@ class DetailViewModel @Inject constructor(
 
         val candidateRevision = draftRevisionCounter.incrementAndGet()
         val snapshotEditGeneration = draftEditGeneration.get()
-        val snapshotStickers = _photoStickers.value
-        val snapshotSelectedStickerId = _selectedStickerId.value
-        val snapshotSeals = _photoSeals.value
-        val snapshotSelectedSealId = _selectedSealId.value
-        val snapshotDoodleStrokes = _doodleStrokes.value
-        val snapshotTextStickers = _textStickers.value
-        val snapshotSelectedTextStickerId = _selectedTextStickerId.value
-        val snapshotMaskingTapes = _photoMaskingTapes.value
-        val snapshotSelectedMaskingTapeId = _selectedMaskingTapeId.value
-        val snapshotLabelStickers = _labelStickers.value
-        val snapshotSelectedLabelStickerId = _selectedLabelStickerId.value
+        val snapshot = currentDraft(postcardId, candidateRevision)
+        val snapshotStickers = snapshot.stickers
 
         _draftSaveStatus.value = DraftSaveStatus.Saving
 
         var promotedStickers: List<PhotoStickerItem>? = null
 
+        // 124일차: 삭제 중이거나 삭제된 엽서면 건너뛴다. 건너뛴 편집은 세대가 오르지 않아 남아
+        // 있으므로, 삭제가 실패하면 deletePostcard가 바로 저장한다.
         val success = withContext(Dispatchers.IO) {
-            // 124일차: 삭제 중이거나 삭제된 엽서면 폴더도 만들지 않고 건너뛴다. 건너뛴 편집은
-            // 세대가 오르지 않아 남아 있으므로, 삭제가 실패하면 deletePostcard가 바로 저장한다.
-            draftDeletionGate.writeUnlessClosed(
-                postcardId = postcardId,
-                whenClosed = true
-            ) {
-                // 기다리는 동안 같은 편집까지 이미 저장·확정·폐기됐으면 초안을 다시 만들지 않는다.
-                if (
-                    !shouldPersistDraftRevision(
-                        candidateRevision = candidateRevision,
-                        latestPersistedRevision = latestPersistedDraftRevision
-                    ) ||
-                    snapshotEditGeneration <= draftPersistedGeneration.get()
-                ) {
-                    return@writeUnlessClosed true
-                }
-
-                val promoted =
-                    decorationFiles.promoteDraftStickers(
-                        postcardId = postcardId,
-                        stickers = snapshotStickers
-                    ) ?: return@writeUnlessClosed false
-
-                val draft = PostcardEditDraft(
-                    postcardId = postcardId,
-                    createdAtMillis = draftCreatedAtMillis,
-                    updatedAtMillis = System.currentTimeMillis(),
-                    revision = candidateRevision,
-                    stickers = promoted,
-                    selectedStickerId = snapshotSelectedStickerId,
-                    seals = snapshotSeals,
-                    selectedSealId = snapshotSelectedSealId,
-                    doodleStrokes = snapshotDoodleStrokes,
-                    textStickers = snapshotTextStickers,
-                    selectedTextStickerId = snapshotSelectedTextStickerId,
-                    maskingTapes = snapshotMaskingTapes,
-                    selectedMaskingTapeId = snapshotSelectedMaskingTapeId,
-                    labelStickers = snapshotLabelStickers,
-                    selectedLabelStickerId = snapshotSelectedLabelStickerId
-                )
-
-                val saved =
-                    PostcardDraftStorage.saveDraftAtomically(context, draft)
-
-                if (saved) {
-                    latestPersistedDraftRevision = candidateRevision
-                    // 실제로 초안 파일을 쓴 경우에만, 완료 저장·폐기와 같은 잠금 안에서 반영한다.
-                    draftPersistedGeneration.accumulateAndGet(snapshotEditGeneration, ::maxOf)
-                    persistedDraftStickers = promoted
-                    promotedStickers = promoted
-                }
-
-                saved
-            }
+            writeDraft(snapshot, snapshotEditGeneration, whenClosed = true) { promotedStickers = it }
         }
 
         // 승격된 URI를 실제 화면 상태에도 반영한다. 단, 승격이 진행되는 동안
@@ -996,6 +1003,7 @@ class DetailViewModel @Inject constructor(
         // 화면과 초안에 남고 확정 기준선에는 섞이지 않는다.
         val confirmEditGeneration = draftEditGeneration.get()
         val confirmRevision = draftRevisionCounter.incrementAndGet()
+        val latestDraft = currentDraft(postcardId, confirmRevision)
         val stickers = _photoStickers.value
         val seals = _photoSeals.value
         val doodles = _doodleStrokes.value
@@ -1017,7 +1025,28 @@ class DetailViewModel @Inject constructor(
             var stagedStickers: StagedStickerSave? = null
             val allStaged =
                 try {
-                    stagedStickers = decorationFiles.stageStickers(postcardId, stickers, transaction)
+                    // 179일차(ARCH-03): 누른 순간의 상태를 먼저 초안으로 남긴다. 교체 도중 앱이 꺼져도 다시 열면
+                    // 섞인 확정본이나 더 오래된 초안이 아니라 이 상태가 보인다. 남기지 못하면 교체를 시작하지 않는다.
+                    // 여섯 파일이 한꺼번에 바뀌는 것이나 전원 차단까지 막아 주지는 않는다.
+                    val draftKept =
+                        withContext(NonCancellable) {
+                            writeDraft(
+                                latestDraft.copy(
+                                    stickers = decorationFiles.withConfirmedCutoutFallback(postcardId, stickers)
+                                ),
+                                confirmEditGeneration,
+                                whenClosed = false
+                            )
+                        }
+                    if (!draftKept) {
+                        Log.w(TAG, "완료 저장 중단: 최신 초안을 남기지 못함 postcardId=$postcardId")
+                    }
+                    stagedStickers =
+                        if (draftKept) {
+                            decorationFiles.stageStickers(postcardId, stickers, transaction)
+                        } else {
+                            null
+                        }
                     val stickersSaved = stagedStickers != null
                     val sealsSaved =
                         stickersSaved && decorationFiles.stage(
@@ -1156,6 +1185,9 @@ class DetailViewModel @Inject constructor(
                     )
                 ) {
                     scheduleDraftAutosave()
+                } else if (!allSaved && _draftSaveStatus.value is DraftSaveStatus.PendingChanges) {
+                    // 누른 순간의 편집은 이미 초안에 있다.
+                    _draftSaveStatus.value = DraftSaveStatus.Saved
                 }
             }
 

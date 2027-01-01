@@ -1,5 +1,17 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 179일차 추가 — 저장 안정성 EFF-12·ARCH-03 (2027-01-01, 피코)
+
+- JVM `@Test` 총 1,911건(1,902 → 1,911, +9). `src/test` 1,562건 그대로, `src/testDebug` 340 → 349건. `src/androidTest` 21건/8파일은 APK 빌드만 확인했어.
+- 최종 코드로 세 묶음(978 + 908 + 25, 224 suites) 통과. 908건 묶음은 첫 실행에서 아래 "알려진 불안정" 1건이 실패해 다시 돌려 통과했어.
+- `DetailScreenExitSaveTest` 안정화: 뒤로를 누른 뒤 화면을 그리지 않고 예약된 일만 돌려. 그리는 시간(Windows 실측 약 2.5초)이 실제 시계로 흐르는 2초 이탈 상한을 넘던 것이 원인이었어. 검증 조건과 2초 정책은 그대로고, 실패 문구에 누른 뒤 지난 시간을 적어. 새 프로세스 20회 모두 통과, `awaitPendingStyleSaves()` 호출을 빼면 20회 모두 실패.
+- `PendingSaveViewModelTest` 27 → 36건:
+  - 완료 저장 중 앱이 꺼진 시점별로(파일 준비 중, 여섯 파일 중 1~5개만 바뀐 때, 옛 초안을 지우기 전) 그 순간의 폴더를 되살려 새 화면으로 열고 최신 편집이 보이는지 검사해. 초안이 있던 경우와 없던 경우, 누끼 사진도 포함해. 수정 전 코드에서는 옛 초안이나 옛 정식본이 떴어.
+  - 최신 초안을 남기지 못하면 정식 파일이 하나도 안 바뀌는지, 교체가 중간에 실패해도 최신 초안이 남는지, 완료 전후의 연속 편집 순서가 지켜지는지.
+- 구조 시험 3개(`ConfirmSaveTransactionStructureTest`, `DraftDeletionGateTest`, `StickerStorageLifecycleStructureTest`)는 초안 쓰기가 모인 `writeDraft`를 같은 조건으로 검사해. `ConfirmedDecorationPersistenceTest`는 시험 준비에서 폴더를 직접 만들게만 바꿨어.
+- **알려진 불안정(이번에 고치지 않음):** `DetailViewModelDeletionRaceTest.deletePostcard_whenDatabaseDeleteFails_recoversUnsavedDraftAndAllowsSubsequentEdits`가 드물게 마지막 대기(199줄)에서 실패해. 수정 전 코드 9/800, 수정 후 2/300으로 이번 변경 때문이 아니야. 초안 파일을 반복해 읽으며 기다려 Windows에서 파일 교체를 막는 것으로 추정해.
+- 보호 밖: 실제 프로세스 강제 종료, 전원 차단(디스크에 아직 안 내려간 내용), 실기기 저장 속도, instrumentation 21건.
+
 ## 179일차 추가 — EFF-01·02·08·09·10a 정리 (2027-01-01, 피코)
 
 - JVM `@Test` 총 1,902건(1,898 → 1,902, +5·-1). `src/test` 1,563 → 1,562건/180파일, `src/testDebug` 335 → 340건/43파일(도우미 제외). `src/androidTest` 21건/8파일은 APK 빌드만 확인했어.
@@ -777,7 +789,7 @@ JVM 990개는 110일차(2026-10-21) 스티커 통 1차 구현에서 31건을 더
 - **현재 보호하는 테스트:** `ConfirmSaveLogicTest`, `ConfirmSaveHistoryClearStructureTest`, `ConfirmedEditTransactionTest`·`ConfirmSaveTransactionStructureTest`(121일차), `UpdateMessageSaveMutexStructureTest`, `ExitSaveTimeoutTest`, `PostcardBackSaveTest`.
 - **실제 production 직접 검증:** 완료 판정 함수(91일차부터 `shouldConfirmSaveSucceed`는 기본값 없이 여섯 종 결과를 모두 받아, 결과 하나를 빠뜨리면 컴파일 단계에서 실패해. `ConfirmSaveLogicTest` 12건도 여섯 값을 모두 명시), 저장 대기 시간과 저장 수명을 분리하는 helper. 뒷면 일부는 실제 ViewModel·Repository·Room을 쓰는 계측이 있어.
 - **간접 검증:** 완료 뒤 편집 이력 초기화·글귀 저장 Mutex(저장 순서를 한 줄로 세우는 장치)·오류 안내는 구조 검사. 이탈 때 완료 저장을 기다리는지는 `PendingSaveViewModelTest`가 실제로 확인해(172일차).
-- **현재 믿어도 되는 것:** 개별 저장 성공 여부를 합쳐 완료를 판정하는 규칙과 저장 helper의 일부 실패 방어. 121일차부터 여섯 종·확정 누끼는 모두 준비된 뒤 한 번에 교체되고, 준비 실패 시 기존 확정 파일이 하나도 바뀌지 않는 것은 실제 파일로 검증돼(드문 교체 단계 실패·강제 종료 시 일부 교체는 남는 한계).
+- **현재 믿어도 되는 것:** 개별 저장 성공 여부를 합쳐 완료를 판정하는 규칙과 저장 helper의 일부 실패 방어. 121일차부터 여섯 종·확정 누끼는 모두 준비된 뒤 한 번에 교체되고, 준비 실패 시 기존 확정 파일이 하나도 바뀌지 않는 것은 실제 파일로 검증돼(드문 교체 단계 실패·강제 종료 시 일부 교체는 남는 한계). 179일차부터 교체 전에 최신 초안을 먼저 남겨, 그때 꺼져도 다시 열면 최신 편집이 보여(`PendingSaveViewModelTest`).
 - **아직 믿으면 안 되는 것:** 실제 완료 버튼에서 모든 꾸미기 파일 저장과 초안 정리까지 끝나는 전체 과정, 모든 저장 필드의 복원.
 - **수동 확인 필요:** 예 — 향후 변경 빌드에서 대표 꾸미기 저장 후 재진입, 완료/원래대로, 오류 안내 확인. 의도적인 저장 실패는 별도 테스트 환경의 자동검증 대상이야.
 
