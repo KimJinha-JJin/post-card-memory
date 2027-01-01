@@ -62,6 +62,34 @@ class DetailScreenExitSaveTest : DetailScreenIntegrationHarness() {
     @Test
     fun backButton_closesOnlyAfterThePendingSave() = leavesOnlyAfterTheSave { press("뒤로") }
 
+    /** 저장을 기다리는 동안과 닫힌 직후에 뒤로를 더 눌러도 한 번만 닫는다. 두 번 닫으면 갤러리까지 닫혀 빈 화면이 된다. */
+    @Test
+    fun repeatedBack_closesOnlyOnce() {
+        val gate = CountDownLatch(1)
+        val entered = CountDownLatch(1)
+        onDao = {
+            if (it == "updatePostcardBackMessage") {
+                entered.countDown()
+                check(gate.await(20, TimeUnit.SECONDS)) { "붙잡은 저장이 풀리지 않음" }
+            }
+        }
+        screen(84) {
+            val systemBack = { controller.get().onBackPressedDispatcher.onBackPressed() }
+            try {
+                vm.updateBackMessage("나가기 직전에 쓴 글")
+                await("저장 시작") { entered.count == 0L }
+                press("뒤로"); systemBack(); press("뒤로")
+                gate.countDown()
+                await("저장 뒤 닫기") { navigatedBack > 0 }
+                press("뒤로"); systemBack()
+                repeat(6) { tick() }
+                assertEquals(1, navigatedBack)
+            } finally {
+                gate.countDown()
+            }
+        }
+    }
+
     @Test
     fun goingToBackground_savesThePendingDraft() = screen(82) {
         val draft = PostcardDraftStorage.draftFile(files, 77)

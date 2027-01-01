@@ -7,7 +7,6 @@ import com.postcardmemory.utils.PostcardAssetDirectory
 import com.postcardmemory.utils.PostcardDraftStorage
 import com.postcardmemory.utils.isInsideDirectory
 import java.io.File
-import java.io.IOException
 
 /**
  * 121일차: 완료 저장에서 준비까지 끝난 스티커 목록(확정 누끼 경로로 바뀐 상태)과, 교체가
@@ -108,16 +107,20 @@ internal class ConfirmedDecorationFiles(
      * 있다. 승격에 실패한 스티커가 하나라도 있으면 null을 반환해 이번 초안 저장 전체를 실패로
      * 처리하고, 이미 저장된 초안은 손상시키지 않는다.
      *
+     * 누끼는 [transaction]에 준비만 한다. 제자리에 덮어쓰면 복사 도중 끊겼을 때 저장돼 있던
+     * 초안의 누끼가 잘린 채 남는다(179일차).
+     *
      * undo/redo 스택이 아직 캐시 경로를 참조 중일 수 있으니 캐시 원본은 지우지 않는다.
      */
     fun promoteDraftStickers(
         postcardId: Long,
-        stickers: List<PhotoStickerItem>
+        stickers: List<PhotoStickerItem>,
+        transaction: ConfirmedEditTransaction
     ): List<PhotoStickerItem>? =
         persistAll(
             stickers = stickers,
             persistDir = PostcardDraftStorage.draftStickerBackgroundDir(filesDir(), postcardId),
-            transaction = null
+            transaction = transaction
         )
 
     /**
@@ -166,7 +169,7 @@ internal class ConfirmedDecorationFiles(
     private fun persistAll(
         stickers: List<PhotoStickerItem>,
         persistDir: File,
-        transaction: ConfirmedEditTransaction?
+        transaction: ConfirmedEditTransaction
     ): List<PhotoStickerItem>? {
         if (
             !persistDir.exists() &&
@@ -193,10 +196,9 @@ internal class ConfirmedDecorationFiles(
      * 이전에는 이 경우 조용히 isBackgroundRemoved=false로 격하시켜 사용자가
      * 모르는 새 누끼 편집 내용이 사라졌다.
      *
-     * transaction(121일차): 확정 저장은 [ConfirmedEditTransaction]을 넘겨 누끼를
-     * `<id>.png` 옆 임시 파일로만 준비한다. 같은 id의 기존 확정 누끼는 교체 전까지
-     * 그대로라, 뒤이은 다른 종류의 저장이 실패해도 기존 확정본이 바뀌지 않는다. 초안
-     * 자동저장은 null을 넘겨 초안 전용 폴더에 바로 복사한다.
+     * transaction(121일차): 누끼를 `<id>.png` 옆 임시 파일로만 준비한다. 같은 id의 기존
+     * 누끼는 교체 전까지 그대로라, 뒤이은 저장이 실패해도 바뀌지 않는다. 초안도 같은
+     * 방식으로 준비한 뒤 교체한다(179일차).
      *
      * 이 함수는 캐시 원본을 지우지 않는다. 확정 저장은 교체가 성공한 뒤 정리 후보로
      * 넘겨 참조 확인을 거쳐 지우고(DetailViewModel.saveEditsAndClearDraft), 초안 자동저장은
@@ -206,7 +208,7 @@ internal class ConfirmedDecorationFiles(
     private fun persistBackground(
         sticker: PhotoStickerItem,
         persistDir: File,
-        transaction: ConfirmedEditTransaction?
+        transaction: ConfirmedEditTransaction
     ): PhotoStickerItem? {
         if (!sticker.isBackgroundRemoved) {
             return sticker
@@ -260,36 +262,11 @@ internal class ConfirmedDecorationFiles(
                 srcFile.exists() &&
                 srcFile.canRead()
             ) {
-                if (transaction != null) {
-                    // 교체(commit)가 끝나면 destFile이 생긴다. 준비 실패는 저장 실패다.
-                    if (!transaction.stageCopy(srcFile, destFile)) {
-                        return null
-                    }
-                    destFile
-                } else {
-                    val copied =
-                        try {
-                            srcFile.copyTo(
-                                destFile,
-                                overwrite = true
-                            )
-                            true
-                        } catch (_: IOException) {
-                            // 예전에는 잡지 않아 초안 자동저장 코루틴이 앱을 종료시켰다(121일차).
-                            false
-                        }
-                    if (!copied) {
-                        return null
-                    }
-                    if (
-                        destFile.exists() &&
-                        destFile.canRead()
-                    ) {
-                        destFile
-                    } else {
-                        srcFile
-                    }
+                // 교체(commit)가 끝나면 destFile이 생긴다. 준비 실패는 저장 실패다.
+                if (!transaction.stageCopy(srcFile, destFile)) {
+                    return null
                 }
+                destFile
             } else if (
                 destFile.exists() &&
                 destFile.canRead()

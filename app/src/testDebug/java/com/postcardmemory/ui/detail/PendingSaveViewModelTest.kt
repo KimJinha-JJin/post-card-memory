@@ -77,6 +77,7 @@ class PendingSaveViewModelTest {
     /** "Room에 실제로 있는 값". */
     private var row = start
     private val writes = mutableListOf<String>()
+    private val deletedRows = mutableListOf<Long>()
     @Volatile private var failures = 0
     /** DB 쓰기를 이 래치가 열릴 때까지 붙잡는다. */
     @Volatile private var hold: CountDownLatch? = null
@@ -104,12 +105,13 @@ class PendingSaveViewModelTest {
         store.clear(); exit.cancel()
         store = ViewModelStore()
         exit = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        synchronized(writes) { row = start; writes.clear() }
+        synchronized(writes) { row = start; writes.clear(); deletedRows.clear() }
         failures = 0; hold = null; holdFiles = null; holdFileWorkIn = null; entered = CountDownLatch(1)
         val dao = Proxy.newProxyInstance(PostcardDao::class.java.classLoader, arrayOf(PostcardDao::class.java)) { _, m, args ->
             when (m.name) {
                 "getPostcardById" -> synchronized(writes) { row }
                 "getAllPostcards", "getFutureMailPostcards" -> flowOf(listOf(start))
+                "deletePostcardById" -> synchronized(writes) { deletedRows += args[0] as Long }
                 "toString" -> "FakePostcardDao"
                 else -> {
                     hold?.let { hold = null; gate(it) }
@@ -840,5 +842,120 @@ class PendingSaveViewModelTest {
         assertEquals(listOf("a"), confirmedTexts())
         leaveAndReenter()
         assertEquals(listOf("a", "b"), shown())
+    }
+
+    // ---- 늦은 저장과 엽서 삭제 (179일차) ----
+
+    private fun remainingFiles() = files.walkTopDown().filter { it.isFile }.map { it.relativeTo(files).path }.toList()
+
+    /** 갤러리에서 누른 삭제. 반환값이 1이 되면 끝난 것이다. */
+    private fun deleteFromGallery(id: Long = 1): () -> Boolean {
+        var done = false
+        exit.launch(Dispatchers.Main) {
+            PostcardDeletionManager(context, repo).deletePostcards(listOf(start.copy(id = id)))
+            done = true
+        }
+        return { done }
+    }
+
+    /** 대기 상한 2초를 넘긴 저장이 [caller]에서 아직 파일을 쓰는 동안 화면을 떠나 갤러리에서 지운다. */
+    private fun checkGalleryDeleteDuringSlowSave(caller: String, skip: Int, save: () -> Unit) {
+        open()
+        decorate("a")
+        val gate = holdFileWorkIn(caller, skip)
+        save(); awaitHeld()
+        await("상한 시간 뒤 나가기", startLeaving())
+        store.clear()
+        val deleted = deleteFromGallery()
+        await("DB 행 삭제") { synchronized(writes) { deletedRows.isNotEmpty() } }
+        repeat(20) { idle(); Thread.sleep(2) }
+        gate.countDown()
+        await("삭제", deleted)
+        repeat(50) { idle(); Thread.sleep(2) }
+        assertEquals("[$caller] 지운 엽서의 파일이 다시 생기지 않는다", emptyList<String>(), remainingFiles())
+    }
+
+    @Test
+    fun galleryDelete_duringASlowConfirm_leavesNoFiles() =
+        checkGalleryDeleteDuringSlowSave("stage", skip = 5) { vm.saveEditsAndClearDraft(1) }
+
+    @Test
+    fun galleryDelete_duringASlowDraftSave_leavesNoFiles() =
+        checkGalleryDeleteDuringSlowSave("saveDraftAtomically", skip = 0) { vm.flushDraftNow() }
+
+    @Test
+    fun galleryDelete_doesNotWaitForAnotherPostcard() {
+        open()
+        decorate("a")
+        val gate = holdFileWorkIn("stage", skip = 5)
+        vm.saveEditsAndClearDraft(1); awaitHeld()
+        await("다른 엽서 삭제", deleteFromGallery(id = 2))
+        assertEquals("1번의 저장은 아직 붙잡혀 있다", 1L, gate.count)
+        gate.countDown(); awaitConfirmed()
+        assertEquals(listOf("a"), confirmedTexts())
+    }
+
+    /** 저장을 기다리는 사이 갤러리를 떠나도, 이미 지운 행의 파일 정리까지는 끝낸다. */
+    @Test
+    fun galleryDelete_finishesCleanup_evenIfTheGalleryCloses() {
+        open()
+        decorate("a")
+        val gate = holdFileWorkIn("stage", skip = 5)
+        vm.saveEditsAndClearDraft(1); awaitHeld()
+        val gallery = exit.launch(Dispatchers.Main) {
+            PostcardDeletionManager(context, repo).deletePostcards(listOf(start))
+        }
+        await("DB 행 삭제") { synchronized(writes) { deletedRows.isNotEmpty() } }
+        gallery.cancel()
+        gate.countDown()
+        await("정리") { gallery.isCompleted }
+        assertEquals(emptyList<String>(), remainingFiles())
+    }
+
+    @Test
+    fun detailDelete_duringASlowConfirm_leavesNoFiles() {
+        open()
+        decorate("a")
+        val gate = holdFileWorkIn("stage", skip = 5)
+        vm.saveEditsAndClearDraft(1); awaitHeld()
+        vm.deletePostcard()
+        repeat(20) { idle(); Thread.sleep(2) }
+        gate.countDown()
+        await("삭제") { vm.deleteState.value is PostcardDeleteState.Deleted }
+        await("저장 마무리") { saving() == 0 }
+        repeat(20) { idle(); Thread.sleep(2) }
+        assertEquals(emptyList<String>(), remainingFiles())
+    }
+
+    // ---- 초안 누끼 교체 (179일차) ----
+
+    private fun cutoutSticker(id: String, cutout: File): PhotoStickerItem {
+        val original = File(files, "sticker_originals/1/$id.jpg").apply { parentFile!!.mkdirs(); writeText("사진") }
+        return PhotoStickerItem(
+            id = id, originalUri = Uri.fromFile(original), displayedUri = Uri.fromFile(cutout),
+            removedBgUri = Uri.fromFile(cutout), isBackgroundRemoved = true, offset = Offset(1f, 2f)
+        )
+    }
+
+    private fun cachedCutout(name: String, content: String) =
+        File(context.cacheDir, "photo_stickers/$name.png").apply { parentFile!!.mkdirs(); writeText(content) }
+
+    /** 초안 저장이 누끼 하나에서 실패하면, 저장돼 있던 초안의 다른 누끼도 바뀌지 않는다. */
+    @Test
+    fun draftCutoutCopyFails_keepsTheStoredDraftCutouts() {
+        open()
+        vm.addPlacedPhotoSticker(cutoutSticker("a", cachedCutout("a1", "옛 누끼 a")))
+        vm.addPlacedPhotoSticker(cutoutSticker("b", cachedCutout("b1", "옛 누끼 b")))
+        vm.flushDraftNow(); awaitDraftSaved()
+        val dir = PostcardDraftStorage.draftStickerBackgroundDir(files, 1)
+        assertEquals("옛 누끼 a", File(dir, "a.png").readText())
+
+        val missing = cachedCutout("b2", "새 누끼 b")
+        vm.setPhotoStickers(listOf(cutoutSticker("a", cachedCutout("a2", "새 누끼 a")), cutoutSticker("b", missing)))
+        assertTrue(File(dir, "b.png").delete()); assertTrue(missing.delete())
+        vm.flushDraftNow()
+        await("초안 저장 실패") { vm.draftSaveStatus.value == DraftSaveStatus.Failed }
+        assertEquals("옛 누끼 a", File(dir, "a.png").readText())
+        assertEquals("준비 파일이 남지 않는다", emptyList<String>(), remainingFiles().filter { it.endsWith(".tmp") })
     }
 }

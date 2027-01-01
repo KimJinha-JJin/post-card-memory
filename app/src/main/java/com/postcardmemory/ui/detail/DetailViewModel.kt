@@ -26,6 +26,7 @@ import com.postcardmemory.utils.DoodleStroke
 import com.postcardmemory.utils.MaskingTapePhotoStorage
 import com.postcardmemory.utils.PhotoColorExtractor
 import com.postcardmemory.utils.PhotoStickerImageStorage
+import com.postcardmemory.utils.PendingPostcardFileWrites
 import com.postcardmemory.utils.PostcardAssetDirectory
 import com.postcardmemory.utils.PostcardBorderSpec
 import com.postcardmemory.utils.PostcardDeletionManager
@@ -84,13 +85,6 @@ private class PendingStyleWrites {
 }
 
 private val pendingStyles = mutableMapOf<Pair<PostcardRepository, Long>, PendingStyleWrites>()
-
-/**
- * 175일차: 진행 중인 초안 저장·완료 저장·초안 폐기와 그 엽서. 이탈 대기 상한을 넘기면 화면이 닫힌 뒤에도
- * 이어지므로, 같은 엽서를 다시 연 화면은 이 작업들이 끝난 뒤에 파일을 읽는다.
- */
-private val pendingDecorationWrites =
-    java.util.concurrent.ConcurrentHashMap<Job, Pair<PostcardRepository, Long>>()
 
 sealed interface DraftSaveStatus {
 
@@ -548,15 +542,11 @@ class DetailViewModel @Inject constructor(
 
     // ---- 편집 초안(스티커·도장) 자동저장 ----
 
-    private fun trackDecorationWrite(postcardId: Long, job: Job) {
-        pendingDecorationWrites[job] = repository to postcardId
-        job.invokeOnCompletion { pendingDecorationWrites.remove(job) }
-    }
+    private fun trackDecorationWrite(postcardId: Long, job: Job) =
+        PendingPostcardFileWrites.track(repository, postcardId, job)
 
-    private suspend fun awaitDecorationWrites(postcardId: Long) {
-        val key = repository to postcardId
-        pendingDecorationWrites.filterValues { it == key }.keys.joinAll()
-    }
+    private suspend fun awaitDecorationWrites(postcardId: Long) =
+        PendingPostcardFileWrites.await(repository, postcardId)
 
     private val _draftSaveStatus =
         MutableStateFlow<DraftSaveStatus>(DraftSaveStatus.Idle)
@@ -914,11 +904,21 @@ class DetailViewModel @Inject constructor(
                 return@writeUnlessClosed true
             }
 
+            // 누끼를 모두 준비한 뒤에만 교체한다. 하나라도 준비하지 못하면 저장돼 있던 초안은 그대로다.
+            val cutouts = ConfirmedEditTransaction()
             val promoted =
                 decorationFiles.promoteDraftStickers(
                     postcardId = snapshot.postcardId,
-                    stickers = snapshot.stickers
-                ) ?: return@writeUnlessClosed false
+                    stickers = snapshot.stickers,
+                    transaction = cutouts
+                )
+            if (promoted == null) {
+                cutouts.discard()
+                return@writeUnlessClosed false
+            }
+            if (cutouts.commit() != ConfirmedEditTransaction.CommitResult.COMMITTED) {
+                return@writeUnlessClosed false
+            }
 
             val draft = snapshot.copy(stickers = promoted)
             val saved =
@@ -3907,6 +3907,9 @@ class DetailViewModel @Inject constructor(
         draftAutosaveJob?.cancel()
 
         postcardDeleteJob = exitSaveScope.launch(Dispatchers.Main.immediate) {
+            // 완료 저장이 이미 파일을 준비하는 중이면 끝난 뒤에 지운다. 먼저 지우면 뒤늦은 교체가 지운 엽서의
+            // 파일을 다시 만든다(179일차). 완료 저장도 초안 잠금을 쓰므로 잠금을 잡기 전에 기다린다.
+            confirmSaveJob?.join()
             val outcome =
                 draftDeletionGate.deleteThenRecoverDraft(
                     postcardId = currentPostcard.id,
