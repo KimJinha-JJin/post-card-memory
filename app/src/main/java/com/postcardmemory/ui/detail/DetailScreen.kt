@@ -71,6 +71,7 @@ import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import com.postcardmemory.utils.HandDrawnPatternCodec
 import com.postcardmemory.R
@@ -99,6 +100,14 @@ import com.postcardmemory.ui.theme.SurfaceGray
 import com.postcardmemory.utils.DoodleStrokeWidth
 import com.postcardmemory.utils.DoodleTool
 import com.postcardmemory.utils.StashedPhotoSticker
+
+/** 화면을 한 번만 닫는다. [waiting]은 닫기 전 저장을 기다리는 작업이다. 메인 스레드에서만 쓴다. */
+private class ExitOnce {
+    var waiting: Job? = null
+    private var left = false
+
+    fun claim(): Boolean = !left.also { left = true }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -458,11 +467,17 @@ fun DetailScreen(
     // ViewModelStore가 clear()되기 전에 마지막 값이 Room에 반영된다.
     // 124일차: 삭제 중에는 나가지 않는다. 상단 뒤로 버튼처럼 막아, 삭제가 끝나기 전에 같은
     // 엽서로 다시 들어오거나 삭제 완료 복귀와 겹쳐 화면이 두 번 닫히는 일을 막는다.
+    // 179일차: 기다리는 동안이나 닫히는 중에 뒤로를 더 눌러도, 삭제·보내기 완료와 겹쳐도 한 번만 닫는다.
+    // 두 번 닫으면 그 아래 갤러리까지 닫힌다.
+    val exitOnce = remember { ExitOnce() }
+    val leaveOnce: () -> Unit = { if (exitOnce.claim()) onNavigateBack() }
     val navigateBackAfterPendingStyleSaves: () -> Unit = {
         if (deleteState !is PostcardDeleteState.Deleting) {
-            exitScope.launch {
-                viewModel.awaitPendingStyleSaves()
-                onNavigateBack()
+            if (exitOnce.waiting?.isActive != true) {
+                exitOnce.waiting = exitScope.launch {
+                    viewModel.awaitPendingStyleSaves()
+                    leaveOnce()
+                }
             }
         }
     }
@@ -923,7 +938,7 @@ fun DetailScreen(
         layoutUpdateState = layoutUpdateState,
         confirmSaveState = confirmSaveState,
         shareState = shareState,
-        onNavigateBack = onNavigateBack
+        onNavigateBack = leaveOnce
     )
 
     LaunchedEffect(

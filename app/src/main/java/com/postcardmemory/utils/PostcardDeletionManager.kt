@@ -7,7 +7,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** 갤러리 삭제가 늦은 저장을 기다리는 상한. 파일 쓰기가 끝내 멈춘 경우에만 닿는다. */
+private const val PENDING_FILE_WRITES_TIMEOUT_MS = 10_000L
 
 /** 파일/디렉터리 하나를 정리하려다 실패한 경우의 기록. */
 data class AssetDeletionFailure(
@@ -192,7 +199,7 @@ internal fun cleanupPostcardOwnedAssets(
 internal suspend fun deletePostcardDatabaseFirst(
     postcard: Postcard,
     deleteDatabaseRow: suspend (Long) -> Unit,
-    cleanupOwnedAssets: (Postcard) -> PostcardDeletionResult
+    cleanupOwnedAssets: suspend (Postcard) -> PostcardDeletionResult
 ): PostcardDeletionResult {
     val databaseDeleted =
         try {
@@ -240,8 +247,26 @@ class PostcardDeletionManager @Inject constructor(
             cleanupOwnedAssets = { cleanupPostcardOwnedAssets(context.filesDir, it) }
         )
 
+    /**
+     * 갤러리 삭제. 방금 닫은 편집 화면의 저장이 아직 파일을 쓰고 있을 수 있어, 행을 지운 뒤 그 저장이 끝나기를
+     * 기다렸다가 파일을 정리한다 — 먼저 정리하면 늦은 저장이 지운 엽서의 파일을 다시 만든다(179일차).
+     * 상한을 넘기면 그대로 정리한다. 기다리는 동안 갤러리를 떠나도 정리까지는 끝낸다.
+     */
     suspend fun deletePostcards(
         postcards: List<Postcard>
     ): List<PostcardDeletionResult> =
-        postcards.map { postcard -> deletePostcard(postcard) }
+        postcards.map { postcard ->
+            deletePostcardDatabaseFirst(
+                postcard = postcard,
+                deleteDatabaseRow = { id -> repository.deletePostcardById(id) },
+                cleanupOwnedAssets = {
+                    withContext(NonCancellable) {
+                        withTimeoutOrNull(PENDING_FILE_WRITES_TIMEOUT_MS.milliseconds) {
+                            PendingPostcardFileWrites.await(repository, it.id)
+                        }
+                        cleanupPostcardOwnedAssets(context.filesDir, it)
+                    }
+                }
+            )
+        }
 }

@@ -73,7 +73,7 @@ class DetailViewModelDeletionRaceTest {
             if (condition()) return
             Thread.sleep(2)
         }
-        fail("대기 실패: $label")
+        fail("대기 실패: $label / 초안 ${vm.draftSaveStatus.value}, 삭제 ${vm.deleteState.value}")
     }
 
     private fun open() {
@@ -196,9 +196,9 @@ class DetailViewModelDeletionRaceTest {
         val seal2 = PostcardSealItem(id = "s2", type = SealType.PIGEON_TRACK, offset = Offset(30f, 40f))
         vm.setPhotoSeals(listOf(seal1, seal2))
         vm.flushDraftNow()
-        await("재편집 초안 저장") {
-            PostcardDraftStorage.loadDraft(context, 1)?.seals?.map { it.id } == listOf("s1", "s2")
-        }
+        // 파일을 반복해 읽으며 기다리면 Windows가 열린 파일의 교체를 거부해 저장 자체가 실패할 수 있다(179일차).
+        await("재편집 초안 저장") { vm.draftSaveStatus.value == DraftSaveStatus.Saved }
+        assertEquals(listOf("s1", "s2"), PostcardDraftStorage.loadDraft(context, 1)!!.seals.map { it.id })
     }
 
     @Test

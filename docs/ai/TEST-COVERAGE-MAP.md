@@ -1,5 +1,13 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 179일차 추가 — 삭제 경합·초안 누끼·뒤로 연타 (2027-01-01, 피코)
+
+- JVM `@Test` 총 1,918건(1,911 → 1,918, +7). `src/test` 1,562건 그대로, `src/testDebug` 349 → 356건. `src/androidTest` 21건/8파일은 APK 빌드만 확인했어. 새 시험은 모두 수정 전 코드에서 실패하거나(5건) 보호를 뺐을 때 실패하는 것(1건)을 확인했고, 나머지 1건(다른 엽서 삭제는 기다리지 않음)은 지나친 대기를 막는 시험이야.
+- `PendingSaveViewModelTest` 36 → 42건: 느린 완료 저장·초안 저장이 끝나기 전에 갤러리에서 지워도 파일이 다시 생기지 않는지, 다른 엽서의 저장은 기다리지 않는지, 기다리는 사이 갤러리를 떠나도 정리가 끝나는지, 상세 화면에서 완료 저장 중 지우는 경우, 누끼 하나가 실패하면 저장돼 있던 초안 누끼가 모두 그대로인지.
+- `DetailScreenExitSaveTest` 3 → 4건: 저장을 기다리는 동안과 닫힌 직후 뒤로를 더 눌러도 한 번만 닫는지(수정 전 5번).
+- `DetailViewModelDeletionRaceTest`의 드문 실패를 고쳤어. 초안 파일을 반복해 읽으며 기다려 Windows가 파일 교체를 거부했고 저장 상태가 `Failed`가 된 것이 원인이야(실패한 7번 모두 같은 상태). 저장 상태로 기다린 뒤 한 번만 읽어. 같은 조건 800번 중 7번 실패 → 1,000번 중 0번. 앱 코드 문제가 아니야.
+- 보호 밖: 전원 차단, 여섯 정식 파일 중 일부만 바뀐 뒤 "원래대로", 10초 넘게 멈춘 저장, 실제 `NavController` 전환, 실기기 저장 속도.
+
 ## 179일차 추가 — 저장 안정성 EFF-12·ARCH-03 (2027-01-01, 피코)
 
 - JVM `@Test` 총 1,911건(1,902 → 1,911, +9). `src/test` 1,562건 그대로, `src/testDebug` 340 → 349건. `src/androidTest` 21건/8파일은 APK 빌드만 확인했어.
@@ -9,7 +17,7 @@
   - 완료 저장 중 앱이 꺼진 시점별로(파일 준비 중, 여섯 파일 중 1~5개만 바뀐 때, 옛 초안을 지우기 전) 그 순간의 폴더를 되살려 새 화면으로 열고 최신 편집이 보이는지 검사해. 초안이 있던 경우와 없던 경우, 누끼 사진도 포함해. 수정 전 코드에서는 옛 초안이나 옛 정식본이 떴어.
   - 최신 초안을 남기지 못하면 정식 파일이 하나도 안 바뀌는지, 교체가 중간에 실패해도 최신 초안이 남는지, 완료 전후의 연속 편집 순서가 지켜지는지.
 - 구조 시험 3개(`ConfirmSaveTransactionStructureTest`, `DraftDeletionGateTest`, `StickerStorageLifecycleStructureTest`)는 초안 쓰기가 모인 `writeDraft`를 같은 조건으로 검사해. `ConfirmedDecorationPersistenceTest`는 시험 준비에서 폴더를 직접 만들게만 바꿨어.
-- **알려진 불안정(이번에 고치지 않음):** `DetailViewModelDeletionRaceTest.deletePostcard_whenDatabaseDeleteFails_recoversUnsavedDraftAndAllowsSubsequentEdits`가 드물게 마지막 대기(199줄)에서 실패해. 수정 전 코드 9/800, 수정 후 2/300으로 이번 변경 때문이 아니야. 초안 파일을 반복해 읽으며 기다려 Windows에서 파일 교체를 막는 것으로 추정해.
+- **알려진 불안정(위 후속 절에서 해결):** `DetailViewModelDeletionRaceTest.deletePostcard_whenDatabaseDeleteFails_recoversUnsavedDraftAndAllowsSubsequentEdits`가 드물게 마지막 대기(199줄)에서 실패해. 수정 전 코드 9/800, 수정 후 2/300으로 이번 변경 때문이 아니야. 초안 파일을 반복해 읽으며 기다려 Windows에서 파일 교체를 막는 것으로 추정해.
 - 보호 밖: 실제 프로세스 강제 종료, 전원 차단(디스크에 아직 안 내려간 내용), 실기기 저장 속도, instrumentation 21건.
 
 ## 179일차 추가 — EFF-01·02·08·09·10a 정리 (2027-01-01, 피코)
