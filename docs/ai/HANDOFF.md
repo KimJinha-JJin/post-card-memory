@@ -1,6 +1,6 @@
 # HANDOFF — 2027-01-01 179일차 추가 피코 · 쓰지 않는 코드와 중복 정리 (EFF-01·02·08·09·10a)
 
-- **상태** — 구현·로컬 자동검증 완료. 커밋·push·PR·CI 확인까지 승인받았고, **실기기 설치와 main 병합은 승인 전**이야. PR·CI 결과는 완료보고에 남겨. 수동 표준 모드, 작업 브랜치 `refactor/day179-eff-cleanup`(기준 main `22b9a99`).
+- **상태** — 구현·로컬 자동검증·실기기 QA 완료. PR #96의 앱 코드 커밋 `d3e2c4d`는 필수 CI 전체 검증을 통과했고, CI 재확인 뒤 main 병합까지 승인받았어. 이후 병합 결과는 완료보고에 남겨. 수동 표준 모드, 작업 브랜치 `refactor/day179-eff-cleanup`(기준 main `22b9a99`).
 - **묶음 A — 화면에 나오지 않던 코드 제거**
   - EFF-01: 사진·텍스트·라벨 패널의 작업대 이전 스티커 목록, 장수 글자, `+ 추가` 타일, 선택 안내와 `workspaceMode` 분기를 지웠어. 엽서 위 선택과 작업대는 별도 경로라 그대로야.
   - EFF-10a: 미래 우체통의 숨김 계산과 `keepVisible` 분기를 지웠어. 우체통은 기억 저울의 스크롤 안에서 늘 제 높이로 보여.
@@ -15,10 +15,13 @@
   - EFF-08: 편지지·사진 스티커·도장·갤러리·방문 달력·인트로의 같은 진동 코드를 `ui/components/ContactHaptics.kt`의 `vibrateOnce`로 모았어. 시간·세기 값과 울리는 위치는 각 화면에 그대로 있어. 시스템 터치 진동 설정을 따르는 `MiniStampInkHaptics`는 제외했어.
   - 검증: 진동 8종의 시간·세기가 수정 전후로 같고 관련 시험 92건 통과.
 - **전체 로컬 자동검증** — JVM 1,902/1,902(224 suites, 세 묶음으로 나눠 실행), Debug APK·AndroidTest APK 빌드 성공, Lint 오류 0·경고 136·힌트 19. [세부 보호 범위](TEST-COVERAGE-MAP.md).
-- **데이터·보호** — Room schema 21, 초안 v5, 의존성 무변경. 기존 미추적 330개 SHA-256 일치, 보호 브랜치 `c1c4fce` 유지. 폰은 연결하지 않았어.
-- **미검증·위험** — 이 기록을 쓸 때 GitHub CI는 미실행. 실기기에서 진동 느낌, 달력 넘김, 스티커 선택·편집, 작은 화면과 큰 글꼴의 우체통을 확인하지 않았어. `DetailScreenExitSaveTest.backButton_closesOnlyAfterThePendingSave`는 이번에 통과했지만 간헐 실패 원인(EFF-12)은 그대로 남아 있어.
+- **데이터·보호** — Room schema 21, 초안 v5, 의존성 무변경. 기존 미추적 330개 SHA-256 일치, 보호 브랜치 `c1c4fce` 유지.
+- **설치 전 백업** — 기존 백업 `postcard-device-backup-day179.20270101-103226` 무결성 확인(312/312). 설치 직전 상태는 `%USERPROFILE%\postcard-device-backups\postcard-device-backup-day179b.20270101-130341`에 새로 백업했어(312개, DB 21, tar SHA-256 `0af3d36c3ecb7b18c8f64244857f89ac699ce2561619b365c259e4b18d297ecc`).
+- **설치·데이터 보존** — 서명 일치 확인 뒤 SM-S936N에 `adb install -r` 1회 성공(APK SHA-256 `4c9cedf1…9d9f3`, 58,800,557 B). 최초 설치 시각 유지, 첫 실행 전 312개 파일 동일. QA와 시험 엽서 삭제 뒤에도 엽서 21장·책갈피 3개의 모든 값과 사진·초안·장식 파일이 설치 전과 같고, 시험 엽서의 파일은 남지 않았어.
+- **실기기 QA 통과** — 사용자가 사진·텍스트·라벨 스티커 편집, 달력 넘김과 우체통, 진동을 확인했어. 폰의 진동 기록에서도 10·14·18·22·28ms가 정해진 세기로 나갔고 앱 오류는 없었어. 스티커 탭의 실기기 읽기 목록에는 PC 기록에서 늘었던 빈 항목이 보이지 않았어(PC는 빈 엽서, 폰은 스티커가 붙은 엽서라 조건이 다르고 원인은 미확인).
+- **미검증·위험** — 인트로 소인 진동(24ms)은 그날 첫 실행에만 울려 실기기에서 확인하지 못했어. TalkBack을 켠 실제 사용, 실기기 작은 화면·큰 글꼴, instrumentation 21건은 미실행이야. `DetailScreenExitSaveTest.backButton_closesOnlyAfterThePendingSave`의 간헐 실패 원인(EFF-12)은 그대로 남아 있어.
 - **범위 밖** — EFF-03·04·05·06·10b·12(조건부), EFF-07·11(보류), ARCH-03(별도 안정성 과제). 이번에 손대지 않았어.
-- **재개** — PR의 필수 CI를 확인하고, 실기기 QA 여부와 병합은 따로 승인받아. 새 파일은 `ContactHaptics.kt`, `ContactHapticsTest.kt`, `GalleryFutureMailDioramaLayoutTest.kt` 3개야.
+- **재개** — 이 작업의 남은 승인 항목은 없어. 다음 작업은 사용자가 정해.
 
 ---
 
