@@ -101,13 +101,16 @@ class BackgroundEditViewModelTest {
                 "updatePostcardBackground" -> write { it.copy(backgroundColorArgb = args[1] as Long, backgroundImagePath = args[2] as String?) }
                 "updatePostcardBackgroundPattern" -> write { it.copy(backgroundPattern = args[1] as String) }
                 "updatePostcardBackgroundPatternDensity" -> write { it.copy(backgroundPatternDensity = args[1] as Float) }
-                // 157일차 I: 배경 네 칸을 한 문장으로 — 실패하면 아무 칸도 바뀌지 않는다.
+                // 157일차 I / 178일차 확장: 배경·보더 일곱 칸을 한 문장으로 — 실패하면 아무 칸도 바뀌지 않는다.
                 "updatePostcardBackgroundState" -> write {
                     it.copy(
                         backgroundColorArgb = args[1] as Long,
                         backgroundImagePath = args[2] as String?,
                         backgroundPattern = args[3] as String,
-                        backgroundPatternDensity = args[4] as Float
+                        backgroundPatternDensity = args[4] as Float,
+                        borderStyle = args[5] as String,
+                        borderTone = args[6] as String,
+                        borderIntensity = args[7] as String
                     )
                 }
                 "deletePostcardById" -> synchronized(rows) {

@@ -33,7 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -58,7 +61,16 @@ import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.components.PostcardBackgroundPattern
 import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
+import com.postcardmemory.ui.theme.PaperDivider
+import com.postcardmemory.ui.theme.PaperSurface
+import com.postcardmemory.ui.theme.PaperTray
+import com.postcardmemory.utils.DEFAULT_BORDER_INTENSITY
+import com.postcardmemory.utils.DEFAULT_BORDER_STYLE
+import com.postcardmemory.utils.DEFAULT_BORDER_TONE
 import com.postcardmemory.utils.PhotoColorExtractor
+import com.postcardmemory.utils.PostcardBorderIntensity
+import com.postcardmemory.utils.PostcardBorderSpec
+import com.postcardmemory.utils.PostcardBorderStyle
 import com.postcardmemory.utils.PostcardRenderSpec
 
 /*
@@ -84,6 +96,12 @@ internal const val BACKGROUND_PATTERN_SAMPLE_SCALE = 0.8f
 
 /** 견본이 보여 줄 무늬 영역의 시작점(논리 좌표). 가장자리 반쪽 무늬를 피하려고 조금 안쪽에서 시작한다. */
 private const val SAMPLE_ORIGIN_LOGICAL = 300f
+
+/** A-2 종이 견본집의 두 인덱스 면. 상위 탭을 늘리지 않고 배경 작업 공간 안에서 무늬와 테두리를 넘긴다. */
+internal enum class BackgroundSwatchBookPage {
+    PATTERN,
+    BORDER
+}
 
 @Composable
 internal fun BackgroundWorkspacePanel(
@@ -116,8 +134,26 @@ internal fun BackgroundWorkspacePanel(
     onUseStashedHandDrawn: (String) -> Unit = {},
     onRemoveStashedHandDrawn: (String) -> Unit = {},
     onRetryStashHandDrawn: () -> Unit = {},
-    onDismissHandDrawnNotice: () -> Unit = {}
+    onDismissHandDrawnNotice: () -> Unit = {},
+    // 178일차: A-2 종이 견본집(바탕 무늬 | 엽서 테두리) + C안 4단계 물성 견본 조각.
+    selectedBorderStyleKey: String = DEFAULT_BORDER_STYLE,
+    selectedBorderToneKey: String = DEFAULT_BORDER_TONE,
+    selectedBorderIntensityKey: String = DEFAULT_BORDER_INTENSITY,
+    onSelectBorderStyle: (PostcardBorderStyle) -> Unit = {},
+    onSelectBorderTone: (String) -> Unit = {},
+    onSelectBorderIntensity: (PostcardBorderIntensity) -> Unit = {},
+    initialSwatchBookPage: BackgroundSwatchBookPage = BackgroundSwatchBookPage.PATTERN
 ) {
+    var activeBookPage by rememberSaveable { mutableStateOf(initialSwatchBookPage) }
+    val resolvedBorderStyle = remember(selectedBorderStyleKey) {
+        PostcardBorderSpec.resolveStyle(selectedBorderStyleKey)
+    }
+    val resolvedBorderIntensity = remember(selectedBorderIntensityKey) {
+        PostcardBorderSpec.resolveIntensity(selectedBorderIntensityKey)
+    }
+    val patternShortSummary = remember(selectedPatternKey, selectedPattern) {
+        if (HandDrawnPatternCodec.isReference(selectedPatternKey)) "손그림" else selectedPattern.label
+    }
     Column(modifier = modifier.fillMaxWidth()) {
         val extracting = photoColorExtractionState is PhotoColorExtractionState.Extracting
         Row(
@@ -186,47 +222,149 @@ internal fun BackgroundWorkspacePanel(
             else -> Unit
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
-        BackgroundPatternSampleStrip(
-            selectedPatternKey = selectedPatternKey,
-            backgroundColorArgb = displayColorArgb,
-            density = displayDensity,
-            postcardPreviewWidthPx = postcardPreviewWidthPx,
-            enabled = enabled,
-            onSelect = onSelectPattern,
-            handDrawnPatterns = handDrawnPatterns,
-            stashedHashes = stashedHandDrawnHashes,
-            onOpenHandDrawn = onOpenHandDrawnPattern,
-            onUseStashed = onUseStashedHandDrawn
+        Spacer(modifier = Modifier.height(6.dp))
+        // 178일차 A-2 종이 견본집: 배경 탭 안에서 "바탕 무늬"와 "엽서 테두리"를 색인 탭으로 전환한다.
+        SwatchBookIndexTabs(
+            activePage = activeBookPage,
+            patternSummary = patternShortSummary,
+            borderSummary = resolvedBorderStyle.shortLabel,
+            onSelectPage = { activeBookPage = it }
         )
-        // 157일차 I: 동작 줄은 필요할 때만 나타난다(보관 무늬를 골랐을 때의 "보관함에서 지우기", 안내·다시 보관).
-        // 빈 줄을 남기지 않아 평소에는 세기 슬라이더 위치가 그대로다.
-        val selectedStashedHash = HandDrawnPatternCodec.hashOf(selectedPatternKey)
-            ?.takeIf { it in stashedHandDrawnHashes }
-        if (handDrawnNotice != null || selectedStashedHash != null) {
-            HandDrawnPatternActionRow(
-                notice = handDrawnNotice,
-                selectedStashedHash = selectedStashedHash,
-                enabled = enabled,
-                onRemove = onRemoveStashedHandDrawn,
-                onRetryStash = onRetryStashHandDrawn,
-                onDismissNotice = onDismissHandDrawnNotice
-            )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(PaperSurface, RectangleShape)
+                .border(1.dp, InkPrimary.copy(alpha = 0.35f), RectangleShape)
+                .padding(horizontal = 8.dp, vertical = 8.dp)
+        ) {
+            if (activeBookPage == BackgroundSwatchBookPage.PATTERN) {
+                BackgroundPatternSampleStrip(
+                    selectedPatternKey = selectedPatternKey,
+                    backgroundColorArgb = displayColorArgb,
+                    density = displayDensity,
+                    postcardPreviewWidthPx = postcardPreviewWidthPx,
+                    enabled = enabled,
+                    onSelect = onSelectPattern,
+                    handDrawnPatterns = handDrawnPatterns,
+                    stashedHashes = stashedHandDrawnHashes,
+                    onOpenHandDrawn = onOpenHandDrawnPattern,
+                    onUseStashed = onUseStashedHandDrawn
+                )
+                // 157일차 I: 동작 줄은 필요할 때만 나타난다(보관 무늬를 골랐을 때의 "보관함에서 지우기", 안내·다시 보관).
+                // 빈 줄을 남기지 않아 평소에는 세기 슬라이더 위치가 그대로다.
+                val selectedStashedHash = HandDrawnPatternCodec.hashOf(selectedPatternKey)
+                    ?.takeIf { it in stashedHandDrawnHashes }
+                if (handDrawnNotice != null || selectedStashedHash != null) {
+                    HandDrawnPatternActionRow(
+                        notice = handDrawnNotice,
+                        selectedStashedHash = selectedStashedHash,
+                        enabled = enabled,
+                        onRemove = onRemoveStashedHandDrawn,
+                        onRetryStash = onRetryStashHandDrawn,
+                        onDismissNotice = onDismissHandDrawnNotice
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+                EditorPercentSlider(
+                    label = "무늬 세기",
+                    percent = Math.round(displayDensity * 100f),
+                    minPercent = 70,
+                    maxPercent = 150,
+                    // 무늬가 없으면 세기를 바꿔도 보이는 게 없어 비활성. 값은 그대로 남아 다시 무늬를 고르면 이어진다.
+                    // 손그림 무늬(HAND:)도 확정 무늬라 같은 세기 확정·되돌리기 경로를 쓴다.
+                    enabled = enabled && selectedPatternKey != PostcardBackgroundPattern.NONE.name,
+                    onPreviewPercentChanged = onPreviewDensityPercent,
+                    onPercentConfirmed = onCommitDensityPercent,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                BorderSwatchBookPage(
+                    displayColorArgb = displayColorArgb,
+                    selectedBorderStyle = resolvedBorderStyle,
+                    selectedBorderTone = selectedBorderToneKey,
+                    selectedBorderIntensity = resolvedBorderIntensity,
+                    enabled = colorPickerEnabled,
+                    onSelectBorderStyle = onSelectBorderStyle,
+                    onSelectBorderTone = onSelectBorderTone,
+                    onSelectBorderIntensity = onSelectBorderIntensity
+                )
+            }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        EditorPercentSlider(
-            label = "무늬 세기",
-            percent = Math.round(displayDensity * 100f),
-            minPercent = 70,
-            maxPercent = 150,
-            // 무늬가 없으면 세기를 바꿔도 보이는 게 없어 비활성. 값은 그대로 남아 다시 무늬를 고르면 이어진다.
-            // 손그림 무늬(HAND:)도 확정 무늬라 같은 세기 확정·되돌리기 경로를 쓴다.
-            enabled = enabled && selectedPatternKey != PostcardBackgroundPattern.NONE.name,
-            onPreviewPercentChanged = onPreviewDensityPercent,
-            onPercentConfirmed = onCommitDensityPercent,
-            modifier = Modifier.fillMaxWidth()
+        Spacer(modifier = Modifier.height(14.dp))
+    }
+}
+
+@Composable
+private fun SwatchBookIndexTabs(
+    activePage: BackgroundSwatchBookPage,
+    patternSummary: String,
+    borderSummary: String,
+    onSelectPage: (BackgroundSwatchBookPage) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        SwatchBookIndexTab(
+            title = "바탕 무늬",
+            summary = patternSummary,
+            selected = activePage == BackgroundSwatchBookPage.PATTERN,
+            onClick = { onSelectPage(BackgroundSwatchBookPage.PATTERN) },
+            modifier = Modifier.weight(1f)
         )
-        Spacer(modifier = Modifier.height(16.dp))
+        SwatchBookIndexTab(
+            title = "엽서 테두리",
+            summary = borderSummary,
+            selected = activePage == BackgroundSwatchBookPage.BORDER,
+            onClick = { onSelectPage(BackgroundSwatchBookPage.BORDER) },
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun SwatchBookIndexTab(
+    title: String,
+    summary: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = 40.dp)
+            .background(if (selected) PaperSurface else PaperTray, RectangleShape)
+            .border(
+                width = if (selected) 1.5.dp else 1.dp,
+                color = if (selected) InkPrimary else PaperDivider,
+                shape = RectangleShape
+            )
+            .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(horizontal = 10.dp, vertical = 6.dp)
+            .semantics { contentDescription = "$title, 현재 $summary" },
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            color = if (selected) InkPrimary else InkSecondary,
+            fontSize = 12.5.sp,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            maxLines = 1
+        )
+        Text(
+            text = summary,
+            color = if (selected) InkPrimary else InkSecondary.copy(alpha = 0.85f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
     }
 }
 

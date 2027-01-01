@@ -27,6 +27,7 @@ import com.postcardmemory.utils.MaskingTapePhotoStorage
 import com.postcardmemory.utils.PhotoColorExtractor
 import com.postcardmemory.utils.PhotoStickerImageStorage
 import com.postcardmemory.utils.PostcardAssetDirectory
+import com.postcardmemory.utils.PostcardBorderSpec
 import com.postcardmemory.utils.PostcardDeletionManager
 import com.postcardmemory.utils.PostcardDraftStorage
 import com.postcardmemory.utils.PostcardImageExporter
@@ -2140,7 +2141,14 @@ class DetailViewModel @Inject constructor(
                     loadedPostcard?.let {
                         PersistedBackground(
                             it.id,
-                            BackgroundState(it.backgroundColorArgb, it.backgroundPattern, it.backgroundPatternDensity)
+                            BackgroundState(
+                                colorArgb = it.backgroundColorArgb,
+                                pattern = it.backgroundPattern,
+                                density = it.backgroundPatternDensity,
+                                borderStyle = it.borderStyle,
+                                borderTone = it.borderTone,
+                                borderIntensity = it.borderIntensity
+                            )
                         )
                     }
             }
@@ -2790,7 +2798,10 @@ class DetailViewModel @Inject constructor(
             BackgroundState(
                 colorArgb = it.backgroundColorArgb,
                 pattern = it.backgroundPattern,
-                density = it.backgroundPatternDensity
+                density = it.backgroundPatternDensity,
+                borderStyle = it.borderStyle,
+                borderTone = it.borderTone,
+                borderIntensity = it.borderIntensity
             )
         }
 
@@ -2799,7 +2810,10 @@ class DetailViewModel @Inject constructor(
             _postcard.value?.copy(
                 backgroundColorArgb = state.colorArgb,
                 backgroundPattern = state.pattern,
-                backgroundPatternDensity = state.density
+                backgroundPatternDensity = state.density,
+                borderStyle = state.borderStyle,
+                borderTone = state.borderTone,
+                borderIntensity = state.borderIntensity
             )
         ensureHandDrawnPatternLoaded()
     }
@@ -2869,17 +2883,27 @@ class DetailViewModel @Inject constructor(
                             _postcard.value
                                 ?.takeIf { it.id == postcardId }
                                 ?: return@withLock
-                        // 157일차 I: 네 칸을 UPDATE 한 문장으로 쓴다 — 실패하면 아무 칸도 바뀌지 않는다.
+                        // 157일차 I / 178일차 확장: 배경·보더 일곱 칸을 UPDATE 한 문장으로 쓴다 — 실패하면 아무 칸도 바뀌지 않는다.
                         repository.updatePostcardBackgroundState(
                             id = postcardId,
                             backgroundColorArgb = latest.backgroundColorArgb,
                             backgroundImagePath = latest.backgroundImagePath,
                             backgroundPattern = latest.backgroundPattern,
-                            backgroundPatternDensity = latest.backgroundPatternDensity
+                            backgroundPatternDensity = latest.backgroundPatternDensity,
+                            borderStyle = latest.borderStyle,
+                            borderTone = latest.borderTone,
+                            borderIntensity = latest.borderIntensity
                         )
                         markBackgroundPersisted(
                             postcardId,
-                            BackgroundState(latest.backgroundColorArgb, latest.backgroundPattern, latest.backgroundPatternDensity)
+                            BackgroundState(
+                                colorArgb = latest.backgroundColorArgb,
+                                pattern = latest.backgroundPattern,
+                                density = latest.backgroundPatternDensity,
+                                borderStyle = latest.borderStyle,
+                                borderTone = latest.borderTone,
+                                borderIntensity = latest.borderIntensity
+                            )
                         )
                         written = true
                     }
@@ -2958,6 +2982,58 @@ class DetailViewModel @Inject constructor(
         commitBackgroundState(
             current.copy(pattern = normalizeBackgroundPattern(backgroundPattern)),
             "배경 무늬를 저장하지 못했어."
+        )
+    }
+
+    /**
+     * 178일차: 보더 종류 선택. 강도(borderIntensity)는 보존해 NONE·현행 흰선을 거쳤다가
+     * 신규 보더로 돌아와도 이 엽서의 마지막 선택 강도가 그대로 복원된다.
+     */
+    fun updateBorderStyle(
+        borderStyle: String
+    ) {
+        val current = currentBackgroundState() ?: return
+        val resolvedStyle = PostcardBorderSpec.resolveStyle(borderStyle)
+        val normalizedTone = PostcardBorderSpec.normalizeToneForStyle(resolvedStyle, current.borderTone)
+        commitBackgroundState(
+            current.copy(
+                borderStyle = resolvedStyle.name,
+                borderTone = normalizedTone
+            ),
+            "보더 스타일을 저장하지 못했어."
+        )
+    }
+
+    /** 178일차: 현재 보더의 승인 배색 선택. 이미 적용된 배색을 다시 누르면 빈 기록을 남기지 않는다. */
+    fun updateBorderTone(
+        borderTone: String
+    ) {
+        val current = currentBackgroundState() ?: return
+        val style = PostcardBorderSpec.resolveStyle(current.borderStyle)
+        if (style.tones.isEmpty()) return
+        val targetTone = style.tones.firstOrNull { it.id == borderTone } ?: return
+        val effectiveCurrentTone = PostcardBorderSpec.resolveTone(style, current.borderTone)
+        if (effectiveCurrentTone?.id == targetTone.id) return
+        commitBackgroundState(
+            current.copy(borderTone = targetTone.id),
+            "보더 배색을 저장하지 못했어."
+        )
+    }
+
+    /**
+     * 178일차: 4단계 세공 강도 선택. NONE·CURRENT_WHITE에서는 강도 변경을 받지 않는다.
+     * 한 번 선택 = Undo 기록 하나 + 단일 원자 저장.
+     */
+    fun updateBorderIntensity(
+        borderIntensity: String
+    ) {
+        val current = currentBackgroundState() ?: return
+        val style = PostcardBorderSpec.resolveStyle(current.borderStyle)
+        if (!style.supportsIntensity) return
+        val resolvedIntensity = PostcardBorderSpec.resolveIntensity(borderIntensity)
+        commitBackgroundState(
+            current.copy(borderIntensity = resolvedIntensity.name),
+            "보더 강도를 저장하지 못했어."
         )
     }
 

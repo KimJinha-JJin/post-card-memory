@@ -1,18 +1,26 @@
 package com.postcardmemory.ui.detail
 
 
+import com.postcardmemory.utils.DEFAULT_BORDER_INTENSITY
+import com.postcardmemory.utils.DEFAULT_BORDER_STYLE
+import com.postcardmemory.utils.DEFAULT_BORDER_TONE
+
 /**
- * 156일차 배경 리뉴얼의 순수 계산과 기록 규칙. 화면·저장은 DetailViewModel과 DetailScreen이 맡는다.
+ * 156일차 배경 리뉴얼 및 178일차 보더 통합의 순수 계산과 기록 규칙. 화면·저장은 DetailViewModel과 DetailScreen이 맡는다.
  *
- * 배경 탭 한 화면에서 색·무늬·세기를 함께 고르고, 그 세 값을 하나의 되돌리기 기록으로 묶는다.
+ * 배경 탭 한 화면에서 색·무늬·세기·보더 종류·보더 배색·보더 강도를 함께 고르고,
+ * 그 여섯 값을 하나의 되돌리기 기록과 하나의 원자적 저장으로 묶는다.
  */
 
-/** 배경 탭이 되돌리고 다시 적용하는 세 값. 저장값 그대로(ARGB·무늬 이름·세기)를 담고 근사하지 않는다. */
+/** 배경 탭이 되돌리고 다시 적용하는 여섯 값. 저장값 그대로를 담고 근사하지 않는다. */
 internal data class BackgroundState(
     val colorArgb: Long,
     // 기본 무늬 이름 또는 157일차 I 손그림 참조 HAND:<해시>. 파일 내용은 따로 두고 참조만 기록한다.
     val pattern: String,
-    val density: Float
+    val density: Float,
+    val borderStyle: String = DEFAULT_BORDER_STYLE,
+    val borderTone: String = DEFAULT_BORDER_TONE,
+    val borderIntensity: String = DEFAULT_BORDER_INTENSITY
 )
 
 /**

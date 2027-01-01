@@ -1,5 +1,23 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 178일차 — 앞면 보더 6종·4단계 세공 강도·A-2 종이 견본집 정식 구현 (2026-12-31, 제코)
+
+- 최종 `@Test` 집계: 총 JVM **1,898건**(기준 1,878 → **+20건 추가, 삭제 0건**).
+  - `src/test`: 1,552 → **1,563건**(+11건, 180개 테스트 파일 + 도우미 1개 = 181파일).
+  - `src/testDebug`: 326 → **335건**(+9건, 41개 테스트 파일 + 도우미 2개 = 43파일).
+  - `src/androidTest`: **21건/8파일** 무변경·**미실행**(`:app:assembleDebugAndroidTest --offline` 컴파일만 확인; `PostcardBackMigrationTest`·`PostcardFullMigrationChainTest`에 `MIGRATION_20_21`, `PostcardBackgroundColorSaveRaceTest`에 7컬럼 `updatePostcardBackgroundState` 시그니처 동기화).
+- 로컬 자동검증 실행 결과:
+  - 신규 4파일 20건 및 관련 회귀(`Background*`, `HandDrawnPatternRendererTest`, `PostcardMigrationRegistrationStructureTest`, `MemoryBookmarkDatabaseTest` 10건): **전부 통과**.
+  - 전체 JVM 단일 실행(`:app:testDebugUnitTest --offline`): **1,897/1,898 통과(222 suites)**. 유일한 실패 1건은 기존 `DetailScreenExitSaveTest.backButton_closesOnlyAfterThePendingSave`(직전 전체 실행 `task-186`에서는 통과, `systemBack`·`goingToBackground`는 통과; Windows 로컬 부하 중 `click("뒤로")`의 6프레임 Skia 렌더가 실제 벽시계 2초 `PENDING_STYLE_SAVE_TIMEOUT_MS`를 넘긴 타이밍 실패). GitHub Actions CI(`build-and-test`)에서 Linux 러너 기준 전체 1,898/1,898 통과 여부를 추가 확인한다.
+  - `:app:assembleDebug --offline` 성공(`58,819,916 B`), `:app:assembleDebugAndroidTest --offline` 성공(`1,160,059 B`), `:app:lintDebug --offline` **오류 0건**·경고 144건·힌트 19건.
+- 신규 4파일(+20건):
+  - `data/PostcardBorderMigrationTest` **2건**(`src/test`, 실제 `20.json` SQLite → Room `MIGRATION_20_21`): 기존 엽서 `CURRENT_WHITE`/`DEFAULT`/`REGULAR` 보존, 신규 엽서 기본값, 4단계 강도 저장·복원, 엽서 복제 상속, 엽서별 격리, `PostcardEditDraft` v5 왕복 호환.
+  - `utils/PostcardBorderRendererTest` **9건**(`src/test`, Robolectric NATIVE Skia Canvas): 사양 상수(6종·4단계·19배색·방어적 별칭), `NONE` 0픽셀 및 `CURRENT_WHITE` 기존 픽셀 일치, **6종 × 4단계 × 밝은/어두운 배경(48조합)** 단계별 구별, **19종 승인 배색** 구별, **24조합 전체 편지지 96px 안전 영역 침범 0픽셀**, L4 결정적 렌더링, `PostcardBorderLayerCache` 생성·히트·무효화·LRU 방출·배경 무늬 무시, **4종 레이아웃 × 대표 보더(16조합)** 미리보기 캐시 vs 출력 직렌더 일치(`<= 8/255`), 견본 타일 렌더링.
+  - `ui/detail/BorderEditViewModelTest` **5건**(`src/testDebug`, 실제 `DetailViewModel` + Fake DAO): 배경·보더 7컬럼 단일 원자 저장 및 강도 1회 변경=Undo 1칸·Redo 복원, `NONE`·`CURRENT_WHITE` 전환 시 강도 보존·비활성 무시·복원 정책, 엽서별 격리, 빠른 연속 선택 경합 수렴, 저장 실패 롤백.
+  - `ui/detail/BorderWorkspaceUiTest` **4건**(`src/testDebug`, Robolectric 실제 Compose `BackgroundWorkspacePanel`): 360dp 폭 `NONE`/`CURRENT_WHITE` 강도 영역 완전 접힘, 360dp 폭 C안 물성 견본 4장 표시·48dp 이상 터치 영역·즉시 선택 및 배색 선택, 390dp 폭 A-2 견본집 탭 전환(`바탕 무늬`↔`엽서 테두리`).
+- 기존 테스트 동기화: `MemoryBookmarkDatabaseTest`(19→21 마이그레이션 체인 반영), `BackgroundEditViewModelTest`(7컬럼 `updatePostcardBackgroundState` 목업 동기화).
+- 보호 밖(179일차 실기기 QA 이월): SM-S936N 실기기 6종 보더·4단계 시각 완성도 및 손맛, 들꽃·색연필 L4 실제 프레임 시간, TalkBack, 실기기 instrumentation 21건 실행.
+
 ## 175일차 추가 — 꾸미기 저장 경합 독립 감사 (2026-12-28, 피코)
 
 - JVM `@Test` 총 1,878건(1,867 → 1,878). `src/test` 1,552건, `src/testDebug` 315 → 326건, 파일 수 변화 없음. `src/androidTest` 21건/8파일은 APK 빌드만 확인했어. 로컬 218개 스위트 1,878건 전부 통과, 실패·오류·건너뜀 0.

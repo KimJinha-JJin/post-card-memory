@@ -1,4 +1,21 @@
-# HANDOFF — 2026-12-29 176일차 추가 패코 → 피코 · 최초 독립 백업
+# HANDOFF — 2026-12-31 178일차 제코 · 보더 6종·4단계 세공 강도·A-2 종이 견본집 정식 구현
+
+- **최종 판정** — **구현 및 자동 검증 완료 / 실기기 QA 대기(179일차 이월)**. 사용자 지시에 따라 ADB 연결·실기기 설치·실기기 QA·main 병합은 수행하지 않았어.
+- **달라진 앱 기능** — 기존 `배경` 탭 안에 A-2 종이 견본집(`바탕 무늬` | `엽서 테두리`)을 통합해 새 상위 탭 없이 앞면 보더 6종(형압 코튼 프레임·에어메일 리듬·활판 이중 괘선·들꽃 모서리·색연필 네 변·리소 2도 어긋남)과 기준 2종(`보더 없음`·`현행 흰선`), 승인 배색 19종, 그리고 C안 물성 견본 조각 4단계(`담백한`/`단정한`/`섬세한`/`정교한`, 기본 `단정한`)를 고를 수 있어. `보더 없음`과 `현행 흰선`에서는 강도 영역이 접히지만 마지막 선택 강도 저장값은 유지되고, 신규 보더로 돌아오면 그대로 복원돼.
+- **데이터·호환성** — Room schema **20 → 21**(`MIGRATION_20_21`: `borderStyle='CURRENT_WHITE'`, `borderTone='DEFAULT'`, `borderIntensity='REGULAR'`). 기존 엽서 외관(현행 흰선)과 데이터 100% 보존, 신규 엽서 기본값도 현행 흰선 유지. `PostcardEditDraft` **v5** 무변경. 배경·보더 7컬럼 단일 SQL UPDATE 원자 저장 및 기존 배경 Undo/Redo 스택 통합.
+- **렌더링·성능** — `PostcardRenderSpec.drawBaseContent` → `PostcardBorderRenderer` 단일 파이프라인으로 화면 미리보기(`PostcardFlipCanvasFrame`), 사진첩 썸네일(`PhotoAlbumPanel`), 공유/PNG 출력(`PostcardImageExporter`)을 통합했어. 화면 미리보기(`maxEntries=4, 16MB`)와 견본 조각(`maxEntries=24, 8MB`)은 배경 무늬를 키에서 제외한 `PostcardBorderLayerCache`를 분리 사용하고, 리소 2도 오버프린트는 `minSdk 26` HW/SW 일관성을 위해 1판 기하 클립 기반 사전 혼색 경로를 써. 모든 24종 세공은 결정적 PRNG(`Mulberry32`)를 쓰고 편지지 96px 안전 영역을 침범하지 않아.
+- **연구 산출물(STOP 1)** — 177일차 원본(`docs/ai/mockups/day177-border-study/`, 미추적)은 무변경 보존. 178일차 연구 목업(`docs/ai/mockups/day178-border-intensity-study/index.html`, `pc-review-day178-4levels.html`, 미추적)의 3단계 잔존 문구·식별자 6종(`Level 2 · 섬세한`→`2단계 · 단정한`, `3단계`→`4단계`, `Level 1~3`→`Level 1~4`, `MEDIUM`→`REGULAR`, `들꽃 L3·색연필 L3`→`L4`)을 정리했고, 결정 기록과 모바일 목업 QR 코드 표준 후보를 [DECISIONS.md](DECISIONS.md)에 남겼어.
+- **검증 결과 (독립 상태 구분)**
+  - **로컬 자동검증:** 신규 4파일 20건 및 관련 회귀(`PostcardBorderMigrationTest` 2, `PostcardBorderRendererTest` 9, `BorderEditViewModelTest` 5, `BorderWorkspaceUiTest` 4, `MemoryBookmarkDatabaseTest` 10, `Background*`, `HandDrawnPatternRendererTest`, `PostcardMigrationRegistrationStructureTest`) 전부 통과. 전체 JVM 단일 실행 **1,897/1,898 통과(222 suites)** — 실패 1건은 기존 `DetailScreenExitSaveTest.backButton_closesOnlyAfterThePendingSave`(직전 전체 실행 통과, `systemBack`/`goingToBackground` 통과; 로컬 CPU 부하 중 `click("뒤로")` 6프레임 Skia 렌더가 벽시계 2초 `PENDING_STYLE_SAVE_TIMEOUT_MS`를 넘긴 타이밍 경합). Debug APK(`app-debug.apk`, **58,819,916 B**, SHA-256 `D36ED09CEB4D2E60E99B15790944C1D40FCF2A88FC3220ABD82B97A2B609215C`), AndroidTest APK(`1,160,059 B`) 빌드 성공. Android Lint **오류 0건**·경고 144건·힌트 19건. `git diff --check` 통과. [세부 보호 범위](TEST-COVERAGE-MAP.md).
+  - **실사용 기기 instrumentation:** **미실행**(21건/8파일 컴파일만 확인).
+  - **실기기 감각 QA:** **미실행 — 사용자 지시에 따라 179일차 이월**(`SM-S936N`).
+  - **GitHub Actions CI:** 이 문서 작성 시점에는 미실행. PR 생성 후 필수 `build-and-test` 결과를 최종 완료보고에 기록한다.
+- **환경·미검증·위험** — `git-hooks-check.sh`로 `core.hooksPath=.githooks` 활성 및 `pre-commit`·`pre-push` 민감정보 훅 실행 확인 완료. 실기기 L4 프레임 시간(들꽃·색연필), 실제 화면 색감·촉감, 백업·복원 실기기 호환성은 179일차 QA에서 검증 필요.
+- **Git·재개(179일차 QA-01~QA-12)** — 기준 main `ec0757c`, 작업 브랜치 `feat/day178-border-craft-workspace`. 179일차 착수 시 ① 최신 백업 확인 및 사용자 승인 후 `SM-S936N`에 `adb install -r` ② QA-01~QA-12(기존 엽서 보존·6종 표현·4단계 조작감·C안 UI·19배색·4레이아웃/96px·저장/재실행/Undo/복제·엽서 격리·들꽃/색연필 L4 성능·스티커/낙서/사진 회귀·앨범/공유/PNG 일관성·마이그레이션/백업 호환) 수행 ③ PR CI와 실기기 QA 모두 통과 뒤 별도 2단계 승인을 받아 `main` 병합.
+
+---
+
+# 앞선 작업 — 2026-12-29 176일차 추가 패코 → 피코 · 최초 독립 백업
 
 - **결과** — PC와 별개인 외장 드라이브 "럭시"에 최초 독립 백업을 만들었고, 사용자가 파일 보관·무결성 기준으로 완료 승인했어. 기준 main `cb41d7a`. 앱 코드·데이터 형식·휴대폰은 건드리지 않았고, 럭시에는 사용자가 직접 복사했어.
 - **내용** — 기기 백업 1,011개, Git bundle 1개(main·보호 브랜치·보관 태그), 보호 자료 303개, 복구 정보 7개로 1,322개·1,844,160,195바이트. 여기에 `최종검증기록.txt` 1개를 더해 최종 1,323개·1,844,165,903바이트야.

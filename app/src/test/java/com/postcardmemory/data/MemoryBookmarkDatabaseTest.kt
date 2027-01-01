@@ -28,7 +28,9 @@ import org.robolectric.annotation.Config
 class MemoryBookmarkDatabaseTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private fun open(name: String) = Room.databaseBuilder(context, PostcardDatabase::class.java, name)
-        .addMigrations(PostcardDatabase.MIGRATION_19_20).allowMainThreadQueries().build()
+        .addMigrations(PostcardDatabase.MIGRATION_19_20, PostcardDatabase.MIGRATION_20_21)
+        .allowMainThreadQueries()
+        .build()
     private fun name() = "bookmark_${UUID.randomUUID()}.db"
     private inline fun <T> PostcardDatabase.useDatabase(block: (PostcardDatabase) -> T): T =
         try { block(this) } finally { close() }
@@ -58,7 +60,8 @@ class MemoryBookmarkDatabaseTest {
             val after = room.openHelper.writableDatabase.query("SELECT * FROM postcards WHERE id=7").use { c ->
                 check(c.moveToFirst()); (0 until c.columnCount).map { if (c.isNull(it)) null else c.getString(it) }
             }
-            assertEquals(before, after)
+            assertEquals(before, after.take(before.size))
+            assertEquals(listOf("CURRENT_WHITE", "DEFAULT", "REGULAR"), after.drop(before.size))
             assertEquals("옛 편지", room.postcardDao().getPostcardById(7)!!.backMessage)
             assertNull(room.memoryBookmarkDao().get(7))
             room.openHelper.writableDatabase.query("PRAGMA foreign_key_check").use { assertFalse(it.moveToFirst()) }
@@ -225,7 +228,7 @@ class MemoryBookmarkDatabaseTest {
             assertEquals("m3", room.postcardDao().getPostcardById(3)!!.message)
             assertEquals("m8", room.postcardDao().getPostcardById(8)!!.message)
             assertEquals(listOf(8L), room.memoryBookmarkDao().observeAll().first().map { it.postcardId })
-            assertEquals(20, room.openHelper.readableDatabase.version)
+            assertEquals(21, room.openHelper.readableDatabase.version)
         }
     }
 }

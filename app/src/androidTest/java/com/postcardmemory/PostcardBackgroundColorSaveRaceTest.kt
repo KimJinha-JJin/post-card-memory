@@ -61,20 +61,32 @@ class PostcardBackgroundColorSaveRaceTest {
         val staleNeverReleases = CompletableDeferred<Unit>()
         val actuallyWrittenColors = mutableListOf<Long>()
         val gatedDao = object : PostcardDao by dao {
-            // 157일차 I: 배경 저장은 네 칸을 한 문장으로 쓰는 updatePostcardBackgroundState 하나로 모였다.
+            // 157일차 I / 178일차: 배경·보더 저장은 일곱 칸을 한 문장으로 쓰는 updatePostcardBackgroundState 하나로 모였다.
             override suspend fun updatePostcardBackgroundState(
                 id: Long,
                 backgroundColorArgb: Long,
                 backgroundImagePath: String?,
                 backgroundPattern: String,
-                backgroundPatternDensity: Float
+                backgroundPatternDensity: Float,
+                borderStyle: String,
+                borderTone: String,
+                borderIntensity: String
             ) {
                 if (backgroundColorArgb == COLOR_STALE) {
                     staleEntered.complete(Unit)
                     staleNeverReleases.await()
                 }
                 actuallyWrittenColors += backgroundColorArgb
-                dao.updatePostcardBackgroundState(id, backgroundColorArgb, backgroundImagePath, backgroundPattern, backgroundPatternDensity)
+                dao.updatePostcardBackgroundState(
+                    id,
+                    backgroundColorArgb,
+                    backgroundImagePath,
+                    backgroundPattern,
+                    backgroundPatternDensity,
+                    borderStyle,
+                    borderTone,
+                    borderIntensity
+                )
             }
         }
         val vm = viewModel(gatedDao)
@@ -117,10 +129,22 @@ class PostcardBackgroundColorSaveRaceTest {
                 backgroundColorArgb: Long,
                 backgroundImagePath: String?,
                 backgroundPattern: String,
-                backgroundPatternDensity: Float
+                backgroundPatternDensity: Float,
+                borderStyle: String,
+                borderTone: String,
+                borderIntensity: String
             ) {
                 if (++calls == 1) throw java.io.IOException("injected first-write failure")
-                dao.updatePostcardBackgroundState(id, backgroundColorArgb, backgroundImagePath, backgroundPattern, backgroundPatternDensity)
+                dao.updatePostcardBackgroundState(
+                    id,
+                    backgroundColorArgb,
+                    backgroundImagePath,
+                    backgroundPattern,
+                    backgroundPatternDensity,
+                    borderStyle,
+                    borderTone,
+                    borderIntensity
+                )
             }
         }
         val vm = viewModel(failingOnceDao)

@@ -30,7 +30,11 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.nativeCanvas
 import com.postcardmemory.ui.theme.PaperSurface
+import com.postcardmemory.utils.DEFAULT_BORDER_INTENSITY
+import com.postcardmemory.utils.DEFAULT_BORDER_STYLE
+import com.postcardmemory.utils.DEFAULT_BORDER_TONE
 import com.postcardmemory.utils.HandDrawnPatternLayerCache
+import com.postcardmemory.utils.PostcardBorderLayerCache
 import com.postcardmemory.utils.PostcardRenderSpec
 import com.postcardmemory.utils.ResolvedHandDrawnPattern
 import java.io.File
@@ -63,10 +67,18 @@ internal fun PostcardPreviewContent(
     polaroidPhotoZoom: Float = 1f,
     tapedFilmPhotoZoom: Float = 1f,
     // 157일차 I: 확정 무늬가 HAND:<해시>일 때 그 무늬 내용(해시가 다르면 렌더러가 쓰지 않는다).
-    handDrawnPattern: ResolvedHandDrawnPattern? = null
+    handDrawnPattern: ResolvedHandDrawnPattern? = null,
+    // 178일차: 앞면 보더 6종 및 4단계 세공 강도.
+    borderStyle: String = DEFAULT_BORDER_STYLE,
+    borderTone: String = DEFAULT_BORDER_TONE,
+    borderIntensity: String = DEFAULT_BORDER_INTENSITY
 ) {
-    // 엽서 미리보기 전용 무늬 층 캐시(견본 캐시와 분리). 같은 해시·색·세기·크기면 다시 그리지 않는다.
+    // 엽서 미리보기 전용 무늬·보더 층 캐시(견본 캐시와 분리). 엽서 전환·화면 종료 시 참조를 해제한다.
     val handDrawnLayerCache = remember { HandDrawnPatternLayerCache(2) }
+    val borderLayerCache = remember(imagePath) { PostcardBorderLayerCache(maxEntries = 4) }
+    DisposableEffect(borderLayerCache) {
+        onDispose { borderLayerCache.clear() }
+    }
     val sourceBitmap =
         remember(imagePath) {
             runCatching {
@@ -121,7 +133,11 @@ internal fun PostcardPreviewContent(
                 polaroidPhotoZoom = polaroidPhotoZoom,
                 tapedFilmPhotoZoom = tapedFilmPhotoZoom,
                 handDrawnPattern = handDrawnPattern,
-                handDrawnLayerCache = handDrawnLayerCache
+                handDrawnLayerCache = handDrawnLayerCache,
+                borderStyle = borderStyle,
+                borderTone = borderTone,
+                borderIntensity = borderIntensity,
+                borderLayerCache = borderLayerCache
             )
         }
     }

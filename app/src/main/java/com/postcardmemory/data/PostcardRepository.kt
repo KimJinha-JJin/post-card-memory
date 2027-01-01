@@ -76,20 +76,26 @@ class PostcardRepository @Inject constructor(
         )
     }
 
-    /** 157일차 I: 배경 네 칸을 한 번에(UPDATE 한 문장) 쓴다. */
+    /** 157일차 I / 178일차 확장: 배경·보더 일곱 칸을 한 번에(UPDATE 한 문장) 쓴다. */
     suspend fun updatePostcardBackgroundState(
         id: Long,
         backgroundColorArgb: Long,
         backgroundImagePath: String?,
         backgroundPattern: String,
-        backgroundPatternDensity: Float
+        backgroundPatternDensity: Float,
+        borderStyle: String,
+        borderTone: String,
+        borderIntensity: String
     ) {
         dao.updatePostcardBackgroundState(
             id = id,
             backgroundColorArgb = backgroundColorArgb,
             backgroundImagePath = backgroundImagePath,
             backgroundPattern = backgroundPattern,
-            backgroundPatternDensity = backgroundPatternDensity
+            backgroundPatternDensity = backgroundPatternDensity,
+            borderStyle = borderStyle,
+            borderTone = borderTone,
+            borderIntensity = borderIntensity
         )
     }
 

@@ -441,7 +441,10 @@ object PostcardImageExporter {
                 stampPhotoZoom = postcard.stampPhotoZoom,
                 polaroidPhotoZoom = postcard.polaroidPhotoZoom,
                 tapedFilmPhotoZoom = postcard.tapedFilmPhotoZoom,
-                handDrawnPattern = handDrawnPattern
+                handDrawnPattern = handDrawnPattern,
+                borderStyle = postcard.borderStyle,
+                borderTone = postcard.borderTone,
+                borderIntensity = postcard.borderIntensity
             )
 
             // 마스킹테이프는 "사진 위에 붙이는 얇은 다꾸 재료"라는 제품

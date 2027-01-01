@@ -306,7 +306,13 @@ object PostcardRenderSpec {
         // 157일차 I: backgroundPattern이 HAND:<해시>일 때 그 해시의 무늬 내용. 해시가 다르면 쓰지 않는다.
         handDrawnPattern: ResolvedHandDrawnPattern? = null,
         // 화면 미리보기 전용 무늬 층 캐시. 저장·공유 exporter는 넘기지 않아 출력 크기로 직접 그린다.
-        handDrawnLayerCache: HandDrawnPatternLayerCache? = null
+        handDrawnLayerCache: HandDrawnPatternLayerCache? = null,
+        // 178일차: 앞면 보더 6종 + 4단계 세공 강도. 기본값은 현행 흰선(CURRENT_WHITE)으로 기존 호출 호환.
+        borderStyle: String = DEFAULT_BORDER_STYLE,
+        borderTone: String = DEFAULT_BORDER_TONE,
+        borderIntensity: String = DEFAULT_BORDER_INTENSITY,
+        // 화면 미리보기 전용 보더 층 캐시. 저장·공유 exporter는 넘기지 않아 출력 크기로 직접 그린다.
+        borderLayerCache: PostcardBorderLayerCache? = null
     ) {
         val scale =
             targetSize / LOGICAL_SIZE
@@ -330,7 +336,7 @@ object PostcardRenderSpec {
                 tapedFilmPhotoZoom = tapedFilmPhotoZoom
             )
 
-        drawBackground(
+        drawBackgroundSurface(
             canvas = canvas,
             backgroundColorArgb = backgroundColorArgb,
             backgroundPattern = backgroundPattern,
@@ -338,6 +344,15 @@ object PostcardRenderSpec {
             handDrawnPattern = handDrawnPattern,
             handDrawnLayerCache = handDrawnLayerCache,
             targetSize = targetSize
+        )
+        PostcardBorderRenderer.drawBorder(
+            canvas = canvas,
+            borderStyle = borderStyle,
+            borderTone = borderTone,
+            borderIntensity = borderIntensity,
+            backgroundColorArgb = backgroundColorArgb,
+            targetSize = targetSize,
+            borderLayerCache = borderLayerCache
         )
         when (layout.photoFrameStyle) {
             PhotoFrameStyle.PINKING -> {
@@ -1009,6 +1024,27 @@ object PostcardRenderSpec {
         handDrawnLayerCache: HandDrawnPatternLayerCache? = null,
         targetSize: Float = LOGICAL_SIZE
     ) {
+        drawBackgroundSurface(
+            canvas = canvas,
+            backgroundColorArgb = backgroundColorArgb,
+            backgroundPattern = backgroundPattern,
+            patternDensity = patternDensity,
+            handDrawnPattern = handDrawnPattern,
+            handDrawnLayerCache = handDrawnLayerCache,
+            targetSize = targetSize
+        )
+        PostcardBorderRenderer.drawCurrentWhite(canvas)
+    }
+
+    private fun drawBackgroundSurface(
+        canvas: Canvas,
+        backgroundColorArgb: Long,
+        backgroundPattern: String,
+        patternDensity: Float = 1f,
+        handDrawnPattern: ResolvedHandDrawnPattern? = null,
+        handDrawnLayerCache: HandDrawnPatternLayerCache? = null,
+        targetSize: Float = LOGICAL_SIZE
+    ) {
         canvas.drawColor(backgroundColorArgb.toInt())
 
         // 157일차 I: Room의 HAND:<해시>와 넘겨받은 무늬의 해시가 같을 때만 그린다. 파일이 없거나
@@ -1038,21 +1074,6 @@ object PostcardRenderSpec {
                 patternDensity = patternDensity
             )
         }
-
-        val innerBorderPaint =
-            Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb(115, 255, 255, 255)
-                style = Paint.Style.STROKE
-                strokeWidth = 8f
-            }
-
-        canvas.drawRect(
-            32f,
-            32f,
-            LOGICAL_SIZE - 32f,
-            LOGICAL_SIZE - 32f,
-            innerBorderPaint
-        )
     }
 
     // 156일차: 배경 탭 무늬 견본이 엽서와 같은 무늬 코드를 쓰도록 접근 범위만 internal로 열었다(계산·시드·색 그대로).

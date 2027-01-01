@@ -48,7 +48,8 @@ object DatabaseModule {
                 PostcardDatabase.MIGRATION_16_17,
                 PostcardDatabase.MIGRATION_17_18,
                 PostcardDatabase.MIGRATION_18_19,
-                PostcardDatabase.MIGRATION_19_20
+                PostcardDatabase.MIGRATION_19_20,
+                PostcardDatabase.MIGRATION_20_21
             )
             .build()
     }
