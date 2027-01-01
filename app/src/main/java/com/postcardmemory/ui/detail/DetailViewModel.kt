@@ -2861,7 +2861,7 @@ class DetailViewModel @Inject constructor(
      * 갱신해 "Room에 실제로 있는 값"을 안다. 실패하면
      * (그 사이 더 새 저장이 없을 때만) 화면을 그 값으로 되돌리고, 확정 한 번에 해당하는 기록은
      * [rollback] 시점으로 되돌리고, 눌러도 바뀌는 게 없는 빈 기록은 정리한다.
-     * updatePostcardBackground는 색과 이미지 경로를 한 쿼리로 함께 UPDATE하므로 경로도 이 순간의
+     * updatePostcardBackgroundState는 색과 이미지 경로를 한 쿼리로 함께 UPDATE하므로 경로도 이 순간의
      * 값을 그대로 되쓴다(경로를 고정값으로 넘기면 더 최신 경로를 지울 수 있다).
      */
     private fun launchBackgroundSave(

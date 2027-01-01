@@ -21,8 +21,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -173,6 +171,7 @@ import com.postcardmemory.ui.theme.PaperTray
 import com.postcardmemory.ui.theme.SunsetGold
 import com.postcardmemory.ui.theme.SurfaceGray
 import com.postcardmemory.R
+import com.postcardmemory.ui.components.vibrateOnce
 import java.time.Instant
 import java.time.LocalDate
 import java.time.YearMonth
@@ -1480,9 +1479,7 @@ private const val GalleryShakeHapticDurationMs = 18L
 private const val GalleryShakeHapticAmplitude = 120
 
 private fun vibrateGalleryFab(context: Context, durationMillis: Long, amplitude: Int) {
-    val vibrator = context.getSystemService(Vibrator::class.java) ?: return
-    if (!vibrator.hasVibrator()) return
-    vibrator.vibrate(VibrationEffect.createOneShot(durationMillis, amplitude))
+    vibrateOnce(context, durationMillis, amplitude)
 }
 
 // 켜져 있는 놀이 모드의 손은 블록 테두리만 옅은 금색 잉크로 짚어준다(구 선택 배경과 같은 계열).

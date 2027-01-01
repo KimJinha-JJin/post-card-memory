@@ -9,7 +9,7 @@ import org.junit.Test
 /**
  * 127일차: 미래 우체통 종이의 구조 고정(소스 텍스트 검사 — 실제 렌더링·탭 동작은 보장하지 않는다).
  * 진행률을 쓰지 않고, 기존 우체통 이동 콜백만 쓰고, 달력 종이·봉투·원형 소인을 재사용하며,
- * 기억 밀도 그래프 아래 남은 칸에서 높이를 재 조건부로 그린다.
+ * 기억 저울 아래 스크롤 안에서 늘 제 높이로 그린다.
  */
 class GalleryFutureMailDioramaStructureTest {
 
@@ -53,13 +53,9 @@ class GalleryFutureMailDioramaStructureTest {
     }
 
     @Test
-    fun slot_measuresRemainingHeightAndHidesInsteadOfShrinking() {
-        assertTrue(diorama.contains("BoxWithConstraints"))
-        assertTrue(
-            diorama.contains(
-                "if (!keepVisible && !futureMailDioramaFits(maxHeight.value, sheetHeight.value)) return@BoxWithConstraints"
-            )
-        )
+    fun slot_reservesFullHeightWithoutHidingOrOwnScroll() {
+        assertTrue(diorama.contains("Box(modifier = modifier.height(sheetHeight + topGap))"))
+        assertFalse("종이를 숨기는 경로가 다시 생기면 안 됨", diorama.contains("return@Box"))
         assertFalse(diorama.contains("verticalScroll"))
     }
 
@@ -70,7 +66,6 @@ class GalleryFutureMailDioramaStructureTest {
         val slot = body.indexOf("GalleryFutureMailDioramaSlot(")
         assertTrue(scale >= 0 && slot > scale)
         assertTrue(body.contains("onOpenFutureMailbox = onOpenFutureMailbox"))
-        assertTrue(body.contains("keepVisible = true"))
         assertTrue(body.contains("verticalScroll(rememberScrollState())"))
         assertTrue(diorama.contains("modifier.height(sheetHeight + topGap)"))
         assertTrue(body.contains("topGap = 8.dp"))

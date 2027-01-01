@@ -1,8 +1,6 @@
 package com.postcardmemory.ui.detail
 
 import android.content.Context
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -48,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.postcardmemory.ui.components.vibrateOnce
 import com.postcardmemory.ui.theme.InkPrimary
 import kotlinx.coroutines.launch
 import kotlin.random.Random
@@ -271,7 +270,5 @@ private fun letterFibers(size: Size, seed: Int): List<Triple<Offset, Offset, Flo
 }
 
 private fun vibrateLetterTap(context: Context) {
-    val vibrator = context.getSystemService(Vibrator::class.java) ?: return
-    if (!vibrator.hasVibrator()) return
-    vibrator.vibrate(VibrationEffect.createOneShot(LETTER_TAP_HAPTIC_MS, LETTER_TAP_HAPTIC_AMPLITUDE))
+    vibrateOnce(context, LETTER_TAP_HAPTIC_MS, LETTER_TAP_HAPTIC_AMPLITUDE)
 }

@@ -64,18 +64,6 @@ class PostcardRepository @Inject constructor(
         )
     }
 
-    suspend fun updatePostcardBackground(
-        id: Long,
-        backgroundColorArgb: Long,
-        backgroundImagePath: String?
-    ) {
-        dao.updatePostcardBackground(
-            id = id,
-            backgroundColorArgb = backgroundColorArgb,
-            backgroundImagePath = backgroundImagePath
-        )
-    }
-
     /** 157일차 I / 178일차 확장: 배경·보더 일곱 칸을 한 번에(UPDATE 한 문장) 쓴다. */
     suspend fun updatePostcardBackgroundState(
         id: Long,
@@ -99,16 +87,6 @@ class PostcardRepository @Inject constructor(
         )
     }
 
-    suspend fun updatePostcardBackgroundPattern(
-        id: Long,
-        backgroundPattern: String
-    ) {
-        dao.updatePostcardBackgroundPattern(
-            id = id,
-            backgroundPattern = backgroundPattern
-        )
-    }
-
     suspend fun updatePostcardLayoutStyle(
         id: Long,
         layoutStyle: String
@@ -116,16 +94,6 @@ class PostcardRepository @Inject constructor(
         dao.updatePostcardLayoutStyle(
             id = id,
             layoutStyle = layoutStyle
-        )
-    }
-
-    suspend fun updatePostcardBackgroundPatternDensity(
-        id: Long,
-        backgroundPatternDensity: Float
-    ) {
-        dao.updatePostcardBackgroundPatternDensity(
-            id = id,
-            backgroundPatternDensity = backgroundPatternDensity
         )
     }
 

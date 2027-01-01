@@ -108,20 +108,6 @@ interface PostcardDao {
         messageTextScale: Float
     )
 
-    @Query(
-        """
-        UPDATE postcards
-        SET backgroundColorArgb = :backgroundColorArgb,
-            backgroundImagePath = :backgroundImagePath
-        WHERE id = :id
-        """
-    )
-    suspend fun updatePostcardBackground(
-        id: Long,
-        backgroundColorArgb: Long,
-        backgroundImagePath: String?
-    )
-
     /**
      * 157일차 I / 178일차 확장: 배경·보더 일곱 칸(색·배경 이미지 경로·무늬·세기·보더 종류·배색·강도)을
      * UPDATE 한 문장으로 함께 쓴다. 한 문장이라 중간에 실패해도 일부 칸만 바뀐 엽서가 남지 않는다.
@@ -153,18 +139,6 @@ interface PostcardDao {
     @Query(
         """
         UPDATE postcards
-        SET backgroundPattern = :backgroundPattern
-        WHERE id = :id
-        """
-    )
-    suspend fun updatePostcardBackgroundPattern(
-        id: Long,
-        backgroundPattern: String
-    )
-
-    @Query(
-        """
-        UPDATE postcards
         SET layoutStyle = :layoutStyle
         WHERE id = :id
         """
@@ -172,18 +146,6 @@ interface PostcardDao {
     suspend fun updatePostcardLayoutStyle(
         id: Long,
         layoutStyle: String
-    )
-
-    @Query(
-        """
-        UPDATE postcards
-        SET backgroundPatternDensity = :backgroundPatternDensity
-        WHERE id = :id
-        """
-    )
-    suspend fun updatePostcardBackgroundPatternDensity(
-        id: Long,
-        backgroundPatternDensity: Float
     )
 
     @Query(

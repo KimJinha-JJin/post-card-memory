@@ -1,7 +1,5 @@
 package com.postcardmemory.ui.detail
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,14 +9,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -31,22 +23,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.components.EditorActionDivider
-import com.postcardmemory.ui.components.EditorFlatPresetTile
 import com.postcardmemory.ui.components.EditorQuietHint
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.components.LABEL_STICKER_BASE_FONT_SIZE_SP
 import com.postcardmemory.ui.components.LabelStickerContent
 import com.postcardmemory.ui.fandeck.ColorFanDeckRow
-import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
-import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.InkDisabled
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.InkSecondary
@@ -54,9 +42,6 @@ import com.postcardmemory.ui.theme.PaperDivider
 import com.postcardmemory.ui.theme.PaperField
 import com.postcardmemory.ui.theme.PaperSurface
 import com.postcardmemory.ui.theme.SunsetGold
-
-/** 목록 칩에서 쓰는 축소 글자 크기. 실제로 붙는 라벨은 항상 기본 크기로 만들어진다. */
-private const val LABEL_STICKER_CHIP_FONT_SIZE_SP = 11f
 
 /** 문구를 아직 한 글자도 넣지 않았을 때 미리보기에 띄우는 예시. 실제로 저장되지는 않는다. */
 private const val LABEL_STICKER_PREVIEW_PLACEHOLDER = "LABEL"
@@ -74,7 +59,6 @@ private const val LABEL_STICKER_PREVIEW_PLACEHOLDER = "LABEL"
 fun LabelStickerPickerPanel(
     labelStickers: List<LabelStickerItem>,
     selectedLabelStickerId: String?,
-    onSelectLabelSticker: (String) -> Unit,
     onAddLabelSticker: (
         text: String,
         style: LabelTapeStyle,
@@ -96,7 +80,6 @@ fun LabelStickerPickerPanel(
     isPlaceAiming: Boolean = false,
     onPlaceLabelSticker: () -> Unit = {},
     onCancelPlaceAim: () -> Unit = {},
-    workspaceMode: Boolean = false,
     workspacePicker: (@Composable () -> Unit)? = null,
     openCreateRequest: Boolean = false,
     onCreateOpened: () -> Unit = {},
@@ -121,7 +104,7 @@ fun LabelStickerPickerPanel(
             horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (workspaceMode && !isPlaceAiming) {
+            if (!isPlaceAiming) {
                 Row(Modifier.weight(1f)) { workspacePicker?.invoke() }
             }
 
@@ -133,13 +116,6 @@ fun LabelStickerPickerPanel(
                 enabled = enabled && !isPlaceAiming,
                 undoContentDescription = "실행 취소",
                 redoContentDescription = "다시 실행"
-            )
-
-            if (!workspaceMode) Text(
-                text = "${labelStickers.size}개",
-                color = GraphiteAccent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
             )
         }
 
@@ -172,9 +148,9 @@ fun LabelStickerPickerPanel(
             }
         }
 
-        if (!workspaceMode || isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
+        if (isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
 
-        // 새 라벨을 엽서 위 +로 자리 잡는 동안에는 목록 대신 안내 한 줄과
+        // 새 라벨을 엽서 위 +로 자리 잡는 동안에는 안내 한 줄과
         // `취소 | 붙이기`만 둔다(사진 스티커·도장 조준과 같은 문법). 라벨은 붙인 뒤에도
         // 크기를 바꾸지 않으므로 안내도 자리·각도만 말한다.
         if (isPlaceAiming) {
@@ -199,86 +175,6 @@ fun LabelStickerPickerPanel(
                     enabled = enabled
                 )
             }
-            return@Column
-        }
-
-        if (!workspaceMode) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            labelStickers.forEach { labelSticker ->
-                val isSelected = labelSticker.id == selectedLabelStickerId
-
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    // 목록 칩 자체를 진짜 라벨로 그린다 — 글자만 나열하는
-                    // 텍스트 스티커 목록과 한눈에 구분된다.
-                    Box(
-                        modifier = Modifier
-                            .clickable(enabled = enabled) {
-                                onSelectLabelSticker(labelSticker.id)
-                            }
-                            .padding(vertical = 6.dp)
-                    ) {
-                        LabelStickerContent(
-                            text = labelSticker.text,
-                            style = labelSticker.style,
-                            fontSizeSp = LABEL_STICKER_CHIP_FONT_SIZE_SP,
-                            customTapeColorArgb = labelSticker.customTapeColorArgb
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Box(
-                        modifier = Modifier
-                            .height(2.dp)
-                            .width(24.dp)
-                            .background(
-                                color = if (isSelected) SunsetGold else Color.Transparent,
-                                shape = RoundedCornerShape(1.dp)
-                            )
-                    )
-                }
-            }
-
-            EditorFlatPresetTile(
-                onClick = { showCreateDialog = true },
-                enabled = enabled,
-                previewModifier = Modifier.size(56.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = GraphiteAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "추가",
-                        color = BrutalBlack,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        }
-
-        if (selectedLabelSticker == null && !workspaceMode && labelStickers.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-
-            EditorQuietHint(
-                text = "편집할 라벨을 선택해."
-            )
         }
     }
 

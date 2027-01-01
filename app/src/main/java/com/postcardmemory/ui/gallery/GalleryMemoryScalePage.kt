@@ -150,7 +150,7 @@ internal fun GalleryMemoryScalePage(
         // 스크롤 안에서 높이를 확보해 짧은 화면에서도 기존 진입점을 유지한다.
         if (futureMailGroups != null) {
             GalleryFutureMailDioramaSlot(groups = futureMailGroups, onOpenFutureMailbox = onOpenFutureMailbox,
-                modifier = Modifier.fillMaxWidth(), keepVisible = true, topGap = 8.dp)
+                modifier = Modifier.fillMaxWidth(), topGap = 8.dp)
         }
     }
 }

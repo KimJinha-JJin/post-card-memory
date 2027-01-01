@@ -162,7 +162,7 @@ class GalleryViewSelectionStructureTest {
     @Test
     fun quickSelect_hapticsUseDirectVibratorNotPerformHapticFeedback() {
         assertTrue(sourceText.contains("private fun vibrateGalleryFab("))
-        assertTrue(sourceText.contains("VibrationEffect.createOneShot("))
+        assertTrue(sourceText.contains("vibrateOnce(context, durationMillis, amplitude)"))
         assertFalse(sourceText.contains("import androidx.compose.ui.platform.LocalHapticFeedback"))
         assertFalse(sourceText.contains("import androidx.compose.ui.hapticfeedback.HapticFeedbackType"))
 

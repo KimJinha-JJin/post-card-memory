@@ -2,8 +2,6 @@ package com.postcardmemory.ui.detail
 
 import android.content.Context
 import android.net.Uri
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -42,6 +40,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.postcardmemory.R
+import com.postcardmemory.ui.components.vibrateOnce
 import com.postcardmemory.ui.theme.GraphiteAccent
 import java.util.UUID
 import kotlinx.coroutines.CoroutineStart
@@ -822,14 +821,7 @@ internal fun StickerTweezerHandOverlay(
 
 /** 스티커가 종이에 닿는 순간의 가벼운 "톡" 한 번. 도장("꾸욱")보다 짧고 약하다. */
 internal fun vibratePhotoStickerContact(context: Context) {
-    val vibrator = context.getSystemService(Vibrator::class.java) ?: return
-    if (!vibrator.hasVibrator()) return
-    vibrator.vibrate(
-        VibrationEffect.createOneShot(
-            PHOTO_STICKER_HAPTIC_DURATION_MS,
-            PHOTO_STICKER_HAPTIC_AMPLITUDE
-        )
-    )
+    vibrateOnce(context, PHOTO_STICKER_HAPTIC_DURATION_MS, PHOTO_STICKER_HAPTIC_AMPLITUDE)
 }
 
 // 손 이미지(sticker_tweezer_hand, 1254×1254)에서 벌어진 두 집게 끝(약 (345, 49)·(384, 31))
