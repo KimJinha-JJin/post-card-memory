@@ -111,15 +111,20 @@ abstract class DetailScreenIntegrationHarness {
         fail("대기 실패: $label / ${allNodes().map { description(it).ifEmpty { text(it) } }.filter { it.isNotEmpty() }.take(60)}")
     }
 
-    /** 가장 위 창부터 찾아 누른다. */
+    /** 가장 위 창부터 찾아 누르고, 반응이 그려질 때까지 여섯 프레임을 그린다. */
     protected fun click(label: String) {
+        press(label)
+        repeat(6) { tick() }
+    }
+
+    /** [click]과 같지만 그리지 않는다. 한 프레임을 그리는 데 실제로 수백 ms가 걸려, 실제 시간 상한이 걸린 동작을 볼 때 쓴다. */
+    protected fun press(label: String) {
         val node = windows().asReversed().asSequence()
             .mapNotNull { w -> nodes(w).firstOrNull { text(it) == label || description(it) == label } }
             .firstOrNull() ?: error("행동 없음: $label")
         val owner = generateSequence(node) { it.parent }.first { it.config.getOrNull(SemanticsActions.OnClick) != null }
         assertFalse("[$label] 꺼진 버튼", SemanticsProperties.Disabled in owner.config)
         assertTrue(owner.config.getOrNull(SemanticsActions.OnClick)!!.action!!.invoke())
-        repeat(6) { tick() }
     }
 
     protected fun enabled(label: String): Boolean {

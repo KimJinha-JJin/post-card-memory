@@ -13,6 +13,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.LooperMode
+import java.time.Duration
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -39,9 +40,13 @@ class DetailScreenExitSaveTest : DetailScreenIntegrationHarness() {
             try {
                 vm.updateBackMessage("나가기 직전에 쓴 글")
                 await("저장 시작") { entered.count == 0L }
+                val pressedAt = System.nanoTime()
                 goBack()
-                repeat(3) { tick(10) }
-                assertEquals("저장이 끝나기 전에 닫히면 안 된다", 0, navigatedBack)
+                // 이탈 대기 상한 2초는 실제 시계로 흐른다. 여기서 화면을 그리면 그리는 시간만으로 상한을 넘길 수 있어
+                // (Windows 실측 약 2.5초) 예약된 일만 돌린다. 기다리지 않는 구현이면 이 안에서 닫힌다.
+                repeat(10) { shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16)) }
+                val elapsed = (System.nanoTime() - pressedAt) / 1_000_000
+                assertEquals("저장이 끝나기 전에 닫히면 안 된다(누른 뒤 ${elapsed}ms)", 0, navigatedBack)
                 gate.countDown()
                 await("저장 뒤 닫기") { navigatedBack == 1 }
             } finally {
@@ -55,7 +60,7 @@ class DetailScreenExitSaveTest : DetailScreenIntegrationHarness() {
         leavesOnlyAfterTheSave { controller.get().onBackPressedDispatcher.onBackPressed() }
 
     @Test
-    fun backButton_closesOnlyAfterThePendingSave() = leavesOnlyAfterTheSave { click("뒤로") }
+    fun backButton_closesOnlyAfterThePendingSave() = leavesOnlyAfterTheSave { press("뒤로") }
 
     @Test
     fun goingToBackground_savesThePendingDraft() = screen(82) {

@@ -83,9 +83,15 @@ class StickerStorageLifecycleStructureTest {
         assertOrdered(
             body,
             "val snapshotEditGeneration = draftEditGeneration.get()",
+            "val snapshot = currentDraft(",
+            "writeDraft(snapshot, snapshotEditGeneration,"
+        )
+        assertOrdered(
+            functionBody("private suspend fun writeDraft("),
+            "editGeneration <= draftPersistedGeneration.get()",
             "PostcardDraftStorage.saveDraftAtomically(context, draft)",
             "if (saved) {",
-            "draftPersistedGeneration.accumulateAndGet(snapshotEditGeneration"
+            "draftPersistedGeneration.accumulateAndGet(editGeneration"
         )
         assertOrdered(
             body,

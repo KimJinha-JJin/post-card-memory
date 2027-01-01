@@ -121,6 +121,25 @@ internal class ConfirmedDecorationFiles(
         )
 
     /**
+     * 누끼 파일이 사라졌지만 확정 사본이 남은 스티커는 그 사본을 가리키게 한다. 완료 저장이
+     * 쓰는 것과 같은 대체본이라, 완료 직전 초안이 완료 저장보다 먼저 실패하지 않는다(179일차).
+     */
+    fun withConfirmedCutoutFallback(
+        postcardId: Long,
+        stickers: List<PhotoStickerItem>
+    ): List<PhotoStickerItem> =
+        stickers.map { sticker ->
+            val source = sticker.removedBgUri
+            val missing = source == null || uriToLocalStickerFile(source)?.canRead() == false
+            val confirmed = File(confirmedBackgroundDir(postcardId), "${sticker.id}.png").canonicalFile
+            if (sticker.isBackgroundRemoved && missing && confirmed.canRead()) {
+                Uri.fromFile(confirmed).let { sticker.copy(displayedUri = it, removedBgUri = it) }
+            } else {
+                sticker
+            }
+        }
+
+    /**
      * 누끼를 옮겨 적은 뒤([after]) 스티커가 더 이상 가리키지 않게 된 캐시 누끼 주소. 지워도
      * 되는지는 여기서 정하지 않는다 — undo/redo와 확정 기준선을 아는 호출자가 확인하고 지운다.
      */

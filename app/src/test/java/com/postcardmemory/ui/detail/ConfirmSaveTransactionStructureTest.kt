@@ -65,6 +65,7 @@ class ConfirmSaveTransactionStructureTest {
         val body = functionBody("fun saveEditsAndClearDraft(")
         assertOrdered(
             body,
+            "val latestDraft = currentDraft(postcardId, confirmRevision)",
             "val stickers = _photoStickers.value",
             "val seals = _photoSeals.value",
             "val doodles = _doodleStrokes.value",
@@ -73,6 +74,11 @@ class ConfirmSaveTransactionStructureTest {
             "val labelStickers = _labelStickers.value",
             "viewModelScope.launch(Dispatchers.IO)",
             "val transaction = ConfirmedEditTransaction()",
+            "writeDraft(",
+            "latestDraft.copy(",
+            "confirmEditGeneration,",
+            "whenClosed = false",
+            "if (draftKept) {",
             "decorationFiles.stageStickers(postcardId, stickers, transaction)",
             "DecorationStateFile.SEAL, postcardId, seals, transaction",
             "DecorationStateFile.DOODLE, postcardId, doodles, transaction",

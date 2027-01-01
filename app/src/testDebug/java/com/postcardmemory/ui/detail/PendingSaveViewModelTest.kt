@@ -670,4 +670,175 @@ class PendingSaveViewModelTest {
         gate.countDown(); awaitLoaded()
         assertEquals("저장돼 있던 초안을 잃지 않는다", listOf("a"), shown())
     }
+
+    // ---- 완료 저장 도중 앱이 강제로 꺼진 경우 (179일차 ARCH-03) ----
+    // 프로세스를 실제로 죽이는 대신, 그 순간의 폴더를 복사해 두었다가 되살려 새 화면으로 연다. 전원 차단처럼
+    // 디스크에 아직 안 내려간 내용을 잃는 상황은 이 방식으로 재현할 수 없다.
+
+    private fun label(id: String) = LabelStickerItem(id = id, text = "라벨 $id", offset = Offset(5f, 6f))
+    private fun seal(id: String) = PostcardSealItem(id = id, type = SealType.entries.first(), offset = Offset(7f, 8f))
+    private fun decorate(id: String) {
+        vm.setPhotoSeals(listOf(seal(id))); vm.setTextStickers(listOf(text(id))); vm.setLabelStickers(listOf(label(id)))
+    }
+    private fun shownKinds() =
+        vm.photoSeals.value.map { it.id } + vm.textStickers.value.map { it.id } + vm.labelStickers.value.map { it.id }
+    private fun stateFiles() = DecorationStateFile.entries.map { it.file(files, 1) }
+
+    /** "옛것"을 확정하고, [withDraft]면 "중간"을 초안으로 남긴 뒤, 아직 초안에 없는 "최신"을 편집한다. */
+    private fun editLatest(withDraft: Boolean) {
+        open()
+        decorate("옛것"); vm.saveEditsAndClearDraft(1); awaitConfirmed()
+        if (withDraft) { decorate("중간"); vm.flushDraftNow(); awaitDraftSaved() }
+        decorate("최신")
+    }
+
+    private fun snapshot() = temp.newFolder().also { files.copyRecursively(it, overwrite = true) }
+
+    /** [caller]가 파일 폴더를 찾는 순간의 디스크를 복사하고, 그 저장은 끝까지 흘려보낸다. */
+    private fun confirmAndSnapshotAt(caller: String, skip: Int = 0): File {
+        val gate = holdFileWorkIn(caller, skip)
+        vm.saveEditsAndClearDraft(1); awaitHeld()
+        return snapshot().also { gate.countDown(); awaitConfirmed(); await("저장 마무리") { saving() == 0 } }
+    }
+
+    /** 꺼진 순간의 디스크 [crashed]에서 앱을 다시 켠다. 사진 주소가 절대 경로라 원래 자리에 되살린다. */
+    private fun restartFrom(crashed: File) {
+        store.clear()
+        assertTrue(files.deleteRecursively())
+        crashed.copyRecursively(files)
+        enter()
+    }
+
+    private val latest = listOf("최신", "최신", "최신")
+
+    @Test
+    fun killedWhileStaging_reopensWithTheLatestEdit_andKeepsTheOldConfirmed() = listOf(true, false).forEach { withDraft ->
+        editLatest(withDraft)
+        restartFrom(confirmAndSnapshotAt("stage", skip = 5))
+        assertEquals("초안=$withDraft", latest, shownKinds())
+        vm.revertToConfirmedState()
+        assertEquals("정식본은 바뀌기 전이다", listOf("옛것", "옛것", "옛것"), shownKinds())
+    }
+
+    /** 여섯 파일 중 앞의 몇 개만 바뀐 모든 경우. 정식본은 섞이지만 다시 열면 최신 편집이 보여야 한다. */
+    @Test
+    fun killedBetweenReplacements_reopensWithTheLatestEdit_overAnOlderDraft() = checkKilledBetweenReplacements(withDraft = true)
+
+    @Test
+    fun killedBetweenReplacements_reopensWithTheLatestEdit_withoutAnyDraft() = checkKilledBetweenReplacements(withDraft = false)
+
+    private fun checkKilledBetweenReplacements(withDraft: Boolean) {
+        for (replaced in 1..5) {
+            editLatest(withDraft)
+            val old = stateFiles().map { it.readBytes() }
+            val crashed = confirmAndSnapshotAt("deleteDraft")
+            stateFiles().drop(replaced).forEachIndexed { i, target ->
+                val path = target.relativeTo(files).path
+                File(crashed, path).copyTo(File(crashed, "$path.tmp"))
+                File(crashed, path).writeBytes(old[replaced + i])
+            }
+            restartFrom(crashed)
+            assertEquals("초안=$withDraft, 바뀐 파일=$replaced", latest, shownKinds())
+            vm.saveEditsAndClearDraft(1); awaitConfirmed()
+            assertFalse("다시 완료하면 초안이 정리된다", draft().exists())
+            leaveAndReenter()
+            assertEquals("다시 완료하면 정식본도 모두 최신이다", latest, shownKinds())
+        }
+    }
+
+    @Test
+    fun killedBeforeTheOldDraftIsDeleted_doesNotPutTheOlderDraftOnTop() {
+        editLatest(withDraft = true)
+        restartFrom(confirmAndSnapshotAt("deleteDraft"))
+        assertEquals(latest, shownKinds())
+        vm.revertToConfirmedState()
+        assertEquals("정식본도 최신이다", latest, shownKinds())
+    }
+
+    /** 누끼 사진도 중단 뒤 초안 쪽 사본으로 열린다(완료가 끝나며 지우는 초안 폴더를 가리키지 않아야 한다). */
+    @Test
+    fun killedWithACutoutSticker_keepsTheCutoutReadable() = listOf("stage" to 5, "deleteDraft" to 0).forEach { (caller, skip) ->
+        open()
+        val original = File(files, "sticker_originals/1/a.jpg").apply { parentFile!!.mkdirs(); writeText("사진") }
+        val cut = File(context.cacheDir, "photo_stickers/a.png").apply { parentFile!!.mkdirs(); writeText("누끼") }
+        vm.addPlacedPhotoSticker(
+            PhotoStickerItem(
+                id = "a", originalUri = Uri.fromFile(original), displayedUri = Uri.fromFile(cut),
+                removedBgUri = Uri.fromFile(cut), isBackgroundRemoved = true, offset = Offset(1f, 2f)
+            )
+        )
+        restartFrom(confirmAndSnapshotAt(caller, skip))
+        val sticker = vm.photoStickers.value.single()
+        assertTrue("[$caller] 누끼가 유지된다", sticker.isBackgroundRemoved)
+        assertEquals("누끼", File(sticker.removedBgUri!!.path!!).readText())
+    }
+
+    @Test
+    fun latestDraftCannotBeSaved_replacesNothing_andRetryWorks() {
+        open()
+        decorate("옛것"); vm.saveEditsAndClearDraft(1); awaitConfirmed()
+        val old = stateFiles().map { it.readText() }
+        File(files, "drafts").deleteRecursively()
+        val blocker = File(files, "drafts").apply { writeText("폴더를 만들 수 없게 막음") }
+        decorate("최신")
+        vm.saveEditsAndClearDraft(1)
+        awaitConfirmed(ConfirmSaveState.Failed)
+        assertEquals("정식 파일은 하나도 바뀌지 않는다", old, stateFiles().map { it.readText() })
+        assertTrue("준비 파일도 남지 않는다", files.walkTopDown().none { it.name.endsWith(".tmp") })
+        assertEquals("화면의 편집은 그대로다", latest, shownKinds())
+        assertTrue(blocker.delete())
+        vm.acknowledgeConfirmSaveResult()
+        vm.saveEditsAndClearDraft(1); awaitConfirmed()
+        assertFalse(draft().exists())
+        leaveAndReenter()
+        assertEquals(latest, shownKinds())
+    }
+
+    /** 교체가 중간에 실패해도(앱은 살아 있음) 누른 순간의 상태가 초안에 남는다. */
+    @Test
+    fun replacementFailsMidway_keepsTheLatestDraft() {
+        open()
+        decorate("옛것"); vm.saveEditsAndClearDraft(1); awaitConfirmed()
+        val lastTarget = stateFiles().last()
+        assertTrue(lastTarget.delete())
+        File(lastTarget, "막음").apply { parentFile!!.mkdirs(); writeText("파일로 바꿀 수 없게 막음") }
+        decorate("최신")
+        vm.saveEditsAndClearDraft(1)
+        awaitConfirmed(ConfirmSaveState.Failed)
+        assertEquals(listOf("최신"), draftTexts())
+        assertTrue(lastTarget.deleteRecursively())
+        leaveAndReenter()
+        assertEquals(latest, shownKinds())
+    }
+
+    /** 앞선 자동저장 → 완료 → 완료 뒤 편집이 한 줄로 밀려 있어도 완료는 누른 순간을, 초안은 마지막 편집을 남긴다. */
+    @Test
+    fun editsBeforeAndAfterConfirm_queuedBehindASlowDraft_keepTheirOrder() {
+        open()
+        vm.setTextStickers(listOf(text("a")))
+        val gate = holdFileWorkIn("saveDraftAtomically")
+        vm.flushDraftNow(); awaitHeld()
+        vm.setTextStickers(listOf(text("b")))
+        vm.saveEditsAndClearDraft(1)
+        vm.setTextStickers(listOf(text("c")))
+        vm.flushDraftNow(); repeat(5) { idle(); Thread.sleep(2) }
+        gate.countDown(); awaitConfirmed()
+        assertEquals("완료는 누른 순간의 상태", listOf("b"), confirmedTexts())
+        leaveAndReenter()
+        assertEquals("그 뒤의 편집은 초안에 남는다", listOf("c"), shown())
+    }
+
+    /** 완료 직전 초안을 쓰는 동안 들어온 편집도 완료가 지우지 않는다. */
+    @Test
+    fun editWhileTheLatestDraftIsBeingSaved_isKept() {
+        open()
+        vm.setTextStickers(listOf(text("a")))
+        val gate = holdFileWorkIn("saveDraftAtomically")
+        vm.saveEditsAndClearDraft(1); awaitHeld()
+        vm.setTextStickers(listOf(text("a"), text("b")))
+        gate.countDown(); awaitConfirmed()
+        assertEquals(listOf("a"), confirmedTexts())
+        leaveAndReenter()
+        assertEquals(listOf("a", "b"), shown())
+    }
 }
