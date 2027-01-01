@@ -11,15 +11,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,23 +24,17 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
-import coil.compose.AsyncImage
 import com.postcardmemory.ui.components.EditorActionDivider
-import com.postcardmemory.ui.components.EditorFlatPresetTile
 import com.postcardmemory.ui.components.EditorQuietHint
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.components.PhotoSourceMenu
-import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
-import com.postcardmemory.ui.theme.GraphiteAccent
 import java.io.File
 import java.util.UUID
 
@@ -55,7 +43,6 @@ fun PhotoStickerPickerPanel(
     photoStickers: List<PhotoStickerItem>,
     selectedStickerId: String?,
     backgroundRemovalError: String?,
-    onSelectSticker: (String) -> Unit,
     onAddFromGallery: (Uri) -> Unit,
     onAddFromFile: (Uri) -> Unit,
     onAddFromCamera: (File) -> Unit,
@@ -80,7 +67,6 @@ fun PhotoStickerPickerPanel(
     placeAimBackgroundState: PhotoStickerAimBackgroundState? = null,
     onTogglePlaceAimBackground: () -> Unit = {},
     onStashSticker: ((String) -> Unit)? = null,
-    workspaceMode: Boolean = false,
     workspacePicker: (@Composable () -> Unit)? = null,
     openCreateRequest: Boolean = false,
     onCreateOpened: () -> Unit = {}
@@ -220,7 +206,7 @@ fun PhotoStickerPickerPanel(
             horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (workspaceMode && !isPlaceAiming) {
+            if (!isPlaceAiming) {
                 Row(Modifier.weight(1f)) { workspacePicker?.invoke() }
             }
 
@@ -232,13 +218,6 @@ fun PhotoStickerPickerPanel(
                 enabled = enabled && !isPlaceAiming,
                 undoContentDescription = "실행 취소",
                 redoContentDescription = "다시 실행"
-            )
-
-            if (!workspaceMode) Text(
-                text = "${photoStickers.size}장",
-                color = GraphiteAccent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
             )
         }
 
@@ -277,9 +256,9 @@ fun PhotoStickerPickerPanel(
             }
         }
 
-        if (!workspaceMode || isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
+        if (isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
 
-        // 고른 사진을 엽서 위 +로 자리 잡는 동안에는 목록 대신 안내 한 줄과
+        // 고른 사진을 엽서 위 +로 자리 잡는 동안에는 안내 한 줄과
         // `취소 | 배경제거 | 붙이기`만 둔다(도장 찍기 조준과 같은 문법, 배경제거
         // 문구는 붙인 스티커의 편집 줄과 같다).
         if (isPlaceAiming) {
@@ -340,68 +319,6 @@ fun PhotoStickerPickerPanel(
             return@Column
         }
 
-        // 스티커 목록 (가로 스크롤)
-        if (!workspaceMode) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            photoStickers.forEach { sticker ->
-                val isSelected = sticker.id == selectedStickerId
-
-                EditorFlatPresetTile(
-                    onClick = { onSelectSticker(sticker.id) },
-                    enabled = enabled,
-                    previewModifier = Modifier.size(56.dp),
-                    selected = isSelected
-                ) {
-                    AsyncImage(
-                        model = sticker.displayedUri,
-                        contentDescription = null,
-                        contentScale =
-                            if (sticker.isBackgroundRemoved) {
-                                ContentScale.Fit
-                            } else {
-                                ContentScale.Crop
-                            },
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(8.dp))
-                    )
-                }
-            }
-
-            // 추가 버튼
-            EditorFlatPresetTile(
-                onClick = { showPhotoSourceMenu = true },
-                enabled = enabled,
-                previewModifier = Modifier.size(56.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = GraphiteAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "추가",
-                        color = BrutalBlack,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        // 선택된 스티커 조작 영역
-        }
-
         if (selectedSticker != null) {
             Spacer(modifier = Modifier.height(4.dp))
 
@@ -433,12 +350,6 @@ fun PhotoStickerPickerPanel(
                 sticker = selectedSticker,
                 enabled = enabled,
                 onSelectEdgeStyle = onSelectEdgeStyle
-            )
-        } else if (!workspaceMode && photoStickers.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-
-            EditorQuietHint(
-                text = "편집할 스티커를 선택해."
             )
         }
 

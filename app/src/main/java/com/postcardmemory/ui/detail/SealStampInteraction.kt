@@ -1,8 +1,6 @@
 package com.postcardmemory.ui.detail
 
 import android.content.Context
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -39,6 +37,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.postcardmemory.R
 import com.postcardmemory.ui.components.SealPreviewContent
+import com.postcardmemory.ui.components.vibrateOnce
 import com.postcardmemory.ui.detail.inkpad.HELD_COVER_MM
 import com.postcardmemory.ui.detail.inkpad.InkStampSpec
 import com.postcardmemory.ui.detail.inkpad.InkpadGeo
@@ -534,14 +533,7 @@ internal fun SealStampDragOverlay(
 
 /** 도장 바닥이 종이에 닿는 순간의 "콩" 한 번. 기존 화면들과 같은 Vibrator 방식. */
 internal fun vibrateSealStampContact(context: Context) {
-    val vibrator = context.getSystemService(Vibrator::class.java) ?: return
-    if (!vibrator.hasVibrator()) return
-    vibrator.vibrate(
-        VibrationEffect.createOneShot(
-            SEAL_STAMP_HAPTIC_DURATION_MS,
-            SEAL_STAMP_HAPTIC_AMPLITUDE
-        )
-    )
+    vibrateOnce(context, SEAL_STAMP_HAPTIC_DURATION_MS, SEAL_STAMP_HAPTIC_AMPLITUDE)
 }
 
 // 손 이미지(seal_stamp_hand, 1254×1254)에서 도장 바닥 중심 — 손잡이가 주먹으로

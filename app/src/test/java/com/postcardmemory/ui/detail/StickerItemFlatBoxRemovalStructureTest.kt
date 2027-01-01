@@ -15,6 +15,9 @@ import org.junit.Test
  * 참고) — 이번 파일럿 3개 파일에서만 새 컴포저블을 쓰는지 소스 텍스트
  * 기준으로 고정한다. 라벨 목록 항목은 애초에 DecorationPresetTile을 쓴
  * 적이 없어(이미 평면) 이번 단계에서 `+ 추가` 타일만 바뀌었다.
+ *
+ * 179일차: 스티커 작업대로 바뀐 뒤 화면에 나오지 않던 그 목록과 `+ 추가` 타일을 세 파일에서
+ * 지웠다. 이제는 둥근 Box 금지와 함께, 옛 목록이 되살아나지 않는지를 본다.
  */
 class StickerItemFlatBoxRemovalStructureTest {
 
@@ -74,9 +77,9 @@ class StickerItemFlatBoxRemovalStructureTest {
             "PhotoStickerDetailScreen.kt는 더 이상 DecorationPresetTile을 쓰면 안 됨(EditorFlatPresetTile로 대체)",
             photoStickerText.contains("DecorationPresetTile")
         )
-        assertTrue(
-            "PhotoStickerDetailScreen.kt는 EditorFlatPresetTile을 스티커 목록과 + 추가 타일 둘 다에 써야 함(선언 없이 호출 2곳)",
-            Regex("""EditorFlatPresetTile\(""").findAll(photoStickerText).count() == 2
+        assertFalse(
+            "PhotoStickerDetailScreen.kt에 작업대 이전의 스티커 목록·+ 추가 타일이 되살아나면 안 됨",
+            photoStickerText.contains("EditorFlatPresetTile(")
         )
     }
 
@@ -86,19 +89,17 @@ class StickerItemFlatBoxRemovalStructureTest {
             "TextStickerDetailScreen.kt는 더 이상 DecorationPresetTile을 쓰면 안 됨(EditorFlatPresetTile로 대체)",
             textStickerText.contains("DecorationPresetTile")
         )
-        assertTrue(
-            "TextStickerDetailScreen.kt는 EditorFlatPresetTile을 스티커 목록과 + 추가 타일 둘 다에 써야 함(호출 2곳)",
-            Regex("""EditorFlatPresetTile\(""").findAll(textStickerText).count() == 2
+        assertFalse(
+            "TextStickerDetailScreen.kt에 작업대 이전의 스티커 목록·+ 추가 타일이 되살아나면 안 됨",
+            textStickerText.contains("EditorFlatPresetTile(")
         )
     }
 
     @Test
     fun labelStickerScreen_addTileNoLongerHasRoundedBackground() {
-        // 라벨 목록 항목은 원래도 DecorationPresetTile을 쓴 적이 없었다 —
-        // 이번 단계에서 바뀐 건 + 추가 타일뿐이다.
-        assertTrue(
-            "LabelStickerDetailScreen.kt는 + 추가 타일에 EditorFlatPresetTile을 써야 함(호출 1곳)",
-            Regex("""EditorFlatPresetTile\(""").findAll(labelStickerText).count() == 1
+        assertFalse(
+            "LabelStickerDetailScreen.kt에 작업대 이전의 라벨 목록·+ 추가 타일이 되살아나면 안 됨",
+            labelStickerText.contains("EditorFlatPresetTile(")
         )
         assertFalse(
             "라벨 + 추가 타일에 더 이상 둥근 배경(RoundedCornerShape)이 남아 있으면 안 됨",

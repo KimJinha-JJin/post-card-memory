@@ -1,5 +1,16 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 179일차 추가 — EFF-01·02·08·09·10a 정리 (2027-01-01, 피코)
+
+- JVM `@Test` 총 1,902건(1,898 → 1,902, +5·-1). `src/test` 1,563 → 1,562건/180파일, `src/testDebug` 335 → 340건/43파일(도우미 제외). `src/androidTest` 21건/8파일은 APK 빌드만 확인했어.
+- 로컬 1,902건 전부 통과(224 suites). PC 메모리 부족으로 한 번에 돌리던 실행이 중단돼, 겹치지 않는 세 묶음(978 + 899 + 25)으로 나눠 돌리고 합계를 소스의 시험 수와 맞췄어. Debug APK·AndroidTest APK 빌드 성공, Lint 오류 0·경고 136·힌트 19.
+- 신규 `ui/components/ContactHapticsTest` 2건(Robolectric 가짜 진동기): 여섯 화면 진동 8종이 내보내는 시간·세기, 용도 속성 없음, 진동기 없는 기기에서 아무것도 보내지 않음. 공용 함수로 바꾸기 전 코드에서도 같은 값으로 통과했어.
+- 신규 `ui/gallery/GalleryFutureMailDioramaLayoutTest` 3건(실제 Compose 화면): 높이 320·480·844dp에서 우체통이 제 높이로 보이고 눌림, 글꼴 2배에서 숨지 않고 커짐, 우편 정보를 아직 모를 때만 없음.
+- 삭제 1건: `GalleryFutureMailDioramaTest.fits_onlyWhenGapSheetAndHandleReserveAllFit`. 퇴역한 숨김 규칙 계산만 검사하던 시험이라 사용자 승인으로 지웠어.
+- 강화: `MemoryBookmarkDatabaseTest`는 현재 쓰는 `updatePostcardBackgroundState`로 배경·보더 일곱 칸만 바뀌고 나머지 칸과 책갈피가 그대로인지 확인해.
+- 기준 변경: `StickerItemFlatBoxRemovalStructureTest`는 옛 목록 타일 개수 대신 그 목록이 되살아나지 않는지를, `VisitCalendarPaperPageStructureTest`는 달이 넘기는 값과 공용 종이 함수를 함께 검사해. `GalleryFutureMailDioramaStructureTest`·`GalleryViewSelectionStructureTest`·`AppIntroVisitPostmarkStructureTest`도 새 위치에 맞췄어.
+- 보호 밖: 진동의 손끝 느낌, 실제 폰의 화면, instrumentation 21건.
+
 ## 178일차 — 앞면 보더 6종·4단계 세공 강도·A-2 종이 견본집 정식 구현 (2026-12-31, 제코)
 
 - 최종 `@Test` 집계: 총 JVM **1,898건**(기준 1,878 → **+20건 추가, 삭제 0건**).

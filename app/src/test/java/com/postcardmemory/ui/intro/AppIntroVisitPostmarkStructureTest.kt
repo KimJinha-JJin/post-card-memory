@@ -180,11 +180,13 @@ class AppIntroVisitPostmarkStructureTest {
     fun postmark_hapticUsesVibratorNotTheUnfeltHapticFeedbackApi() {
         // LocalHapticFeedback은 실기기에서 느껴지지 않아 Vibrator를 직접 쓴다
         // (이유는 AppIntroScreen 주석). 그 API로 돌아가지 않게 고정한다.
+        // 실제로 나가는 시간·세기와 진동기 없는 기기 처리는 ContactHapticsTest가 확인한다.
         assertTrue(
-            "갤러리와 같은 Vibrator + createOneShot을 써야 함",
-            introSource.contains("VibrationEffect.createOneShot(")
+            "갤러리와 같은 공용 Vibrator 진동을 써야 함",
+            introSource.contains(
+                "vibrateOnce(context, INTRO_POSTMARK_HAPTIC_DURATION_MS, INTRO_POSTMARK_HAPTIC_AMPLITUDE)"
+            )
         )
-        assertTrue(introSource.contains("vibrator.hasVibrator()"))
         assertFalse(
             // 왜 그 API를 쓰지 않는지는 주석에 남아 있어야 하므로 import로 판정한다.
             "실기기에서 느껴지지 않는 LocalHapticFeedback으로 돌아가지 않음",

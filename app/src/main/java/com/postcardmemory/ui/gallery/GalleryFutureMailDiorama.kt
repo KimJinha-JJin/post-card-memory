@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -171,9 +170,6 @@ internal fun futureMailDioramaTexts(
     }
 }
 
-/** 기본 배치에서 본문과 종이 사이 틈. */
-internal val FUTURE_MAIL_DIORAMA_TOP_GAP = 24.dp
-
 /** 기본 글꼴에서의 종이 높이(목업 B안). 큰 글꼴이면 [futureMailDioramaSheetHeight]가 늘린다. */
 internal val FUTURE_MAIL_DIORAMA_MIN_SHEET_HEIGHT = 92.dp
 
@@ -216,17 +212,6 @@ internal fun futureMailDioramaBottomReserveDp(): Float =
     (quickSelectClosedHandleTopFromBottomDp() - GALLERY_PAGE_BOTTOM_PADDING_DP)
         .coerceAtLeast(0f) + FUTURE_MAIL_DIORAMA_HANDLE_CLEARANCE_DP
 
-/**
- * 기본 배치의 남은 높이 [availableHeightDp] 안에 틈 + 종이 + 손잡이 여유가 다 들어가는지.
- * 들어가지 않으면 종이를 숨긴다. 기억 저울의 스크롤 배치는 keepVisible 경로를 쓴다.
- */
-internal fun futureMailDioramaFits(
-    availableHeightDp: Float,
-    sheetHeightDp: Float,
-    bottomReserveDp: Float = futureMailDioramaBottomReserveDp()
-): Boolean =
-    availableHeightDp >= FUTURE_MAIL_DIORAMA_TOP_GAP.value + sheetHeightDp + bottomReserveDp
-
 @Composable
 private fun futureMailDioramaSheetHeight(): Dp {
     val textBlock = with(LocalDensity.current) { FUTURE_MAIL_DIORAMA_TEXT_BLOCK_SP.sp.toDp() }
@@ -234,21 +219,18 @@ private fun futureMailDioramaSheetHeight(): Dp {
 }
 
 /**
- * 기본 경로는 남는 높이가 부족하면 숨긴다. 기억 저울의 스크롤 경로는 keepVisible로
- * 종이 높이를 확보하며, 기존 종이·봉투·상태·접근성은 그대로 재사용한다.
+ * 기억 저울의 스크롤 안에 놓는 자리. 종이 높이와 위 틈([topGap])을 늘 확보하므로 화면이 짧거나
+ * 글꼴이 커도 숨기거나 줄이지 않는다(179일차에 쓰지 않던 숨김 규칙 제거).
  */
 @Composable
 internal fun GalleryFutureMailDioramaSlot(
     groups: List<FutureMailGroup>,
     onOpenFutureMailbox: () -> Unit,
-    modifier: Modifier = Modifier,
-    keepVisible: Boolean = false,
-    topGap: Dp = FUTURE_MAIL_DIORAMA_TOP_GAP
+    topGap: Dp,
+    modifier: Modifier = Modifier
 ) {
     val sheetHeight = futureMailDioramaSheetHeight()
-    val slotModifier = if (keepVisible) modifier.height(sheetHeight + topGap) else modifier
-    BoxWithConstraints(modifier = slotModifier) {
-        if (!keepVisible && !futureMailDioramaFits(maxHeight.value, sheetHeight.value)) return@BoxWithConstraints
+    Box(modifier = modifier.height(sheetHeight + topGap)) {
         // 도착·D-day는 groups를 만들 때 이미 같은 자정 기준으로 계산됐다. 여기서 읽는 시각은
         // "올해인지"만 가르는 데 쓰므로 groups가 바뀔 때(자정 신호 포함) 다시 읽으면 충분하다.
         val nowMillis = remember(groups) { System.currentTimeMillis() }

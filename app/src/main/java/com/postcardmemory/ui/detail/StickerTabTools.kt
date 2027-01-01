@@ -52,16 +52,12 @@ internal fun PhotoStickerTools(
         selectedStickerIndex > 0
 
     PhotoStickerPickerPanel(
-        workspaceMode = true,
         openCreateRequest = createRequested,
         onCreateOpened = onCreateOpened,
         workspacePicker = workspacePicker,
         photoStickers = photoStickers,
         selectedStickerId = selectedStickerId,
         backgroundRemovalError = backgroundRemovalError,
-        onSelectSticker = { id ->
-            viewModel.setSelectedStickerId(id)
-        },
         onAddFromGallery = { uri ->
             onClearBackgroundRemovalError()
             viewModel.resetStickerBackgroundRemovalState()
@@ -235,22 +231,12 @@ internal fun TextStickerTools(
     val canRedoTextSticker by viewModel.canRedoTextSticker.collectAsState()
 
     TextStickerPickerPanel(
-        workspaceMode = true,
         openCreateRequest = createRequested,
         onCreateOpened = onCreateOpened,
         workspacePicker = workspacePicker,
         onStashSticker = viewModel::stashTextSticker,
         textStickers = textStickers,
         selectedTextStickerId = selectedTextStickerId,
-        onSelectTextSticker = { id ->
-            viewModel.setSelectedTextStickerId(
-                if (selectedTextStickerId == id) {
-                    null
-                } else {
-                    id
-                }
-            )
-        },
         onAddTextSticker = { text, colorArgb, outlineColorArgb ->
             val newTextSticker = TextStickerItem(
                 text = text,
@@ -324,22 +310,12 @@ internal fun LabelStickerTools(
     val canRedoLabelSticker by viewModel.canRedoLabelSticker.collectAsState()
 
     LabelStickerPickerPanel(
-        workspaceMode = true,
         openCreateRequest = createRequested,
         onCreateOpened = onCreateOpened,
         workspacePicker = workspacePicker,
         onStashSticker = viewModel::stashLabelSticker,
         labelStickers = labelStickers,
         selectedLabelStickerId = selectedLabelStickerId,
-        onSelectLabelSticker = { id ->
-            viewModel.setSelectedLabelStickerId(
-                if (selectedLabelStickerId == id) {
-                    null
-                } else {
-                    id
-                }
-            )
-        },
         onAddLabelSticker = { text, style, customTapeColorArgb ->
             val newLabelSticker = LabelStickerItem(
                 text = text,

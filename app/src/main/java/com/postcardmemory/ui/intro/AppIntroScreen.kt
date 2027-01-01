@@ -1,8 +1,6 @@
 package com.postcardmemory.ui.intro
 
 import android.content.Context
-import android.os.VibrationEffect
-import android.os.Vibrator
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -49,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.components.PostcardDateFormat
 import com.postcardmemory.ui.components.SealPreviewContent
+import com.postcardmemory.ui.components.vibrateOnce
 import com.postcardmemory.ui.detail.SealStampHandOverlay
 import com.postcardmemory.ui.detail.SealType
 import com.postcardmemory.ui.theme.GalleryPaperWhite
@@ -196,22 +195,10 @@ private const val INTRO_POSTMARK_HAPTIC_AMPLITUDE = 175
  * 를 쓴다(minSdk 26부터 사용 가능, 새 dependency·framework 없음. VIBRATE 권한은
  * 이미 manifest에 있다).
  *
- * `GalleryScreen`의 같은 역할 헬퍼(`vibrateGalleryFab`)는 그 파일의 private
- * 함수라 여기서 호출할 수 없어 같은 최소 형태를 이 화면에도 둔다 — 공용 햅틱
- * 헬퍼 추출은 검증이 끝난 갤러리 코드를 건드리는 일이라 이번 범위 밖 후속
- * 후보로 남긴다.
+ * 179일차: 내보내는 코드는 여러 화면이 함께 쓰는 [vibrateOnce]에 있다.
  */
 private fun vibrateIntroPostmark(context: Context) {
-    val vibrator = context.getSystemService(Vibrator::class.java) ?: return
-
-    if (!vibrator.hasVibrator()) return
-
-    vibrator.vibrate(
-        VibrationEffect.createOneShot(
-            INTRO_POSTMARK_HAPTIC_DURATION_MS,
-            INTRO_POSTMARK_HAPTIC_AMPLITUDE
-        )
-    )
+    vibrateOnce(context, INTRO_POSTMARK_HAPTIC_DURATION_MS, INTRO_POSTMARK_HAPTIC_AMPLITUDE)
 }
 
 /** A안 필름 이송 곡선: 짧게 출발해 끝에서 길게 감속한다(목업 cubic-bezier(.40,0,.12,1)). */

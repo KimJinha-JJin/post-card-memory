@@ -1,8 +1,6 @@
 package com.postcardmemory.ui.gallery
 
 import android.content.Context
-import android.os.VibrationEffect
-import android.os.Vibrator
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedContentTransitionScope
@@ -54,10 +52,8 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -78,6 +74,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.postcardmemory.R
+import com.postcardmemory.ui.components.vibrateOnce
 import com.postcardmemory.ui.detail.labelStickerTextColorArgbFor
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.InkSecondary
@@ -439,14 +436,7 @@ private const val VISIT_CALENDAR_TODAY_RETURN_HAPTIC_DURATION_MS = 14L
 private const val VISIT_CALENDAR_TODAY_RETURN_HAPTIC_AMPLITUDE = 120
 
 private fun vibrateVisitCalendarTodayReturn(context: Context) {
-    val vibrator = context.getSystemService(Vibrator::class.java) ?: return
-    if (!vibrator.hasVibrator()) return
-    vibrator.vibrate(
-        VibrationEffect.createOneShot(
-            VISIT_CALENDAR_TODAY_RETURN_HAPTIC_DURATION_MS,
-            VISIT_CALENDAR_TODAY_RETURN_HAPTIC_AMPLITUDE
-        )
-    )
+    vibrateOnce(context, VISIT_CALENDAR_TODAY_RETURN_HAPTIC_DURATION_MS, VISIT_CALENDAR_TODAY_RETURN_HAPTIC_AMPLITUDE)
 }
 
 /**
@@ -1431,6 +1421,7 @@ internal fun DrawScope.drawVisitCalendarTape(tape: VisitCalendarTapePiece, tapeP
  * 불러와 넘기고, 여기서는 늘리지 않고 비율을 유지한 채 장을 꽉 채우도록 가운데를 잘라 그린다.
  * 96일차: 종이는 [visitCalendarPaperEdgeOutline] 모양으로 오려 그리고(경계 안티에일리어싱을 위해
  * clip 대신 종이 무늬를 채운 path), 그 밑에 아주 옅은 접촉 그림자를 깐다.
+ * 179일차: 그리는 코드는 미래 우체통 종이와 함께 쓰는 [calendarPaperSheet] 한 곳에 있다.
  * 이 composable 안에서는 파라미터로 받은 [month]만 읽는다.
  */
 @Composable
@@ -1445,46 +1436,11 @@ private fun VisitCalendarMonthPage(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .drawWithCache {
-                val dstWidth = size.width.toInt()
-                val dstHeight = size.height.toInt()
-                val scale = maxOf(dstWidth.toFloat() / paper.width, dstHeight.toFloat() / paper.height)
-                val srcWidth = (dstWidth / scale).toInt().coerceIn(1, paper.width)
-                val srcHeight = (dstHeight / scale).toInt().coerceIn(1, paper.height)
-                val srcOffset = IntOffset((paper.width - srcWidth) / 2, (paper.height - srcHeight) / 2)
-                // 가운데를 잘라 장에 맞추던 기존 계산을 그대로 종이 무늬의 위치·배율로 옮긴다.
-                val paperShader = ImageShader(paper).apply {
-                    setLocalMatrix(
-                        android.graphics.Matrix().apply {
-                            setTranslate(-srcOffset.x.toFloat(), -srcOffset.y.toFloat())
-                            postScale(dstWidth.toFloat() / srcWidth, dstHeight.toFloat() / srcHeight)
-                        }
-                    )
-                }
-                val paperBrush = ShaderBrush(paperShader)
-                val outline = Path().apply {
-                    visitCalendarPaperEdgeOutline(
-                        widthDp = size.width / density,
-                        heightDp = size.height / density,
-                        seed = visitCalendarPaperEdgeSeed(month)
-                    ).forEachIndexed { index, point ->
-                        if (index == 0) moveTo(point.x * density, point.y * density)
-                        else lineTo(point.x * density, point.y * density)
-                    }
-                    close()
-                }
-                val tape = visitCalendarTapePiece(visitCalendarTapeSeed(month))
-                val tapePath = visitCalendarTapePath(tape, density)
-                onDrawBehind {
-                    VISIT_CALENDAR_PAPER_SHADOW_LAYERS.forEach { (dx, dy, alpha) ->
-                        translate(left = dx * density, top = dy * density) {
-                            drawPath(outline, color = VisitCalendarPaperShadowColor, alpha = alpha)
-                        }
-                    }
-                    drawPath(outline, brush = paperBrush)
-                    drawVisitCalendarTape(tape, tapePath)
-                }
-            }
+            .calendarPaperSheet(
+                paper = paper,
+                edgeSeed = visitCalendarPaperEdgeSeed(month),
+                tapeSeed = visitCalendarTapeSeed(month)
+            )
             .padding(
                 start = VISIT_CALENDAR_PAGE_HORIZONTAL_PADDING,
                 end = VISIT_CALENDAR_PAGE_HORIZONTAL_PADDING,

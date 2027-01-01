@@ -4,15 +4,14 @@ import com.postcardmemory.ui.futuremail.FutureMailGroup
 import java.time.LocalDate
 import java.time.ZoneId
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
  * 127일차: 기억 밀도 아래 미래 우체통 종이(B안)의 순수 로직 — 상태 선택(도착 우선·엽서 수),
- * 날짜 문구, 문구 모델, 짧은 화면에서 숨기는 높이 판정. 그림·눌림·실제 배치는 JVM으로
- * 보장하지 않는다(실기기 QA).
+ * 날짜 문구, 문구 모델, 손잡이를 피하는 바닥 여백. 실제 표시·배치는 GalleryFutureMailDioramaLayoutTest가
+ * 확인하고, 그림·눌림의 느낌은 실기기 QA로 본다.
  */
 class GalleryFutureMailDioramaTest {
 
@@ -141,15 +140,5 @@ class GalleryFutureMailDioramaTest {
         // 펼침 간격이 좁을수록 맨 아래 손이 덜 올라가 손잡이도 낮다 — 최대 간격이 가장 보수적.
         assertTrue(quickSelectClosedHandleTopFromBottomDp(QUICK_SELECT_MIN_SPACING_DEG) < top)
         assertEquals(top - 24f + 4f, futureMailDioramaBottomReserveDp(), 0.001f)
-    }
-
-    @Test
-    fun fits_onlyWhenGapSheetAndHandleReserveAllFit() {
-        val reserve = futureMailDioramaBottomReserveDp()
-        val needed = FUTURE_MAIL_DIORAMA_TOP_GAP.value + 92f + reserve
-        assertTrue(futureMailDioramaFits(needed, 92f))
-        assertFalse(futureMailDioramaFits(needed - 0.5f, 92f))
-        // 큰 글꼴로 종이가 높아지면 같은 칸에서도 숨긴다(줄이지 않는다).
-        assertFalse(futureMailDioramaFits(needed, 110f))
     }
 }

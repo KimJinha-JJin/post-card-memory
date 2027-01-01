@@ -3,20 +3,13 @@ package com.postcardmemory.ui.detail
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
@@ -29,22 +22,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.postcardmemory.ui.components.EditorActionDivider
-import com.postcardmemory.ui.components.EditorFlatPresetTile
 import com.postcardmemory.ui.components.EditorQuietHint
 import com.postcardmemory.ui.components.EditorTextAction
 import com.postcardmemory.ui.components.EditorUndoRedoButtons
 import com.postcardmemory.ui.fandeck.ColorFanDeckRow
-import com.postcardmemory.ui.theme.BrutalBlack
 import com.postcardmemory.ui.theme.GalleryDangerRed
-import com.postcardmemory.ui.theme.GraphiteAccent
 import com.postcardmemory.ui.theme.InkDisabled
 import com.postcardmemory.ui.theme.InkPrimary
 import com.postcardmemory.ui.theme.InkSecondary
@@ -67,7 +55,6 @@ const val TEXT_STICKER_MAX_LENGTH = 50
 fun TextStickerPickerPanel(
     textStickers: List<TextStickerItem>,
     selectedTextStickerId: String?,
-    onSelectTextSticker: (String) -> Unit,
     onAddTextSticker: (text: String, colorArgb: Long, outlineColorArgb: Long) -> Unit,
     onEditTextSticker: (
         id: String,
@@ -85,7 +72,6 @@ fun TextStickerPickerPanel(
     isPlaceAiming: Boolean = false,
     onPlaceTextSticker: () -> Unit = {},
     onCancelPlaceAim: () -> Unit = {},
-    workspaceMode: Boolean = false,
     workspacePicker: (@Composable () -> Unit)? = null,
     openCreateRequest: Boolean = false,
     onCreateOpened: () -> Unit = {},
@@ -110,7 +96,7 @@ fun TextStickerPickerPanel(
             horizontalArrangement = Arrangement.spacedBy((-4).dp, Alignment.End),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (workspaceMode && !isPlaceAiming) {
+            if (!isPlaceAiming) {
                 Row(Modifier.weight(1f)) { workspacePicker?.invoke() }
             }
 
@@ -122,13 +108,6 @@ fun TextStickerPickerPanel(
                 enabled = enabled && !isPlaceAiming,
                 undoContentDescription = "실행 취소",
                 redoContentDescription = "다시 실행"
-            )
-
-            if (!workspaceMode) Text(
-                text = "${textStickers.size}개",
-                color = GraphiteAccent,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold
             )
         }
 
@@ -161,9 +140,9 @@ fun TextStickerPickerPanel(
             }
         }
 
-        if (!workspaceMode || isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
+        if (isPlaceAiming) Spacer(modifier = Modifier.height(12.dp))
 
-        // 새 글자를 엽서 위 +로 자리 잡는 동안에는 목록 대신 안내 한 줄과
+        // 새 글자를 엽서 위 +로 자리 잡는 동안에는 안내 한 줄과
         // `취소 | 붙이기`만 둔다(사진·라벨 스티커 조준과 같은 문법, 손 연출은 없음).
         if (isPlaceAiming) {
             EditorQuietHint(
@@ -187,72 +166,6 @@ fun TextStickerPickerPanel(
                     enabled = enabled
                 )
             }
-            return@Column
-        }
-
-        if (!workspaceMode) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            textStickers.forEach { sticker ->
-                val isSelected = sticker.id == selectedTextStickerId
-
-                EditorFlatPresetTile(
-                    onClick = { onSelectTextSticker(sticker.id) },
-                    enabled = enabled,
-                    previewModifier = Modifier
-                        .heightIn(min = 56.dp)
-                        .widthIn(min = 56.dp, max = 96.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
-                    selected = isSelected
-                ) {
-                    Text(
-                        text = sticker.text,
-                        color = Color(sticker.colorArgb),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            EditorFlatPresetTile(
-                onClick = { showAddDialog = true },
-                enabled = enabled,
-                previewModifier = Modifier.size(56.dp)
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = null,
-                        tint = GraphiteAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Text(
-                        text = "추가",
-                        color = BrutalBlack,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-        }
-
-        }
-
-        if (selectedTextSticker == null && !workspaceMode && textStickers.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(10.dp))
-
-            EditorQuietHint(
-                text = "편집할 텍스트 스티커를 선택해."
-            )
         }
     }
 

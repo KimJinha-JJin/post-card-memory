@@ -75,7 +75,16 @@ class MemoryBookmarkDatabaseTest {
             val bookmark = MemoryBookmark.from(id, BookmarkDesign(BookmarkShape.CLASSIC, BookmarkPaper.MINT, BookmarkTrace.LINES))
             bookmarks.upsert(bookmark)
             repeat(4) { dao.insertPostcard(dao.getPostcardById(id)!!.copy(message = "수정 $it")) }
-            dao.updatePostcardBackground(id, 0xFF123456, "fixture-background")
+            val beforeBackground = dao.getPostcardById(id)!!
+            dao.updatePostcardBackgroundState(
+                id, 0xFF123456, "fixture-background", "DOT", 1.5f, "AIRMAIL", "NAVY", "DELICATE"
+            )
+            assertEquals("배경·보더 일곱 칸만 바뀌고 나머지 칸은 그대로", beforeBackground.copy(
+                backgroundColorArgb = 0xFF123456, backgroundImagePath = "fixture-background",
+                backgroundPattern = "DOT", backgroundPatternDensity = 1.5f,
+                borderStyle = "AIRMAIL", borderTone = "NAVY", borderIntensity = "DELICATE"
+            ), dao.getPostcardById(id))
+            assertEquals("배경 저장이 책갈피를 지우지 않음", bookmark, bookmarks.get(id))
             dao.updatePostcardBackMessage(id, "본문 수정", 200L, 540)
             assertEquals(bookmark, bookmarks.get(id))
             assertEquals("수정 3", dao.getPostcardById(id)!!.message)

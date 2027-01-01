@@ -98,9 +98,6 @@ class BackgroundEditViewModelTest {
             when (name) {
                 "getPostcardById" -> synchronized(rows) { rows[args[0] as Long] }
                 "getAllPostcards", "getFutureMailPostcards" -> flowOf(rows.values.toList())
-                "updatePostcardBackground" -> write { it.copy(backgroundColorArgb = args[1] as Long, backgroundImagePath = args[2] as String?) }
-                "updatePostcardBackgroundPattern" -> write { it.copy(backgroundPattern = args[1] as String) }
-                "updatePostcardBackgroundPatternDensity" -> write { it.copy(backgroundPatternDensity = args[1] as Float) }
                 // 157일차 I / 178일차 확장: 배경·보더 일곱 칸을 한 문장으로 — 실패하면 아무 칸도 바뀌지 않는다.
                 "updatePostcardBackgroundState" -> write {
                     it.copy(
