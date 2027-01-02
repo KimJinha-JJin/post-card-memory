@@ -1,4 +1,31 @@
-# HANDOFF — 2027-01-01 179일차 추가 피코 · 저장 안정성 후속 (삭제 경합·초안 누끼·뒤로 연타)
+# HANDOFF — 2027-01-02 180일차 제코 · 기억밀도 S3-A 크림 법랑 창문 저울 (Balanced · M-Direct)
+
+- **상태** — 구현·로컬 자동검증·실기기 감각 및 성능 QA(`SM-S936N`) **완료**, 게이트 C(commit·push·PR·CI 및 별도 main 병합) 승인 대기. 수동 표준 모드, 작업 브랜치 `feat/day180-postal-scale-craft`(기준 main `e7a9d92`).
+- **앱에서 달라진 점**
+  - 기억 저울(`GalleryMemoryScalePage`)을 기존 145일차 원형 다이얼(주방 저울 인상)에서 실제 탁상 아치 창문 우편 저울 계보를 번역한 **S3-A 크림 법랑 창문 저울(`Balanced`)**로 세공·구현했어.
+  - 동심 아치 돔 크림 법랑 본체, 새틴 샴페인 황동 2단 창틀·내부 오목 그림자·부드러운 대각 유리 반사, 장수 중심 눈금(우측 `%` 및 창문 상단 세리프 `"엽서 · 장"` 제거), 비대칭 테이퍼 적동 지침, 2겹 입체 코일 스프링, 곡면 테이퍼 넥, 밀착형 소형 0점 썸스크류, 하단 좌우 2점 소형 나사, 롤드 림 트레이, 하단 황동 림·고무 발, 톱니 우표·원형 소인 엽서 더미를 적용했어.
+  - **모션·인터랙션:** **M-Direct 직결 코일 모션(1.7초, 300ms 접촉, 받침대·지침 1:1 동시 하강)** 최종 채택. 현행 **무진동 유지**, **직접 탭/길게 누르기 미채택**, 기존 기간 선택·집계·접근성·축소 모션·미래 우체통 슬롯 불변.
+  - **렌더링·성능:** 추가 오프스크린/질감 비트맵 0개(기존 공용 `paperTile` 재사용), `drawWithCache` 정적 Path/Brush 캐시 + 동적 코일/지침 `Path.reset()` 재사용.
+- **변경 파일 (앱 2 · 테스트 3 · 문서 3)** — `MemoryScaleModel.kt`, `MemoryScaleDrawing.kt`, `MemoryScaleModelTest.kt`, `MemoryScaleWiringStructureTest.kt`, 신규 `MemoryScaleRenderRegressionTest.kt`, `docs/ai/TEST-COVERAGE-MAP.md`, `docs/ai/DECISIONS.md`, `docs/ai/HANDOFF.md`.
+- **검증 결과 (독립 상태 구분)**
+  - **로컬 자동검증 (`실행 · 통과`):** 전체 JVM **1,921/1,921 통과(225 suites)**, 실패·오류·건너뜀 0. Debug APK(`app-debug.apk`, `58,811,500 B`, SHA-256 `1AC5DF353025B42AA65C123569DF83909B6C66C11A79E9A777CDC5C312E383AA`), AndroidTest APK(`1,159,606 B`) 빌드 성공. Android Lint 오류 **0건**(전체 경고 160·힌트 19; 변경 5파일 신규 지적 0건). [세부 보호 범위](TEST-COVERAGE-MAP.md).
+  - **실사용 기기 instrumentation (`실행 불가 / 미실행`):** 21건/8파일 컴파일만 확인(실기기 보호 정책).
+  - **GitHub Actions CI (`미실행`):** 게이트 C 승인 후 PR 생성 시 실행 예정.
+  - **실기기 감각 및 성능 QA (`SM-S936N`, `실행 · 통과`):** 사용자가 직접 디자인·색감·세공·미래 우체통 조화·M-Direct 1.7초 조작감 최종 승인.
+    - `dumpsys gfxinfo` (사용자 조작 세션 누적 **32,670 프레임**): Janky **107건(0.33%)**, 50/90/95/99th percentile **5 / 6 / 7 / 10ms**, `Missed Vsync` 9건. *(세션 전체 누적 수치이며 기억 저울 단독 A/B 분리 측정은 아님)*
+    - `dumpsys meminfo`: `TOTAL PSS` **318.9 MB** (`Native Heap 67.1 MB`, `Dalvik Heap 12.4 MB`, `Graphics 111.9 MB`). 앱 오류/크래시 **0건**.
+- **데이터·백업·보호 자료**
+  - **설치 전 스냅샷 백업:** `%USERPROFILE%\postcard-device-backups\postcard-device-backup-day180.20270102-162605` 생성(`appdata.tar` 148,166,144 B, SHA-256 `551086edaedb3fb92fb0339c845bdfe0fc4fbf58cde2e9f8422f9a52e7ee1643`, PC 추출본 vs 기기 **312/312 파일 해시 일치**, DB `ok` · schema 21 · 엽서 21장 · 책갈피 3개). 기존 `day179b` 백업(`0af3d36c...7ecc`) 보존.
+  - **덮어 설치·보존:** 서명 일치(`CN=Android Debug`, `[afe08f30]`) 확인 후 `adb install -r` 1회 성공, 최초 설치 시각(`2026-10-05 14:19:35`) 유지, 설치본 APK 해시 일치, 첫 실행 전 312/312 무변경. QA 종료 후 DB `PRAGMA integrity_check = ok`, Room schema **21**, 초안 **v5**, 엽서 **21장**(일반 보관 20 + 미래 우체통 1), 책갈피 **3개** 보존. 변경 파일은 DB `-shm`, `profileInstalled`, 당일 방문 기록 2건뿐이며 기존 사진·초안·확정 장식 변경 0건.
+  - **보호 자료·연구 목업:** 기존 미추적 보호 자료 **330개** 무변경, 보호 브랜치 `backup/current-working-app-2026-07-02`(`c1c4fce`) 유지. 180일차 NEON LAB 목업 26파일은 `docs/ai/mockups/day180-postal-scale-lab/`에 미추적 보존.
+- **남은 위험·미검증 (이월 유지 — 통과로 처리하지 않음)**
+  - 180일차 미검증: TalkBack 실기기 음성 읽기, 큰 글꼴·초소형 실기기 화면, 장시간 반복 사용 메모리 누수, 실기기 instrumentation 21건 실행, 백업 복원 실기기 시험.
+  - 179일차 이월 위험 3건(이번 범위 외 무변경): ① 저장 중단 후 "원래대로" 복구 일관성 ② 전원 차단 시 `fd.sync()` 부재 ③ 10초 초과 지연 저장과 갤러리 삭제 경합.
+- **재개 조건** — 게이트 C 승인 시 명시적 stage·commit·push·PR 생성 및 필수 CI 확인 → 별도 main 병합 승인 후 Merge commit·main CI·로컬 main 동기화·작업 브랜치 정리.
+
+---
+
+# 앞선 작업 — 2027-01-01 179일차 추가 피코 · 저장 안정성 후속 (삭제 경합·초안 누끼·뒤로 연타)
 
 - **상태** — 구현·로컬 자동검증·실기기 QA 완료. PR #97(`fix/day179-save-safety`) → PR #98(`fix/day179-save-race`) 순서의 main 병합, main CI 확인, 두 작업 브랜치 정리까지 승인받았어. 병합 이후 결과는 완료보고에 남겨. 수동 표준 모드.
 - **고친 것(모두 가짜 엽서로 재현한 뒤)**

@@ -1,5 +1,14 @@
 # 테스트 보호지도 — 최신 실행 결과는 맨 위 절
 
+## 180일차 — 기억밀도 S3-A 크림 법랑 창문 저울 (Balanced · M-Direct) 정식 구현 (2027-01-02, 제코)
+
+- JVM `@Test` 총 **1,921건**(1,918 → 1,921, +3). `src/test` 1,562 → **1,563건**(180 테스트 파일 + 도우미 1 = 181파일), `src/testDebug` 356 → **358건**(44 테스트 파일 + 도우미 2 = 46파일). `src/androidTest` **21건/8파일**은 `:app:assembleDebugAndroidTest` 컴파일만 확인했고 실기기에서 실행하지 않았어.
+- 로컬 자동검증: 단일 전체 실행(`:app:testDebugUnitTest`) **1,921/1,921 통과(225 suites)**, 실패·오류·건너뜀 0. Debug APK·AndroidTest APK 빌드 성공, Lint 오류 0(변경 5파일 신규 오류·경고·힌트 0).
+- `ui/gallery/MemoryScaleModelTest` 10 → **11건**(`src/test`): 기존 집계·기간·용량 확장·축소 모션·0/음수·이력 무의존성 회귀 유지 + `formatMemoryScaleTickLabel`(0~2만·1억), S3-A 0/1/11/21/30/60/125/12,500장 눈금·지침 좌표 일치, M-Direct 1.7초 직결 동시 하강 및 물리 한계 클램프, 대조용 `LEGACY_M0` 2.4초 동일 종착 검증.
+- `ui/gallery/MemoryScaleWiringStructureTest` 5건(`src/test`): `drawWithCache` 정적 캐시, 추가 `ImageBitmap(` 0개, 프레임(`onDrawBehind`) 내 `Path()`/`Brush.` 할당 0개(`coilBackPath`/`coilFrontPath`/`pointerPath` `.reset()` 재사용), 무진동(`vibrateOnce` 미호출), 직접 터치(`clickable`/`pointerInput` 미추가), 영문 문구 및 창문 상단 세리프 `"엽서 · 장"` 부재, 접근성·축소 모션·미래 우체통 구조 검증.
+- 신규 `ui/gallery/MemoryScaleRenderRegressionTest` **2건**(`src/testDebug`, Robolectric NATIVE Compose Canvas): 0/1/21/60/125/12,500장 실제 렌더링 텍스트·접근성 `contentDescription` 일치 및 0↔21↔60장 픽셀 변화 확인, 페이지 비가시화→재진입 및 축소 모션 즉시 안착 검증.
+- 보호 밖: TalkBack 실기기 음성 읽기, 큰 글꼴·초소형 실기기, 장시간 반복 사용 메모리 누수, instrumentation 21건 실행.
+
 ## 179일차 추가 — 삭제 경합·초안 누끼·뒤로 연타 (2027-01-01, 피코)
 
 - JVM `@Test` 총 1,918건(1,911 → 1,918, +7). `src/test` 1,562건 그대로, `src/testDebug` 349 → 356건. `src/androidTest` 21건/8파일은 APK 빌드만 확인했어. 새 시험은 모두 수정 전 코드에서 실패하거나(5건) 보호를 뺐을 때 실패하는 것(1건)을 확인했고, 나머지 1건(다른 엽서 삭제는 기다리지 않음)은 지나친 대기를 막는 시험이야.
